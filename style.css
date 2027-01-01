@@ -1,0 +1,846 @@
+@font-face {
+  font-family: Barlow;
+  src: url(assets/barlow-condensed.woff2);
+}
+@font-face {
+  font-family: Raj;
+  src: url(assets/rajdhani.woff2);
+}
+:root {
+  --gold: #ffba30;
+  --line: #ffffff30;
+  --bg: #131619;
+  --edge: clamp(20px, 4vw, 78px);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101214;
+  color: #f4f2eb;
+  font:
+    18px Raj,
+    sans-serif;
+  user-select: none;
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+main,
+#world,
+#overlay,
+#sparks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+button,
+select {
+  background: #202326;
+  border: 1px solid var(--line);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  touch-action: manipulation;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  transition:
+    background 0.17s,
+    border-color 0.17s,
+    color 0.17s;
+}
+button:hover,
+button.on,
+button:focus-visible,
+select:focus {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #372f1d;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+svg {
+  height: 1.2em;
+  width: 1.2em;
+  flex: none;
+}
+#home {
+  background:
+    linear-gradient(0deg, #080a0be8, transparent 19%),
+    linear-gradient(
+      90deg,
+      #080b0de8,
+      #100f0d99 28%,
+      #0a0c0d0a 57%,
+      transparent 80%
+    ),
+    url(assets/hero.webp) 56% center/cover;
+}
+#sparks {
+  pointer-events: none;
+}
+#sparks b {
+  position: absolute;
+  background: #ffb537;
+  box-shadow: 0 0 6px 1px #ff6c00;
+  border-radius: 2px;
+  animation: ember 9s infinite ease-in-out;
+}
+@keyframes ember {
+  0% {
+    opacity: 0;
+    transform: translate(-3vw, 12vh) rotate(-31deg);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(7vw, -20vh) rotate(-50deg);
+  }
+}
+#tools {
+  position: absolute;
+  right: 3.2%;
+  top: 4%;
+  display: flex;
+  gap: 10px;
+}
+.square,
+#tools button {
+  width: 43px;
+  height: 43px;
+  padding: 0;
+  background: #0c0e0fcc;
+}
+#tools button:hover {
+  background: #25221d;
+}
+#menu {
+  position: absolute;
+  left: 6.25%;
+  top: 48%;
+  transform: translateY(-50%);
+  width: min(46vw, 86vh, 860px);
+}
+h1 {
+  margin: 0 0 clamp(34px, 7.8vh, 110px);
+  filter: drop-shadow(0 4px 9px #0009);
+}
+h1 img {
+  display: block;
+  width: 100%;
+}
+h1 span {
+  display: flex;
+  align-items: center;
+  gap: 5%;
+  font: clamp(22px, 2.5vw, 50px)/1 Raj;
+  color: var(--gold);
+  letter-spacing: 0.48em;
+  margin-top: 1.5%;
+}
+h1 span:before,
+h1 span:after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, #ffb42830, var(--gold));
+}
+h1 span:after {
+  transform: scaleX(-1);
+  margin-left: -0.48em;
+}
+#options {
+  width: 55%;
+  min-width: 275px;
+  display: grid;
+  gap: clamp(7px, 1.35vh, 18px);
+}
+#options button,
+.primary {
+  font: clamp(18px, 1.48vw, 30px) Barlow;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#options button {
+  position: relative;
+  justify-content: flex-start;
+  height: clamp(50px, 7.3vh, 86px);
+  gap: 7%;
+  padding: 0 7%;
+  background: linear-gradient(100deg, #15181bf2, #15171999);
+  border-color: #ffffff45;
+  border-left: 3px solid #a9a79e;
+}
+#options button:hover {
+  border-color: var(--gold);
+  background: #2d2821e6;
+}
+#options svg:last-child {
+  margin-left: auto;
+  width: 1em;
+  opacity: 0.7;
+}
+#options button.primary,
+.primary {
+  background: linear-gradient(105deg, #ffca4c, #ffad16);
+  color: #141619;
+  border-color: #ffda72;
+  box-shadow: 0 2px 18px #ffac1314;
+}
+.primary {
+  padding: 0.55em 1.4em;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%
+  );
+}
+#options .primary svg:last-child {
+  opacity: 1;
+  width: 1.25em;
+}
+#options button.primary:hover,
+.primary:hover {
+  background: #ffdb77;
+  color: black;
+}
+footer {
+  position: absolute;
+  bottom: 4%;
+  left: 6.25%;
+  right: 3.2%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  font: 14px Raj;
+  color: #d4d3ce;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+footer span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+footer i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a5df8c;
+  box-shadow: 0 0 8px #acff8e88;
+}
+footer em {
+  width: 1px;
+  height: 14px;
+  background: #ffffff52;
+}
+#place {
+  font: 18px Barlow;
+  letter-spacing: 0.15em;
+  text-align: right;
+}
+#place small {
+  display: block;
+  color: #ccc6bd;
+  font: 12px Raj;
+  letter-spacing: 0.15em;
+  margin-top: 4px;
+}
+#place svg {
+  font-size: 26px;
+  color: var(--gold);
+}
+dialog {
+  background: linear-gradient(120deg, #202429, #101215);
+  border: 1px solid #797a7477;
+  border-top: 3px solid var(--gold);
+  width: min(1080px, 95vw);
+  padding: clamp(16px, 3vw, 40px);
+  color: inherit;
+  max-height: 94dvh;
+  box-shadow: 0 15px 75px #000b;
+  overscroll-behavior: contain;
+}
+dialog.compact {
+  width: min(600px, 94vw);
+}
+dialog::backdrop {
+  background: #06090cc9;
+  backdrop-filter: blur(7px);
+}
+header,
+.row,
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+header {
+  margin-bottom: 22px;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2,
+h3,
+.caps {
+  font: 36px/1 Barlow;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+h3 {
+  font-size: 23px;
+}
+small,
+.label {
+  font: 14px Raj;
+  letter-spacing: 0.08em;
+  color: #c5ccd0;
+  text-transform: uppercase;
+}
+.gold,
+strong {
+  color: var(--gold);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.card {
+  display: block;
+  position: relative;
+  padding: 0;
+  text-align: left;
+  overflow: hidden;
+  border: 1px solid #fff3;
+}
+.face {
+  aspect-ratio: 1.1;
+  background: url(assets/factions.webp);
+  background-size: 200% auto;
+}
+.card.on,
+.card:hover {
+  border-color: var(--c);
+  color: var(--c);
+  background: #121518;
+}
+.card.on:after {
+  content: '✓';
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 3px 9px;
+  color: #111;
+  background: var(--c);
+}
+.card h3 {
+  margin: 13px 14px 4px;
+  color: var(--c);
+}
+.card small {
+  display: block;
+  margin: 0 14px 13px;
+}
+.row {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.row label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+p {
+  line-height: 1.45;
+  color: #d5d8d9;
+  margin: 8px 0 18px;
+}
+select,
+.row button,
+.tabs button {
+  padding: 9px 15px;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+td,
+th {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid #ffffff19;
+}
+th {
+  color: var(--gold);
+}
+.scroll {
+  overflow: auto;
+  max-height: 42vh;
+}
+#play {
+  touch-action: none;
+}
+#world canvas,
+#overlay {
+  width: 100%;
+  height: 100%;
+}
+#top,
+#dock,
+#objective,
+#notice {
+  position: absolute;
+  background: #101416ed;
+  border: 1px solid #ffffff39;
+}
+#top {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  padding: 6px 1.5vw;
+}
+#top span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#top svg {
+  color: var(--gold);
+}
+#top small {
+  color: #a8de99;
+}
+#top .red,
+#notice.bad {
+  color: #ff9079;
+}
+#top time {
+  margin-left: auto;
+}
+#objective {
+  top: 63px;
+  left: 12px;
+  padding: 7px 13px;
+  font-size: 15px;
+  pointer-events: none;
+  border-left: 2px solid var(--gold);
+}
+#notice {
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  color: var(--gold);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#notice:empty {
+  display: none;
+}
+#dock {
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  width: min(850px, calc(100% - 24px));
+  gap: 12px;
+  padding: 9px;
+  height: 178px;
+}
+#map {
+  height: 100%;
+  aspect-ratio: 1;
+  width: auto;
+  cursor: crosshair;
+  border: 1px solid #ffffff47;
+}
+#orders {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#orders .bar {
+  gap: 4px;
+  justify-content: flex-start;
+  white-space: nowrap;
+  overflow: auto;
+  min-height: 32px;
+}
+#orders .bar b {
+  margin-right: auto;
+  font: 20px Barlow;
+  text-transform: uppercase;
+}
+#orders button {
+  font-size: 15px;
+  min-height: 32px;
+  flex-shrink: 0;
+  padding: 4px 9px;
+}
+#orders .choices {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#orders .choices button {
+  flex: 1;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 74px;
+  font-size: 16px;
+}
+#orders small {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+#orders .choices span {
+  color: var(--gold);
+  font-size: 14px;
+}
+#orders .queue button {
+  font-size: 13px;
+}
+#orders .hint {
+  white-space: normal;
+  font-size: 16px;
+  color: #ccd3d5;
+  padding: 0 4px;
+}
+progress {
+  accent-color: var(--gold);
+  width: 100%;
+  height: 7px;
+}
+@media (max-width: 760px), (max-height: 550px) {
+  #menu {
+    width: 50vw;
+  }
+  #options {
+    min-width: 210px;
+  }
+  #options button {
+    font-size: 17px;
+    height: clamp(36px, 9.5vh, 49px);
+  }
+  h1 {
+    margin-bottom: 6vh;
+  }
+  h1 span {
+    font-size: 20px;
+  }
+  footer {
+    font-size: 11px;
+  }
+  #place {
+    font-size: 14px;
+  }
+  #place small {
+    font-size: 10px;
+  }
+  .square,
+  #tools button {
+    width: 35px;
+    height: 35px;
+  }
+  h2 {
+    font-size: 26px;
+  }
+  h3 {
+    font-size: 19px;
+  }
+  .cards {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .card h3 {
+    margin: 6px;
+  }
+  .card small {
+    margin: 5px;
+    font-size: 11px;
+  }
+  header {
+    margin-bottom: 12px;
+  }
+  dialog {
+    font-size: 16px;
+    padding: 15px;
+  }
+  .row {
+    padding: 8px 0;
+    gap: 6px;
+  }
+  .row label {
+    gap: 6px;
+  }
+  select,
+  .row button {
+    padding: 6px;
+  }
+  #top {
+    font-size: 14px;
+    gap: 2vw;
+    padding: 3px 6px;
+  }
+  #top .square {
+    height: 29px;
+    width: 32px;
+  }
+  #top span {
+    gap: 3px;
+  }
+  #top small {
+    font-size: 11px;
+  }
+  #dock {
+    height: 134px;
+    left: 3px;
+    bottom: 3px;
+    gap: 5px;
+    padding: 4px;
+    width: calc(100% - 6px);
+  }
+  #objective {
+    top: 40px;
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  #orders button {
+    font-size: 13px;
+    min-height: 27px;
+    padding: 2px 6px;
+  }
+  #orders .bar b {
+    font-size: 15px;
+  }
+  #orders .choices button {
+    font-size: 13px;
+    min-height: 58px;
+    gap: 1px;
+  }
+  #orders .choices span,
+  #orders small {
+    font-size: 11px;
+  }
+  #orders .bar {
+    min-height: 29px;
+  }
+  #orders .hint {
+    font-size: 13px;
+  }
+}
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  #home {
+    background:
+      linear-gradient(0deg, #080a0bf9 0%, #0e0e0ec7 31%, transparent 72%),
+      url(assets/hero.webp) 74% top/auto 86% no-repeat,
+      #090a0a;
+  }
+  #menu {
+    top: auto;
+    bottom: 11%;
+    left: 7%;
+    width: 86%;
+    transform: none;
+  }
+  #options {
+    width: 100%;
+    gap: 9px;
+  }
+  #options button {
+    height: clamp(43px, 6.5vh, 67px);
+    font-size: 19px;
+  }
+  h1 {
+    margin-bottom: 4vh;
+  }
+  #place {
+    display: none;
+  }
+  footer {
+    justify-content: center;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .face {
+    aspect-ratio: 1.45;
+  }
+  .row label {
+    justify-content: space-between;
+    width: 100%;
+  }
+  #panel .primary {
+    width: 100%;
+  }
+  #dock {
+    height: 156px;
+  }
+  #map {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    width: 105px;
+    height: 105px;
+    left: 0;
+  }
+  #top b,
+  #top .homeBtn {
+    display: none;
+  }
+  #notice {
+    font-size: 14px;
+    max-width: 99vw;
+    white-space: normal;
+    width: max-content;
+  }
+  #orders .choices button {
+    min-height: 70px;
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sparks {
+    display: none;
+  }
+}
+.thumb {
+  display: block;
+  background-image: url(assets/atlas.webp);
+  background-size: 1100% 2000%;
+  width: 49px;
+  height: 49px;
+  filter: drop-shadow(0 2px 2px #0006);
+}
+td .thumb {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@media (min-width: 900px) and (min-height: 630px) {
+  #dock {
+    width: min(1000px, calc(100% - 24px));
+    height: 199px;
+  }
+  #orders .choices button {
+    padding: 0 8px 4px;
+    min-height: 98px;
+    gap: 0;
+    white-space: nowrap;
+  }
+  #orders .choices button:hover .thumb {
+    transform: scale(1.12);
+  }
+  #orders .choices button .thumb {
+    align-self: center;
+  }
+  #orders .choices button {
+    align-items: center;
+    background: linear-gradient(#333739, #1b1f21);
+  }
+  #orders .choices button:hover {
+    background: #463d2b;
+  }
+  #orders .choices button small {
+    font-size: 11px;
+  }
+  #orders progress {
+    height: 4px;
+    margin: 0;
+  }
+}
+@media (max-width: 899px), (max-height: 629px) {
+  #orders .thumb {
+    display: none;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .cards {
+    margin-bottom: 5px;
+  }
+  .card .face {
+    aspect-ratio: 1.85;
+  }
+  .card h3 {
+    margin: 4px 8px;
+  }
+  .card small {
+    margin: 2px 8px 6px;
+  }
+  dialog p {
+    margin: 4px 0;
+    line-height: 1.2;
+  }
+  header {
+    margin-bottom: 6px;
+  }
+  #menu {
+    top: 46%;
+  }
+  #place {
+    font-size: 12px;
+  }
+  #dock {
+    height: 115px;
+  }
+  #orders .choices button {
+    min-height: 44px;
+  }
+  #orders .choices button small {
+    display: none;
+  }
+}
+.squad {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.squad button {
+  white-space: nowrap;
+}
+#orders .squad button .thumb {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+@media (max-height: 630px), (max-width: 700px) {
+  #orders .squad button .thumb {
+    display: none;
+  }
+  .squad + .hint {
+    display: none;
+  }
+}

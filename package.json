@@ -1,0 +1,14 @@
+{
+  "name": "order-of-war-3030",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080",
+    "portable": "node portable.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

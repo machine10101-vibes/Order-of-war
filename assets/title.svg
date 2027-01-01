@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 771 110">
+ <defs>
+  <path id="o" fill-rule="evenodd" d="M0 14L14 0H65L79 14V94L65 108H14L0 94ZM26 23V85H53V23Z"/>
+  <path id="r" fill-rule="evenodd" d="M0 0H65L78 13V57L65 70L83 108H54L39 74H26V108H0ZM26 22V52H52V22Z"/>
+  <linearGradient id="g" x2="0" y2="1"><stop stop-color="#fffcf0"/><stop offset=".62" stop-color="#f1eee4"/><stop offset="1" stop-color="#c5bfb2"/></linearGradient>
+  <filter id="wear"><feTurbulence type="fractalNoise" baseFrequency=".44" numOctaves="3" seed="32" result="t"/><feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 0 0 0 -3.83"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="multiply"/></filter>
+ </defs>
+ <g fill="url(#g)" filter="url(#wear)">
+ <use href="#o"/><use href="#r" x="89"/>
+ <path fill-rule="evenodd" d="M178 0H238L258 20V88L238 108H178ZM204 23V85H226L232 79V29L226 23Z"/>
+ <path d="M268 0H339V23H294V42H333V64H294V85H339V108H268Z"/>
+ <use href="#r" x="349"/>
+ <g fill="#ffbb32"><path d="M444 12H504V20H444ZM444 88H504V96H444ZM444 34L450 28H466L472 34V74L466 80H450L444 74ZM454 38V70H462V38Z" fill-rule="evenodd"/><path d="M478 28H504V38H488V50H501V60H488V80H478Z"/></g>
+ <path d="M515 0H541L550 66L561 0H584L595 66L604 0H630L611 108H582L572 54L563 108H534Z"/>
+ <path fill-rule="evenodd" d="M613 108L638 0H670L695 108H668L665 90H642L639 108ZM646 69H661L654 27Z"/>
+ <use href="#r" x="701" transform="translate(103 0) scale(.85 1)"/>
+ </g></svg>
