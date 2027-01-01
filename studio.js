@@ -41,7 +41,8 @@ export function inspect(host, d) {
   scene.add(subject)
   ring.material.color.set(factions[d.f].color)
   const bounds = new T.Box3().setFromObject(subject),
-    y = bounds.max.y * 0.46
+    y = d.air ? 0.23 : bounds.max.y * 0.46
+  if (d.air) subject.position.y = 0.64
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label', d.name + ' model. Drag to rotate.')
   host.replaceChildren(canvas)
@@ -59,7 +60,12 @@ export function inspect(host, d) {
       h = host.clientHeight
     if (!w || !h) return
     renderer.setSize(w, h, false)
-    const size = Math.max(2.19, bounds.max.y * 0.68, (2.55 * h) / w) / zoom
+    const size =
+      Math.max(
+        d.air ? 2.55 : 2.19,
+        bounds.max.y * 0.68,
+        ((d.air ? 2.93 : 2.55) * h) / w,
+      ) / zoom
     Object.assign(camera, {
       left: (-size * w) / h,
       right: (size * w) / h,

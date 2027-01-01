@@ -40,7 +40,19 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.5.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.6.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Flight operations · 0.6.0
+
+- In **Faction intel**, select any of the 140 units to orbit its model, compare factions or browse the next design. The 28 aircraft feature new faction and role geometry. The HUD atlas uses the same models.
+- Select **Forces** (R) to focus an individual, find idle or damaged units or select an entire group. **Flight control** in this panel commands your full fleet. For a smaller wing, select aircraft in the field and press **Flight**. Time pauses inside these panels.
+- The cyan lines in the briefing, flight panel and tactical map show two mirrored corridors per map. Air units within 6 m get +35% speed either way. Select aircraft or activate **Grid** to show the lanes. The lane buttons replace aircraft orders with five points from your own base toward the opposing Nexus. These orders start back at the friendly end even for aircraft already deployed.
+- **Afterburn** gives +60% speed for 6 seconds, recharging 30 seconds from activation. It applies to all ready aircraft in the wing at 60 energy each. Speed modifiers multiply. **Escort** follows a friendly mobile leader. New orders, Stop or loss of the leader end the escort.
+- **Retreat** splits a group by each unit’s closest compatible service facility. Aircraft can also return to a completed Flight deck, which restores 12 HP/s to its nearest damaged friendly aircraft within 11 m. Units without a suitable facility retreat to the Nexus. Repair drones prioritize aircraft and use leftover repair power on other allies.
+- **Manage** installs an optional, permanent faction system on any completed building, including the Nexus, for 120 metal and 250 energy. Bastion Last stand reduces incoming damage by 20% when hit at half health or below. Vesper Launch field gives nearby allies +18% movement within 12 m, once even when multiple fields overlap. Aether Far lens extends vision and strike authorization by 14 m. Mire Regrowth adds 6 HP/s after 6 seconds without damage. These stack with the faction traits below.
+- Interceptors test the entire missile path each tick. Blast damage to secondary targets decreases from 72% to 24% of the base hit across the blast radius. AI flight decks add interceptors on even waves when hostile aircraft are visible. AI bases install faction systems with spare resources.
+
+See `flight.test.js` for simulation coverage. Airframes live in `airframes.js`, corridor layouts and shared stat helpers in `flight.js`.
 
 ## Faction architecture · 0.5.0
 

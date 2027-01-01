@@ -1,3 +1,4 @@
+import { vision, systems } from './flight.js'
 import { doctrines } from './architecture.js'
 import { maps, preview, benefits } from './maps.js'
 import { books, factions, lines, groups } from './catalog.js'
@@ -159,7 +160,9 @@ function manual() {
 <h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
 <h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
 <h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Grid (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
-<h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>`,
+<h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>
+<h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. Both cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
+<h3 class="gold">19 &nbsp; Faction systems</h3><p>Manage a completed structure to install its faction system once for 120 metal and 250 energy. The upgrade lasts until the structure is destroyed or recycled.</p>`,
     true,
     back,
   )
@@ -202,7 +205,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -224,7 +227,9 @@ function mapPicker() {
           ' ' +
           m.stations[0].landmark +
           ' ' +
-          m.vents[0].name
+          m.vents[0].name +
+          ' ' +
+          m.sky.name
         )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
@@ -269,7 +274,7 @@ function setup() {
   show(
     'Skirmish setup',
     cards() +
-      `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span></div><b>Change map ${svg('right')}</b></button></div>
+      `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span><span class="laneLabel">${theatre.sky.name} · +35% airspeed</span></div><b>Change map ${svg('right')}</b></button></div>
  <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>3</b> relays</div></div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
@@ -303,12 +308,12 @@ const priorities = ['Nearest', 'Heaviest', 'Lowest health %']
 async function openViewer(d, back) {
   const { f, i } = d,
     b = books[f],
-    all = [...b.buildings, b.core]
+    all = d.b ? [...b.buildings, b.core] : b.units
   show(
     d.name,
     `<div class="showroom" style="--accent:${factions[f].color}">
  <section><div id="studio">Loading model…</div><div class="modelBar"><button id="spinModel">Rotate</button><button data-zoom="-.15" aria-label="Zoom out">−</button><button data-zoom=".15" aria-label="Zoom in">+</button><small>Drag to orbit</small></div></section>
- <section><small>${factions[f].name} / ${d.role}</small><h3>${doctrines[f].label}</h3><strong>${d.trait}</strong><p>${d.info}</p>
+ <section><small>${factions[f].name} / ${d.role}</small><h3>${d.b ? doctrines[f].label : lines[d.line] + ' / ' + d.gun}</h3><strong>${d.b ? d.trait : factions[f].bonus}</strong><p>${d.b ? d.info + ' · ' + systems[f].join(' — ') : d.speed.toFixed(1) + ' m/s · ' + d.time + ' s training · ' + (d.reload ? (d.dmg / d.reload).toFixed(1) + ' DPS' : d.role)}</p>
  <div class="specs">${[
    ['Health', d.hp],
    ['Sight', d.vision + ' m'],
@@ -319,18 +324,22 @@ async function openViewer(d, back) {
  ]
    .map(([n, k]) => `<div><small>${n}</small><b>${k}</b></div>`)
    .join('')}</div>
- <div class="modelBar"><button id="prevDesign">‹ Prev</button><small>${i + 1} / 21</small><button id="nextDesign">Next ›</button></div>
+ <div class="modelBar"><button id="prevDesign">‹ Prev</button><small>${i + 1} / ${all.length}</small><button id="nextDesign">Next ›</button></div>
  </section></div><div id="designs">${factions.map((v, j) => `<button data-brand="${j}" style="--accent:${v.color}" class="${j === f ? 'active' : ''}">${v.name}</button>`).join('')}</div>`,
     false,
     back,
   )
   panel.classList.add('designPanel')
-  $('prevDesign').onclick = () => openViewer(all[(i + 20) % 21], back)
-  $('nextDesign').onclick = () => openViewer(all[(i + 1) % 21], back)
+  $('prevDesign').onclick = () =>
+    openViewer(all[(i + all.length - 1) % all.length], back)
+  $('nextDesign').onclick = () => openViewer(all[(i + 1) % all.length], back)
   for (const btn of panel.querySelectorAll('[data-brand]'))
     btn.onclick = () => {
       const other = books[+btn.dataset.brand]
-      openViewer(other.buildings[i] ?? other.core, back)
+      openViewer(
+        d.b ? (other.buildings[i] ?? other.core) : other.units[i],
+        back,
+      )
     }
   const host = $('studio')
   try {
@@ -386,17 +395,120 @@ function retire(u) {
     } else manage(u)
   }
 }
+function forceBoard(filter = 'All') {
+  const team = game.teams[0],
+    mobile = team.army.filter((v) => !v.d.b && v.hp > 0)
+  const options = {
+    All: () => true,
+    Air: (v) => v.d.air,
+    Ground: (v) => !v.d.air,
+    Idle: (v) => !v.orders.length,
+    Damaged: (v) => v.hp < v.d.hp,
+  }
+  const list = mobile.filter(options[filter])
+  const status = (u) =>
+    u.burnUntil > game.clock
+      ? 'Boost · ' + Math.ceil(u.burnUntil - game.clock) + 's'
+      : u.orders[0]?.escort
+        ? 'Escort'
+        : u.orders[0]?.retreat
+          ? 'Retreat'
+          : u.orders[0]?.loop
+            ? 'Patrol'
+            : u.orders.length
+              ? 'Moving'
+              : 'Idle'
+  dashboard(
+    'Forces',
+    `<div class="flightTabs">${Object.entries(options)
+      .map(
+        ([n, test]) =>
+          `<button data-roster="${n}" class="${n === filter ? 'active' : ''}">${n} <b>${mobile.filter(test).length}</b></button>`,
+      )
+      .join('')}</div>
+ <div class="flightList">${list.map((u) => `<button data-focus="${u.id}">${thumb(u.d)}<span><b>${u.d.name} · ${u.id}</b><small>${u.d.role} / ${status(u)}</small></span><span>${Math.ceil(u.hp)} / ${u.d.hp}<i style="--life:${(100 * u.hp) / u.d.hp}%"></i></span></button>`).join('') || '<p>No matching units. Build a Flight deck to train aircraft.</p>'}</div>
+ <div class="commands"><button id="take" ${list.length ? '' : 'disabled'}>Select ${list.length} ${list.length === 1 ? 'unit' : 'units'}</button><button id="airOps">Flight control</button></div>`,
+  )
+  for (const b of panel.querySelectorAll('[data-roster]'))
+    b.onclick = () => forceBoard(b.dataset.roster)
+  const focus = (units) => {
+    panel.close()
+    choose(units)
+    view.moveto(units[0].x, units[0].z)
+  }
+  for (const b of panel.querySelectorAll('[data-focus]'))
+    b.onclick = () => focus([list.find((u) => u.id === +b.dataset.focus)])
+  $('take').onclick = () => focus(list)
+  $('airOps').onclick = () => flightControl(mobile.filter((u) => u.d.air))
+}
+function flightControl(wing) {
+  const team = game.teams[0],
+    sky = game.map.sky
+  const available = wing.filter((u) => !(u.burnReady > game.clock))
+  const leaders = team.army.filter(
+    (v) =>
+      !v.d.b && !v.orders.some((o) => o.escort) && wing.some((u) => u !== v),
+  )
+  const cooldown = Math.ceil(
+    Math.min(...wing.map((u) => u.burnReady || 0)) - game.clock,
+  )
+  dashboard(
+    'Flight control',
+    `<div class="airChart"><canvas id="skyChart"></canvas><div><small>${game.map.name} / ${wing.length} aircraft</small><h3>${sky.name}</h3><p>Both cyan lanes give +35% airspeed within 6 m. Routes start near your Nexus and end near the enemy base.</p></div></div>
+ ${
+   wing.length
+     ? `<div class="commands"><button data-lane="0">Fly west lane</button><button data-lane="1">Fly east lane</button><button id="returnAir">Retreat</button></div>
+ <div class="wingRow"><span><b>Afterburn · ${available.length} ready</b><small>+60% speed for 6 s · 30 s cooldown</small></span><button id="burn" ${!available.length || team.e < available.length * 60 ? 'disabled' : ''}>${available.length ? 'Boost · ' + available.length * 60 + ' E' : cooldown + 's'}</button></div>
+ <div class="wingRow"><select aria-label="Escort leader" id="pilot">${leaders.map((v) => `<option value="${v.id}">${v.d.name} · ${v.id} / ${Math.ceil((v.hp / v.d.hp) * 100)}%</option>`).join('')}</select><button id="guard" ${leaders.length ? '' : 'disabled'}>Escort</button></div>`
+     : '<p>Train aircraft from a Flight deck to fly these routes.</p>'
+ }
+ <small>Flight decks service one aircraft within 11 m at 12 HP/s.</small>`,
+  )
+  preview($('skyChart'), game.map)
+  if (!wing.length) return
+  function finish(msg) {
+    panel.close()
+    choose(wing)
+    view.moveto(wing[0].x, wing[0].z)
+    notice(msg)
+  }
+  for (const b of panel.querySelectorAll('[data-lane]'))
+    b.onclick = () => {
+      game.fly(wing, +b.dataset.lane)
+      finish(b.textContent)
+    }
+  $('burn').onclick = () => {
+    if (game.burn(wing)) finish('Afterburn engaged · 6 s')
+  }
+  $('guard').onclick = () => {
+    const leader = leaders.find((v) => v.id === +$('pilot').value)
+    if (game.escort(wing, leader))
+      finish('Escorting ' + leader.d.name + ' · ' + leader.id)
+  }
+  $('returnAir').onclick = () => {
+    game.retreat(wing)
+    finish('Returning for service')
+  }
+}
+
 function manage(u) {
   const d = u.d,
     vent = game.map.vents.find((p) => dist(u, p) < 3)
   dashboard(
     d.name,
     `<div class="specHead">${d.i === 20 ? svg('home') : thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
- <p>${d.vision} m sight ${d.range ? ' · ' + Number(d.range.toFixed(1)) + ' m range' : ''} ${is(u, 7) ? ' · +' + (64 + (vent?.output || 0)) + ' E/s' : ''}${is(u, 8) ? ' · +' + (u.conversion ?? 0).toFixed(1) + ' M/s' : ''}</p>
+ <p>${vision(u)} m sight ${d.range ? ' · ' + Number(d.range.toFixed(1)) + ' m range' : ''} ${is(u, 7) ? ' · +' + (64 + (vent?.output || 0)) + ' E/s' : ''}${is(u, 8) ? ' · +' + (u.conversion ?? 0).toFixed(1) + ' M/s' : ''}</p>
+ <div class="wingRow system" style="--accent:${factions[d.f].color}"><span><b>${systems[d.f][0]}</b><small>${systems[d.f][1]}</small></span><button id="link" ${u.linked ? 'disabled' : ''}>${u.linked ? 'Installed' : 'Install · 120 M / 250 E'}</button></div>
  <div class="commands"><button id="inspect">3D view</button>${d.dmg ? '<button id="aim">Target · ' + priorities[u.priority] + '</button>' : ''}
  ${d.i === 20 ? '' : `<button id="harden" ${u.fortified ? 'disabled' : ''}>${u.fortified ? 'Fortified · 25% less damage' : 'Fortify · 100 M / 150 E'}</button><button id="retire" ${u.queue.length ? 'disabled' : ''}>${u.queue.length ? 'Empty queue to recycle' : 'Recycle'}</button>`}</div>
  <p id="feedback">${u.fortified ? 'Armor reinforcement active.' : d.i !== 20 ? 'Fortification reduces incoming damage by 25%.' : 'The Nexus must survive.'}</p>`,
   )
+  $('link').onclick = () => {
+    if (game.link(u)) {
+      manage(u)
+      hud()
+    } else $('feedback').textContent = 'Requires 120 metal and 250 energy.'
+  }
   $('inspect').onclick = () => openViewer(d, () => manage(u))
   if ($('aim'))
     $('aim').onclick = () => {
@@ -465,13 +577,14 @@ function intel() {
             .join('')}</section></article>`,
       )
       .join('')
-    if (buildings) {
+    {
       for (const [i, el] of Array.from(container.children).entries()) {
         const v = sorted[i]
         el.tabIndex = 0
         el.setAttribute('role', 'button')
         el.setAttribute('aria-label', 'Inspect ' + v.name + ' in 3D')
-        el.querySelector('small').textContent = v.role + ' · ' + v.info
+        el.querySelector('small').textContent =
+          v.role + ' · ' + (v.info || v.gun)
         el.querySelector('p').insertAdjacentHTML(
           'afterend',
           '<b class="seeModel">3D view ↗</b>',
@@ -857,6 +970,7 @@ function hud() {
     chain,
     u?.priority,
     u?.fortified,
+    u?.linked,
     !!u?.hold,
     !!u?.repeat,
     !!u?.site,
@@ -869,7 +983,7 @@ function hud() {
       selection.length > 1
         ? selection.length + ' selected'
         : d?.name || 'Command'
-    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${d?.b && !u.site && !place ? '<button id="manage">Manage</button>' : ''}${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="boost">Overdrive</button><button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
+    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${d?.b && !u.site && !place ? '<button id="manage">Manage</button>' : ''}${u && !d.b ? `${selection.some((v) => v.d.air) ? '<button id="flight">Flight</button>' : ''}<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="boost">Overdrive</button><button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button id="forces">Forces</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
     let body = '',
       tail = '',
       list = []
@@ -917,6 +1031,7 @@ function hud() {
               ' · ' +
               d.info +
               (u.fortified ? ' · Fortified' : '') +
+              (u.linked ? ' · ' + systems[d.f][0] : '') +
               (d.dmg ? ' · ' + priorities[u.priority] : '')
             : selection.length > 1
               ? 'Tap terrain to move or an enemy to attack. Hold Shift for waypoints.'
@@ -1047,6 +1162,10 @@ function hud() {
         if (attack) notice('Attack move · choose destination')
         else notice('Attack move canceled')
       }
+    $('forces').onclick = () => forceBoard()
+    if ($('flight'))
+      $('flight').onclick = () =>
+        flightControl(selection.filter((v) => v.d.air))
     $('army').onclick = () => choose(s.army.filter((v) => !v.d.b && v.d.dmg))
     $('box').onclick = () => {
       boxMode = !boxMode
@@ -1381,6 +1500,7 @@ window.onkeydown = (e) => {
     e.preventDefault()
     bindGroup(+e.code.at(-1) - 1, e.ctrlKey || e.metaKey)
   }
+  if (!e.repeat && e.code === 'KeyR') forceBoard()
   if (e.code === 'KeyQ') $('army').click()
 }
 window.onkeyup = (e) => (keys[e.code] = false)
