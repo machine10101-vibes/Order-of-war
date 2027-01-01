@@ -119,6 +119,7 @@ export class Landscape {
         y = m.height(x, z)
       if (
         m.route.offset(x, z) < 4 ||
+        m.vents.some((p) => Math.hypot(x - p.x, z - p.z) < 6) ||
         m.stations.some((p) => Math.hypot(x - p.x, z - p.z) < 7)
       )
         continue

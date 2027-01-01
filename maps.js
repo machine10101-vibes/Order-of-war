@@ -286,6 +286,25 @@ const plans = [
     ],
   ],
 ]
+const heatPlans = [
+  [62, 136, 'Copper Well', 22],
+  [36, 73, 'Black Ice', 28],
+  [54, 117, 'Basalt Chimney', 24],
+  [27, 94, 'Fern Gully', 26],
+  [70, 140, 'Glass Springs', 22],
+  [89, 137, 'Ochre Rift', 26],
+  [49, 117, 'Blue Thaw', 22],
+  [69, 143, 'Furnace Trench', 24],
+  [29, 71, 'Cypress Pool', 30],
+  [44, 121, 'Sun Well', 22],
+  [67, 127, 'Opal Crust', 24],
+  [34, 95, 'Clay Fumarole', 26],
+  [73, 148, 'Steam Shelf', 22],
+  [49, 74, 'Crucible', 30],
+  [40, 64, 'Lichen Pools', 30],
+  [77, 128, 'Dune Basin', 24],
+]
+
 const stationPlans = [
   [58, 84, 'Repair', 'Sable Forge'],
   [76, 114, 'Bastion', 'Rime Gate'],
@@ -313,6 +332,8 @@ export const benefits = {
 export const maps = plans.map(
   ([name, biome, hint, ore, flank, hills, contour], id) => {
     const route = theatre(id)
+    const [vx, vz, nameplate, output] = heatPlans[id]
+    const vents = pair([vx, vz]).map((p) => ({ ...p, name: nameplate, output }))
     const [sx, sz, type, landmark] = stationPlans[id]
     const stations = pair([sx, sz]).map((p) => ({ ...p, type, landmark }))
     const profile = hills.map((h) => peak(...h))
@@ -353,6 +374,20 @@ export const maps = plans.map(
           grid[i] = h + (grid[i] - h) * t * t * (3 - 2 * t)
         }
     }
+    // Cut twin craters with a solid floor for geothermal extraction.
+    for (const p of vents) {
+      const floor = grid[(p.z + 14) * 209 + p.x + 14] - 0.55
+      for (let dz = -9; dz <= 9; dz++)
+        for (let dx = -9; dx <= 9; dx++) {
+          const i = (p.z + dz + 14) * 209 + p.x + dx + 14,
+            d = Math.hypot(dx, dz)
+          const blend = Math.min(1, Math.max(0, (d - 3) / 6))
+          grid[i] =
+            floor +
+            (grid[i] - floor) * blend +
+            Math.max(0, 1 - Math.abs(d - 5) / 1.8) * 0.42
+        }
+    }
     function height(x, z) {
       x = Math.max(0, Math.min(207.99, x + 14))
       z = Math.max(0, Math.min(207.99, z + 14))
@@ -378,6 +413,7 @@ export const maps = plans.map(
       palette,
       route,
       stations,
+      vents,
     }
   },
 )
@@ -437,6 +473,7 @@ export function preview(canvas, m) {
   }
   paintCaches(ctx, m.route.caches)
   paintStations(ctx, m.stations)
+  paintHeat(ctx, m.vents)
   for (const p of m.relays) {
     ctx.save()
     ctx.translate(p.x, p.z)
@@ -475,6 +512,23 @@ export function paintStations(ctx, list) {
     ctx.stroke()
     ctx.fillStyle = ctx.strokeStyle
     ctx.fillRect(p.x - 1, p.z - 1, 2, 2)
+  }
+  ctx.restore()
+}
+
+export function paintHeat(ctx, vents) {
+  ctx.save()
+  for (const v of vents) {
+    ctx.beginPath()
+    ctx.moveTo(v.x, v.z - 4.7)
+    ctx.lineTo(v.x + 4.1, v.z + 3.2)
+    ctx.lineTo(v.x - 4.1, v.z + 3.2)
+    ctx.closePath()
+    ctx.fillStyle = '#fd913a'
+    ctx.fill()
+    ctx.strokeStyle = '#371309'
+    ctx.lineWidth = 1.15
+    ctx.stroke()
   }
   ctx.restore()
 }

@@ -1,3 +1,4 @@
+import { blueprint, doctrines } from './architecture.js'
 export const factions = [
   [
     'Bastion',
@@ -77,7 +78,7 @@ const structures = [
   ['Repair hub', 275, 780, 'Repairs nearby allies · 24 HP/s'],
   ['Shield relay', 400, 720, 'Allies within 15 m take 30% less damage'],
   ['Accelerator', 440, 880, 'Nearby factories work 35% faster'],
-  ['Bastion wall', 55, 1500, 'Armored barricade · blocks ground movement'],
+  ['Barrier wall', 55, 1500, 'Armored barricade · blocks ground movement'],
 ]
 // Role, metal, health, speed, reach, damage, reload seconds, weapon
 const frames = [
@@ -128,7 +129,16 @@ const price = (m, b, f) => ({
   e: Math.round(m * (b ? 1.25 : 1.6) * (!b && f === 3 ? 0.85 : 1)),
   time: +(2 + m / (b ? 48 : 49)).toFixed(1),
 })
-export const books = factions.map(({ id: f, names, prefix }) => {
+function structureCost(m, f) {
+  const cost = price(m, true, f)
+  if (f === 1) cost.time = +(cost.time * 0.85).toFixed(2)
+  if (f === 3) {
+    cost.m = Math.round(cost.m * 0.88)
+    cost.e = Math.round(cost.e * 0.88)
+  }
+  return cost
+}
+export const books = factions.map(({ id: f, names }) => {
   const units = frames.map(
     ([role, m, hp, speed, range, dmg, reload, gun], i) => {
       if (i === 34) [role, gun, hp, speed, range, dmg, reload] = apex[f]
@@ -158,9 +168,20 @@ export const books = factions.map(({ id: f, names, prefix }) => {
       i,
       f,
       b: true,
-      name: prefix[i % 5] + ' ' + role,
+      name: blueprint(f, i).name,
+      trait: doctrines[f].trait,
+      design: doctrines[f].label,
       role,
-      info,
+      info:
+        i === 15
+          ? 'Reveals enemies within ' + (f === 2 ? 62 : 54) + ' m'
+          : i === 16
+            ? 'Repairs nearby allies · ' + (f === 2 ? 30 : 24) + ' HP/s'
+            : i === 7
+              ? '64 energy/s plus local vent output'
+              : i === 8
+                ? 'Converts energy to metal when storage allows'
+                : info,
       hp: Math.round(hp * (f === 0 ? 1.15 : 1)),
       speed: 0,
       r: i < 5 ? 3.6 : i === 19 ? 1.45 : i === 7 ? 2.8 : 2.1,
@@ -168,24 +189,30 @@ export const books = factions.map(({ id: f, names, prefix }) => {
       dmg: Math.round(dmg * (f === 1 && gun === 'missile' ? 1.18 : 1)),
       reload,
       gun: i === 13 ? 'intercept' : gun,
-      vision: i === 15 ? 54 : Math.max(19, range + 2),
-      ...price(m, true, f),
+      vision: (i === 15 ? 54 : Math.max(19, range + 2)) + (f === 2 ? 8 : 0),
+      ...structureCost(m, f),
     }),
   )
   const core = {
     i: 20,
     f,
     b: true,
-    name: factions[f].name + ' Nexus',
+    name: blueprint(f, 20).name + ' Nexus',
+    trait: [
+      'Reinforced core · +15% HP',
+      'Rapid pulse · 15% faster cycling',
+      'Optical core · +8 m sight',
+      'Regenerates 3 HP/s after 10 s at peace',
+    ][f],
     role: 'Command core',
-    hp: 3600,
+    hp: f === 0 ? 4140 : 3600,
     r: 4.4,
     speed: 0,
     range: 19,
     dmg: 31,
-    reload: 0.8,
+    reload: f === 1 ? 0.8 / 1.15 : 0.8,
     gun: 'pulse',
-    vision: 32,
+    vision: f === 2 ? 40 : 32,
     info: 'Protect this core. Builds structures within 32 m.',
   }
   return { units, buildings, core }

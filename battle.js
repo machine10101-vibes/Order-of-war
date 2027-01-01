@@ -112,6 +112,8 @@ export class Battle {
       orders: [],
       queue: [],
       cool: 0,
+      fortified: false,
+      priority: 0,
       victories: 0,
       rank: 0,
       surgeUntil: 0,
@@ -134,14 +136,22 @@ export class Battle {
       s.owned = this.relays.filter((v) => v.owner === t).length
       s.mi = 11 + 5 * s.owned
       s.ei = 25 + 8 * s.owned
+      let room = Math.max(0, s.cap - s.m),
+        power = Math.max(0, s.e - 60)
       for (const u of s.army) {
         if (is(u, 5))
           s.mi += this.map.veins.some((v) => dist(u, v) < 3) ? 16 : 7
         if (is(u, 6)) s.ei += 19
-        if (is(u, 7)) s.ei += 64
-        if (is(u, 8) && s.e > 60) {
-          s.ei -= 20
-          s.mi += 16
+        if (is(u, 7))
+          s.ei += 64 + (this.map.vents.find((v) => dist(u, v) < 3)?.output || 0)
+        if (is(u, 8)) {
+          // Scale to the remaining capacity and preserve a 60-energy reserve.
+          const metal = Math.min(16, room, power * 0.8)
+          power -= metal * 1.25
+          room -= metal
+          s.ei -= metal * 1.25
+          s.mi += metal
+          u.conversion = metal
         }
       }
     }
@@ -331,13 +341,26 @@ export class Battle {
     return true
   }
   snap(d, p) {
-    if (d.i !== 5) return p
-    return nearest(this.map.veins, p, 5, () => true) || p
+    if (!p || !d.b || ![5, 7].includes(d.i)) return p
+    const resources = d.i === 5 ? this.map.veins : this.map.vents
+    const free = (v) =>
+      !this.all.some(
+        (u) => !u.d.air && u.hp > 0 && dist(u, v) < u.d.r + d.r + 0.6,
+      )
+    return (
+      nearest(resources, p, 7, free) ||
+      nearest(resources, p, 5, () => true) ||
+      p
+    )
   }
   siteError(t, d, p) {
     if (p) p = this.snap(d, p)
     if (!p || Math.min(p.x, p.z, size - p.x, size - p.z) < d.r + 1)
       return 'Outside the battlefield'
+    if (d.i !== 5 && this.map.veins.some((v) => dist(v, p) < d.r + 1.5))
+      return 'Reserve ore for drills'
+    if (d.i !== 7 && this.map.vents.some((v) => dist(v, p) < d.r + 2))
+      return 'Reserve vent for fusion'
     if (this.caches.some((c) => !c.taken && dist(c, p) < d.r + 2))
       return 'Collect supplies first'
     if (this.relays.some((v) => dist(v, p) < d.r + 2))
@@ -347,6 +370,7 @@ export class Battle {
 
     if (this.all.some((u) => !u.d.air && dist(u, p) < u.d.r + d.r + 0.6))
       return 'Site obstructed'
+    if (this.forwardSite(t, d, p)) return ''
     if (
       !this.teams[t].army.some(
         (u) =>
@@ -356,6 +380,54 @@ export class Battle {
     )
       return 'Move an engineer closer'
     return ''
+  }
+  forwardSite(t, d, p) {
+    return (
+      d.b &&
+      ((d.i >= 10 && d.i <= 14) || d.i === 19) &&
+      this.relays.some((r) => r.owner === t && dist(r, p) <= 14)
+    )
+  }
+  fortify(u) {
+    if (
+      !u ||
+      !u.d.b ||
+      u.d.i === 20 ||
+      !ready(u) ||
+      u.fortified ||
+      !this.all.includes(u)
+    )
+      return false
+    const s = this.teams[u.t]
+    if (s.m < 100 || s.e < 150) return false
+    s.m -= 100
+    s.e -= 150
+    u.fortified = true
+    return true
+  }
+  recycle(u) {
+    if (
+      !u ||
+      !u.d.b ||
+      !ready(u) ||
+      u.d.i === 20 ||
+      u.queue.length ||
+      !this.all.includes(u)
+    )
+      return false
+    const s = this.teams[u.t],
+      refund = Math.floor((0.5 * u.d.m * u.hp) / u.d.hp)
+    u.hp = 0
+    this.all = this.all.filter((v) => v !== u)
+    this.refresh()
+    s.m = Math.min(s.cap, s.m + refund)
+    s.e = Math.min(s.cap * 2, s.e)
+    this.effect('salvage', u)
+    return true
+  }
+  cyclePriority(u) {
+    if (!ready(u) || !u.d.b || !u.d.dmg) return
+    u.priority = (u.priority + 1) % 3
   }
   build(t, d, p) {
     if (!d.b || d.f !== this.teams[t].f || d.i >= 20 || this.siteError(t, d, p))
@@ -441,7 +513,13 @@ export class Battle {
       }
       if (s.count >= 100) continue
       for (let i = 0; i < 36; i++) {
-        let a = i * 2.4 + (t ? 0 : Math.PI),
+        let a =
+            i * 2.4 +
+            (u.rally
+              ? Math.atan2(u.rally.x - u.x, u.rally.z - u.z)
+              : t
+                ? 0
+                : Math.PI),
           r = u.d.r + job.d.r + 1 + Math.floor(i / 10) * 2
         const p = point(u.x + Math.sin(a) * r, u.z + Math.cos(a) * r)
         if (
@@ -686,7 +764,11 @@ export class Battle {
     const guard = this.teams[v.t].shields.some(
       (a) => ready(a) && dist(a, v) < (a.d.b ? 15 : 9),
     )
-    v.hp -= amount * (guard ? 0.7 : 1) * (this.benefit(v, 'Bastion') ? 0.8 : 1)
+    v.hp -=
+      amount *
+      (v.fortified ? 0.75 : 1) *
+      (guard ? 0.7 : 1) *
+      (this.benefit(v, 'Bastion') ? 0.8 : 1)
     v.hurt = this.clock
     if (!v.t && v.d.b)
       this.alert(
@@ -750,20 +832,25 @@ export class Battle {
     const d = u.d,
       s = this.teams[u.t]
     u.cool -= dt
+    if (is(u, 20) && d.f === 3 && this.clock - (u.hurt ?? 0) >= 10)
+      u.hp = Math.min(d.hp, u.hp + 3 * dt)
     if (is(u, 16) || ['repair', 'build'].includes(d.gun)) {
-      let a = null
       const radius = is(u, 16) ? 17 : 12
-      for (const v of s.army) {
-        if (v === u || !ready(v) || v.hp >= v.d.hp || dist(u, v) > radius)
-          continue
-        if (!a || v.hp / v.d.hp < a.hp / a.d.hp) a = v
+      let remaining = (s.f === 2 ? 1.25 : 1) * (is(u, 16) ? 24 : 14) * dt
+      u.repairing = null
+      while (remaining > 1e-7) {
+        let a = null
+        for (const v of s.army) {
+          if (v === u || !ready(v) || v.hp >= v.d.hp || dist(u, v) > radius)
+            continue
+          if (!a || v.hp / v.d.hp < a.hp / a.d.hp) a = v
+        }
+        if (!a) break
+        const healed = Math.min(remaining, a.d.hp - a.hp)
+        a.hp = Math.min(a.d.hp, a.hp + healed)
+        remaining -= healed
+        u.repairing = a
       }
-      u.repairing = a
-      if (a)
-        a.hp = Math.min(
-          a.d.hp,
-          a.hp + (s.f === 2 ? 1.25 : 1) * (is(u, 16) ? 24 : 14) * dt,
-        )
       if (d.gun === 'build')
         for (const w of this.scrap)
           if (w.m && dist(w, u) < 9) {
@@ -786,6 +873,13 @@ export class Battle {
       const valid = (v) =>
         v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v, this.map.height)
       let v = p && valid(p) && dist(u, p) <= d.range + p.d.r ? p : null
+      if (!v && u.priority) {
+        for (const other of this.all) {
+          if (dist(u, other) > d.range + other.d.r || !valid(other)) continue
+          const score = (q) => (u.priority === 1 ? q.d.hp : -q.hp / q.d.hp)
+          if (!v || score(other) > score(v)) v = other
+        }
+      }
       if (!v)
         v = nearest(
           this.all,
