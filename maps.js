@@ -286,9 +286,35 @@ const plans = [
     ],
   ],
 ]
+const stationPlans = [
+  [58, 84, 'Repair', 'Sable Forge'],
+  [76, 114, 'Bastion', 'Rime Gate'],
+  [57, 93, 'Arsenal', 'Cinder Works'],
+  [72, 103, 'Repair', 'Root Cradle'],
+  [66, 62, 'Arsenal', 'Prism Yard'],
+  [74, 115, 'Bastion', 'Spire Keep'],
+  [64, 99, 'Repair', 'Northstar'],
+  [76, 112, 'Arsenal', 'Kiln Nine'],
+  [82, 111, 'Bastion', 'Thorn Wall'],
+  [59, 103, 'Repair', 'Dawn Well'],
+  [57, 107, 'Bastion', 'Chalk Ring'],
+  [70, 109, 'Arsenal', 'Rift Cannon'],
+  [58, 88, 'Bastion', 'Floe Guard'],
+  [71, 86, 'Repair', 'Slag Foundry'],
+  [66, 110, 'Arsenal', 'Vine Battery'],
+  [64, 108, 'Repair', 'Amber Spring'],
+]
+
+export const benefits = {
+  Repair: 'Restores 10 HP/s',
+  Arsenal: '20% faster firing',
+  Bastion: '20% less incoming damage',
+}
 export const maps = plans.map(
   ([name, biome, hint, ore, flank, hills, contour], id) => {
     const route = theatre(id)
+    const [sx, sz, type, landmark] = stationPlans[id]
+    const stations = pair([sx, sz]).map((p) => ({ ...p, type, landmark }))
     const profile = hills.map((h) => peak(...h))
     const veins = [[24, 134], [51, 157], ...ore]
       .flatMap(pair)
@@ -317,6 +343,16 @@ export const maps = plans.map(
           0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
           0.32 * sin((x + z) * 0.11)
       }
+    // Smooth the approaches and cut level pads into the local terrain.
+    for (const p of stations) {
+      const h = grid[(p.z + 14) * 209 + p.x + 14]
+      for (let dz = -16; dz <= 16; dz++)
+        for (let dx = -16; dx <= 16; dx++) {
+          const i = (p.z + dz + 14) * 209 + p.x + dx + 14
+          const t = Math.max(0, Math.min(1, (Math.hypot(dx, dz) - 5) / 11))
+          grid[i] = h + (grid[i] - h) * t * t * (3 - 2 * t)
+        }
+    }
     function height(x, z) {
       x = Math.max(0, Math.min(207.99, x + 14))
       z = Math.max(0, Math.min(207.99, z + 14))
@@ -331,7 +367,18 @@ export const maps = plans.map(
       )
     }
     const palette = themes[biome]
-    return { id, name, biome, hint, veins, relays, height, palette, route }
+    return {
+      id,
+      name,
+      biome,
+      hint,
+      veins,
+      relays,
+      height,
+      palette,
+      route,
+      stations,
+    }
   },
 )
 const mix = (a, b, k) =>
@@ -389,6 +436,7 @@ export function preview(canvas, m) {
     ctx.stroke()
   }
   paintCaches(ctx, m.route.caches)
+  paintStations(ctx, m.stations)
   for (const p of m.relays) {
     ctx.save()
     ctx.translate(p.x, p.z)
@@ -407,4 +455,26 @@ export function preview(canvas, m) {
     ctx.fillRect(x - 6, z - 6, 12, 12)
     ctx.strokeRect(x - 6, z - 6, 12, 12)
   }
+}
+
+export function paintStations(ctx, list) {
+  ctx.save()
+  for (const p of list) {
+    ctx.beginPath()
+    for (let j = 0; j < 6; j++)
+      ctx.lineTo(
+        p.x + Math.cos((j * Math.PI) / 3) * 5,
+        p.z + Math.sin((j * Math.PI) / 3) * 5,
+      )
+    ctx.closePath()
+    ctx.fillStyle = '#171520'
+    ctx.fill()
+    ctx.strokeStyle =
+      p.owner == null ? '#e1aaff' : p.owner ? '#ff654d' : '#ffcc44'
+    ctx.lineWidth = 1.6
+    ctx.stroke()
+    ctx.fillStyle = ctx.strokeStyle
+    ctx.fillRect(p.x - 1, p.z - 1, 2, 2)
+  }
+  ctx.restore()
 }

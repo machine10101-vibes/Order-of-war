@@ -1,4 +1,4 @@
-import { maps, preview } from './maps.js'
+import { maps, preview, benefits } from './maps.js'
 import { books, factions, lines, groups } from './catalog.js'
 import { Battle, dist, is, factory, clamp } from './battle.js'
 const $ = (id) => document.getElementById(id)
@@ -153,7 +153,10 @@ function manual() {
  <h3 class="gold">09 &nbsp; Supply routes</h3><p>Ground units move 28% faster on marked roads. Approach a green supply pod within 4 m to collect 180 metal and 320 energy once, up to storage limits. Contested pods remain sealed.</p>
  <h3 class="gold">10 &nbsp; Field orders</h3><p>Plan (P) freezes battle time while you issue orders. Select Patrol and tap ground to loop between the start and destination. Tap Map (M) to expand the minimap. Right-click it to issue orders or activate Patrol or Attack move and tap it.</p>
  <h3 class="gold">11 &nbsp; Orbital strike</h3><p>Press Strike and select a visible location on the ground or the map. Scan to reveal distant targets. For 800 energy you can hit hostile ground assets within 10 m after a 3 s delay. Recharge takes 65 seconds. Aircraft are immune.</p>
- <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own two or three relays for 90 cumulative seconds to win. Losing the majority pauses your timer. Destroying the enemy Nexus wins in either mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>`,
+ <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own two or three relays for 90 cumulative seconds to win. Losing the majority pauses your timer. Destroying the enemy Nexus wins in either mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>
+<h3 class="gold">13 &nbsp; Field stations</h3><p>Hold the purple hexagon with ground units. Enemies inside the 11 m ring disable the station. Repair restores 10 HP/s, Arsenal increases firing rate by 20% and Bastion reduces incoming damage by 20%. Only mobile ground units in the ring benefit. Stations do not count as relays.</p>
+<h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
+<h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>`,
     true,
     back,
   )
@@ -187,6 +190,7 @@ let planning = false,
   targeting = false,
   mode = 'nexus',
   ranking = 'catalog'
+let chain = false
 let mapId = 0,
   attack = false,
   squads = [],
@@ -195,7 +199,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find a map or route"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore sites</div></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Map, road or station"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -206,7 +210,17 @@ function mapPicker() {
       const m = maps[+b.dataset.map]
       b.hidden =
         ($('biome').value !== 'All' && m.biome !== $('biome').value) ||
-        !(m.name + ' ' + m.route.name + ' ' + m.biome)
+        !(
+          m.name +
+          ' ' +
+          m.route.name +
+          ' ' +
+          m.biome +
+          ' ' +
+          m.stations[0].type +
+          ' ' +
+          m.stations[0].landmark
+        )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
       if (!b.hidden) n++
@@ -244,11 +258,14 @@ function bindGroup(i, save) {
   hud()
 }
 function setup() {
-  const f = factions[choice]
+  const f = factions[choice],
+    theatre = maps[mapId],
+    post = theatre.stations[0]
   show(
     'Skirmish setup',
     cards() +
       `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span></div><b>Change map ${svg('right')}</b></button></div>
+ <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>2</b> caches</div><div><b>3</b> relays</div></div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
    .map((v) => `<option value="${v.id}">${v.name}</option>`)
@@ -364,6 +381,7 @@ function notice(text, bad = false) {
   noticeTime = game.clock + 3
 }
 function choose(list) {
+  chain = false
   attack = patrolMode = targeting = false
   assign = false
   selection = list
@@ -417,6 +435,21 @@ async function start() {
     `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
   $('toolsField').innerHTML =
     `<button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
+  for (const id of ['metal', 'energy', 'count']) {
+    const el = $(id).parentElement
+    el.tabIndex = 0
+    el.setAttribute('role', 'button')
+    el.title =
+      id === 'count' ? 'Open production network' : 'Open resource budget'
+    el.onclick = id === 'count' ? network : budget
+    el.onkeydown = (e) => {
+      if (['Enter', ' '].includes(e.key)) {
+        e.preventDefault()
+        e.stopPropagation()
+        el.click()
+      }
+    }
+  }
   $('expand').onclick = () => {
     $('play').classList.toggle('enlarged')
     hud()
@@ -469,6 +502,67 @@ function quit() {
   touches.clear()
   drag = null
 }
+function dashboard(title, content) {
+  keys = {}
+  touches.clear()
+  drag = null
+  show(
+    title,
+    content +
+      '<div class="row"><small>Battle time paused</small><button class="primary" id="dashBack">Return to field</button></div>',
+    true,
+  )
+  $('dashBack').onclick = () => panel.close()
+}
+function budget() {
+  const s = game.teams[0]
+  const item = (label, total, max, income, net) => {
+    const spend = Math.max(0, income - net)
+    const eta =
+      net < 0
+        ? Math.ceil(total / -net) + 's to empty'
+        : net > 0
+          ? total >= max
+            ? 'Storage full'
+            : Math.ceil((max - total) / net) + 's to full'
+          : 'Balanced'
+    return `<article><small>${label}</small><h3>${Math.floor(total)} <small>/ ${max}</small></h3><i style="--fill:${(100 * total) / max}%"></i>
+   <div>Income <b>+${income}/s</b></div><div>Demand <b>${spend.toFixed(1)}/s</b></div>
+   <div>Net <b class="${net < 0 ? 'loss' : 'profit'}">${net > 0 ? '+' : ''}${net.toFixed(1)}/s</b></div><strong>${eta}</strong></article>`
+  }
+  dashboard(
+    'Resource budget',
+    `<section class="budget">${item('Metal', s.m, s.cap, s.mi, s.dm ?? s.mi)}${item('Energy', s.e, s.cap * 2, s.ei, s.de ?? s.ei)}</section>
+ <p>Production running at ${Math.round((s.rate ?? 1) * 100)}% · ${s.owned}/3 relays</p><p>Forecast at current demand. Hold a factory to free resources for other projects.</p><button id="network">View factories →</button>`,
+  )
+  $('network').onclick = network
+}
+function network() {
+  const s = game.teams[0],
+    bays = game.all.filter(
+      (v) => v.t === 0 && v.hp > 0 && !v.site && factory(v),
+    )
+  dashboard(
+    'Production network',
+    `<p>${s.count} / 100 units &nbsp; · &nbsp; ${bays.filter((v) => !v.queue.length).length} idle factories &nbsp; · &nbsp; ${bays.filter((v) => v.hold).length} on hold</p>
+ <section class="network">${
+   bays
+     .map((u, i) => {
+       const j = u.queue[0]
+       return `<button data-bay="${i}">${thumb(u.d)}<div><b>${u.d.name}</b><small>${u.hold ? 'On hold' : !j ? 'Idle' : u.surgeUntil > game.clock ? 'Overdrive' : 'Training'} ${j ? ' · ' + j.d.name + ' ' + Math.floor(100 * j.p) + '%' : ''}</small><i style="--fill:${100 * (j?.p || 0)}%"></i></div><strong>${u.queue.length}/12 ↗</strong></button>`
+     })
+     .join('') || '<p>Build a factory from the Nexus.</p>'
+ }</section><p>Choose a factory to center the camera and open its queue.</p>`,
+  )
+  for (const b of panel.querySelectorAll('[data-bay]'))
+    b.onclick = () => {
+      panel.close()
+      $('play').classList.remove('enlarged')
+      const v = bays[+b.dataset.bay]
+      view.moveto(v.x, v.z)
+      choose([v])
+    }
+}
 function pause() {
   if (!game) return
   keys = {}
@@ -479,18 +573,22 @@ function pause() {
   show(
     done ? (game.end === 0 ? 'Victory' : 'Defeat') : 'Skirmish paused',
     `<p>${game.reason ? game.reason + ' • ' : ''}${game.map.name} &nbsp; / &nbsp; ${clock()} &nbsp; / &nbsp; ${factions[game.teams[0].f].name} vs ${factions[game.teams[1].f].name}</p>
-    <div class="stats">${Object.entries({
-      kills: 'Kills',
-      trained: 'Units produced',
-      built: 'Sites built',
-      captured: 'Relays taken',
-      salvaged: 'Metal salvaged',
-      intercepted: 'Rockets stopped',
-      crates: 'Supplies taken',
-    })
+    <div class="rivals"><small>${factions[game.teams[0].f].name} · YOU</small><small>${factions[game.teams[1].f].name} · AI</small></div><div class="versus">${Object.entries(
+      {
+        kills: 'Kills',
+        ...(game.mode === 'control' ? { score: 'Control seconds' } : {}),
+        trained: 'Units produced',
+        built: 'Sites built',
+        captured: 'Relays taken',
+        salvaged: 'Metal salvaged',
+        intercepted: 'Rockets stopped',
+        crates: 'Supplies taken',
+      },
+    )
       .map(
         ([k, l]) =>
-          `<div><small>${l}</small><h3>${game.teams[0][k]}</h3></div>`,
+          `<div><b>${Math.floor(game.teams[0][k])}</b><span>${l}</span><b>${Math.floor(game.teams[1][k])}</b>
+          <i style="--split:${game.teams[0][k] + game.teams[1][k] ? (game.teams[0][k] / (game.teams[0][k] + game.teams[1][k])) * 100 : 50}%;opacity:${game.teams[0][k] + game.teams[1][k] ? 1 : 0.17}"></i></div>`,
       )
       .join('')}</div>
  <div class="row">${done ? '' : '<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done ? 'Rematch' : 'Resume'}</button></div>`,
@@ -604,6 +702,7 @@ function hud() {
     attack,
     batch,
     patrolMode,
+    chain,
     !!u?.hold,
     !!u?.repeat,
     !!u?.site,
@@ -616,7 +715,7 @@ function hud() {
       selection.length > 1
         ? selection.length + ' selected'
         : d?.name || 'Command'
-    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
+    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="boost">Overdrive</button><button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
     let body = '',
       tail = '',
       list = []
@@ -629,7 +728,8 @@ function hud() {
         place.e +
         ' energy</small>'
     } else if (u?.site) {
-      body = '<div>Under construction <progress max="1"></progress></div>'
+      body =
+        '<div>Under construction · Nearby engineers speed up work <progress max="1"></progress></div>'
       tail = '<button data-cancel="0">Cancel construction</button>'
     } else if (
       selection.length === 1 &&
@@ -652,7 +752,7 @@ function hud() {
                 `${i ? `<button data-front="${i}" title="Build ${d.name} first">↑</button>` : ''}<button data-cancel="${i}">${d.name} ×</button>`,
             )
             .join('')
-        : '<small>Select unit to train · Tap ground to set rally point</small>'
+        : '<small>Select unit to train · Shift-click for multiple rally points</small>'
       if (job) body = '<progress max="1"></progress>'
     } else {
       body =
@@ -679,19 +779,28 @@ function hud() {
           kinds
             .map(
               (v) =>
-                `<button data-type="${v.i}">${thumb(v)}${v.name} ×${selection.filter((a) => a.d === v).length}</button>`,
+                `<button data-type="${v.i}">${thumb(v)}<span>${v.name} ×${selection.filter((a) => a.d === v).length}<i></i></span><small></small></button>`,
             )
             .join('') +
           '</div>' +
           body
       }
       tail =
+        (u && !d.b
+          ? '<button id="wounded">Damaged</button><button id="retreat">Retreat</button><button id="silent">Hold fire</button>'
+          : '') +
         '<button id="hq">Nexus</button>' +
         s.army
           .filter(factory)
           .map((v) => `<button data-find="${v.id}">${v.d.role}</button>`)
           .join('')
     }
+    if (u && factory(u) && !u.site)
+      tail =
+        '<button id="chain" class="' +
+        (chain ? 'on' : '') +
+        '">Chain rally</button>' +
+        tail
     if (list.length)
       body =
         `<div class="choices">${list.map((v, i) => `<button data-item="${i}" title="${v.info || v.role} · ${v.time}s">${thumb(v)}${v.b ? v.role : v.name}<small>${v.b ? v.time + ' sec' : v.role}</small><span>${v.m} M · ${v.e} E</span></button>`).join('')}</div>` +
@@ -709,6 +818,42 @@ function hud() {
         game.prioritize(u, +btn.dataset.front)
         lastKey = ''
         hud()
+      }
+    if ($('chain'))
+      $('chain').onclick = () => {
+        chain = !chain
+        hud()
+        notice(chain ? 'Tap successive rally points' : 'Single rally point')
+      }
+    if ($('boost'))
+      $('boost').onclick = () => {
+        if (game.overdrive(u)) notice('Overdrive · 15 seconds')
+        else
+          notice(
+            u.hold
+              ? 'Resume this factory first'
+              : !u.queue.length
+                ? 'Queue a unit first'
+                : 'Needs 400 energy or recharge',
+            true,
+          )
+        hud()
+      }
+    if ($('wounded'))
+      $('wounded').onclick = () =>
+        choose(selection.filter((v) => v.hp < v.d.hp * 0.5))
+    if ($('retreat'))
+      $('retreat').onclick = () => {
+        game.retreat(selection)
+        choose(selection)
+        notice('Withdrawing to safety')
+      }
+    if ($('silent'))
+      $('silent').onclick = () => {
+        const next = !selection.every((v) => v.silent)
+        for (const v of selection) v.silent = next
+        hud()
+        notice(next ? 'Fire suppressed' : 'Weapons active')
       }
     if ($('hold'))
       $('hold').onclick = () => {
@@ -752,6 +897,7 @@ function hud() {
       for (const a of selection) {
         a.orders = []
         a.rally = null
+        a.waypoints = []
       }
       place = null
       attack = patrolMode = targeting = false
@@ -815,6 +961,55 @@ function hud() {
             hud()
           }),
       )
+  }
+  if ($('boost')) {
+    const remain = Math.ceil(u.surgeUntil - game.clock),
+      wait = Math.ceil(u.boostReady - game.clock)
+    $('boost').textContent =
+      remain > 0
+        ? 'Boost ' + remain + 's'
+        : wait > 0
+          ? 'Ready ' + wait + 's'
+          : 'Boost · 400 E'
+    $('boost').classList.toggle('on', remain > 0)
+    $('boost').disabled = wait > 0
+  }
+  if ($('silent')) {
+    const n = selection.filter((v) => v.hp < v.d.hp * 0.5).length
+    $('wounded').textContent = 'Damaged ' + n
+    $('wounded').disabled = !n
+    $('wounded').title = 'Select units below 50% HP'
+    $('silent').textContent = selection.every((v) => v.silent)
+      ? 'Fire at will'
+      : 'Hold fire'
+    $('silent').classList.toggle(
+      'on',
+      selection.every((v) => v.silent),
+    )
+    for (const btn of $('orders').querySelectorAll('[data-type]')) {
+      const units = selection.filter((v) => v.d.i === +btn.dataset.type)
+      const pct = Math.ceil(
+        (100 * units.reduce((a, v) => a + v.hp / v.d.hp, 0)) / units.length,
+      )
+      btn.style.setProperty('--fill', pct + '%')
+      btn.style.setProperty(
+        '--hp',
+        pct < 50 ? '#ff8565' : pct < 80 ? '#ffcf68' : '#90e2bc',
+      )
+      btn.querySelector('small').textContent = pct + '%'
+    }
+    if (selection.length === 1)
+      $('orders').querySelector('.hint').textContent =
+        d.role +
+        ' · ' +
+        u.victories +
+        ' kills · Rank ' +
+        u.rank +
+        ' · +' +
+        u.rank * 10 +
+        '% damage · ' +
+        Math.round(d.range) +
+        ' m reach'
   }
   if ($('healthNow'))
     $('healthNow').textContent =
@@ -882,7 +1077,7 @@ function tap(x, y, right, shift) {
     sound()
   } else if (selection.some((u) => !u.d.b || factory(u))) {
     const target = hit?.t ? hit : null
-    game.order(selection, p, target, shift, attack)
+    game.order(selection, p, target, shift || chain, attack)
     if (attack) notice('Attack move confirmed')
     attack = false
     sound(280, 0.12, 0.055, 510)
@@ -972,7 +1167,7 @@ function mapMove(e) {
   if (targeting) return issueStrike(p, e.button === 2)
   if (e.button === 2 || attack || patrolMode) {
     if (patrolMode) game.patrol(selection, p)
-    else game.order(selection, p, null, e.shiftKey, attack)
+    else game.order(selection, p, null, e.shiftKey || chain, attack)
     attack = patrolMode = false
     notice('Map order confirmed')
     hud()

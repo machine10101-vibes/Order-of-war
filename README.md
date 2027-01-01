@@ -40,7 +40,25 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.3.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.4.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Field stations · 0.4.0
+
+All 15 custom maps and Khepri Basin now have two mirrored field stations. Search by station name or type and check the briefing before deployment. A purple hexagon marks each station. Keep mobile ground units within 11 m, clear of hostile ground units, to use the local bonus. It ends on leaving the ring. These zones are separate from the three scoring relays.
+
+| Station | Bonus for ground units inside |
+| --- | --- |
+| Repair | 10 HP per second |
+| Arsenal | 20% higher firing rate |
+| Bastion | 20% less incoming damage |
+
+- Tap **metal** or **energy** for income, demand and projections at current rates. Tap the **unit count** to find an idle factory and jump to its queue. These panels pause battle time. The pause and results screens compare both teams.
+- **Damaged** narrows the selection to units below half health. **Retreat** orders a withdrawal to a repair facility or your Nexus and suppresses shots during withdrawal. **Hold fire** suppresses weapons until **Fire at will**. Ranked mobile units gain 10% weapon damage at two kills and 20% total at five kills.
+- **Boost** spends 400 energy for 50% faster training for 15 seconds. A factory must be running with a queued unit. Recharge takes 60 seconds from activation. The bonus timer keeps running if production stops. **Chain rally** or Shift-click sets multiple waypoints. **Stop** clears them.
+- Up to two engineers within 12 m of a construction site each add 25% build speed. Salvage above storage capacity remains in the wreck until collected or the wreck expires. Interceptors prioritize missiles closest to impact. Formations shift inward at map edges to preserve spacing.
+- Model additions include armored walker cockpits, defensive turret housings, framed solar panels, rotating relay crowns and temporary construction gantries. The HUD atlas has been regenerated.
+
+Run `node --test outposts.test.js` to check station layouts and bonuses, rank thresholds, squad orders, overdrive, construction, salvage, interception, rally routing and edge spacing.
 
 ## Supply lines · 0.3.0
 

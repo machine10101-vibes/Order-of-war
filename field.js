@@ -88,6 +88,186 @@ export class Field {
     }
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
+    // Signal crowns rotate around each relay. Ownership changes the indicator color.
+    for (const p of game.relays) {
+      const { x, z } = p,
+        y = this.map.height(x, z)
+      const tint = p.owner == null ? 0x98ebff : p.owner ? 0xff5335 : 0xffcd43
+      for (let j = 0; j < 12; j++) {
+        const a = (j * Math.PI) / 6,
+          dx = Math.sin(a),
+          dz = Math.cos(a)
+        this.part(
+          blocks,
+          0x455364,
+          x + dx * 2.3,
+          y + 0.3,
+          z + dz * 2.3,
+          1.1,
+          0.48,
+          0.6,
+          a,
+        )
+        this.part(
+          light,
+          tint,
+          x + dx * 2.32,
+          y + 0.56,
+          z + dz * 2.32,
+          0.83,
+          0.06,
+          0.17,
+          a,
+        )
+        this.part(
+          blocks,
+          0x202934,
+          x + dx * 1.2,
+          y + 2.7,
+          z + dz * 1.2,
+          0.57,
+          0.27,
+          0.4,
+          a,
+        )
+        this.part(
+          light,
+          tint,
+          x + dx * 1.2,
+          y + 2.88,
+          z + dz * 1.2,
+          0.51,
+          0.08,
+          0.26,
+          a,
+        )
+        if (j % 3 === 0) {
+          const b = a + game.clock * 0.85,
+            X = x + Math.sin(b) * 1.63,
+            Z = z + Math.cos(b) * 1.63
+          this.part(blocks, 0x8d99a8, X, y + 3.24, Z, 0.45, 1.6, 0.34, b, 0.34)
+          this.part(light, tint, X, y + 4.06, Z, 0.38, 0.14, 0.35, b)
+        }
+      }
+      this.part(
+        light,
+        tint,
+        x,
+        y + 4.8 + 0.2 * Math.sin(game.clock * 2),
+        z,
+        0.9,
+        0.9,
+        0.9,
+        game.clock,
+        0.785,
+      )
+    }
+    for (const p of game.stations) {
+      const { x, z, type } = p,
+        y = this.map.height(x, z)
+      const tint = p.owner == null ? 0xd790ff : p.owner ? 0xff6548 : 0xffcb50
+      this.part(marks, 0x252e3a, x, y + 0.04, z, 4.3, 7, 4.3)
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8,
+          dx = Math.sin(a),
+          dz = Math.cos(a)
+        this.part(
+          blocks,
+          0x455769,
+          x + dx * 3.9,
+          y + 0.32,
+          z + dz * 3.9,
+          1.38,
+          0.51,
+          0.9,
+          a,
+        )
+        this.part(
+          light,
+          tint,
+          x + dx * 3.9,
+          y + 0.6,
+          z + dz * 3.9,
+          1.07,
+          0.06,
+          0.2,
+          a,
+        )
+        if (i % 4 === 2) {
+          const X = x + dx * 3.28,
+            Z = z + dz * 3.28,
+            h = type === 'Bastion' ? 3.1 : 2
+          this.part(blocks, 0x18232c, X, y + h / 2, Z, 1.14, h, 1.08, a)
+          this.part(blocks, 0x75808d, X, y + h, Z, 1.28, 0.58, 1.18, a)
+          this.part(light, tint, X, y + h + 0.34, Z, 1, 0.16, 0.72, a)
+          if (type === 'Arsenal')
+            for (const d of [-1, 1])
+              this.part(
+                blocks,
+                0x777079,
+                X + dz * d * 0.31,
+                y + 3.2,
+                Z - dx * d * 0.31,
+                0.41,
+                2.21,
+                0.41,
+                a,
+                0.23,
+              )
+        }
+      }
+      for (let i = 0; i < 2; i++)
+        this.part(
+          light,
+          tint,
+          x,
+          y + 0.23 + i * 0.02,
+          z,
+          3.6,
+          0.08,
+          0.67,
+          i * (type === 'Repair' ? Math.PI / 2 : Math.PI / 3) +
+            (type === 'Repair' ? 0 : game.clock),
+        )
+    }
+    // Temporary gantries and a moving printer rail follow construction.
+    for (const u of game.all) {
+      if (!u.visible || !u.site) continue
+      const { x, z, d } = u,
+        r = d.r * 1.1,
+        y = this.map.height(x, z),
+        h = r * 2
+      const yRail = y + 0.5 + u.site.p * h,
+        slide = Math.sin(game.clock * 3) * r
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) {
+          this.part(
+            blocks,
+            0x282e36,
+            x + r * a,
+            y + h / 2,
+            z + r * b,
+            0.28,
+            h,
+            0.28,
+          )
+          for (let k = 1; k <= 4; k++)
+            this.part(
+              blocks,
+              0xf5ac22,
+              x + r * a,
+              y + (h * k) / 4,
+              z + r * b,
+              0.39,
+              0.23,
+              0.39,
+            )
+        }
+        this.part(blocks, 0x667889, x + r * a, yRail, z, 0.32, 0.36, r * 2.1)
+        this.part(light, 0x75e5ff, x, yRail, z + r * a, r * 2, 0.08, 0.12)
+      }
+      this.part(light, 0x8dffff, x, yRail + 0.13, z + slide, r * 2, 0.09, 0.16)
+    }
     for (const c of game.caches) {
       if (c.taken) continue
       const { x, z } = c,
