@@ -1,3 +1,4 @@
+import { segmentDistance, vision } from './flight.js'
 import { maps } from './maps.js'
 import { books } from './catalog.js'
 export const size = 180,
@@ -131,6 +132,7 @@ export class Battle {
       s.army = this.all.filter((u) => u.t === t && ready(u))
       s.count = s.army.filter((u) => !u.d.b).length
       s.shields = s.army.filter((u) => is(u, 17) || u.d.gun === 'shield')
+      s.fields = s.army.filter((u) => u.linked && u.d.f === 1)
       s.boost = s.army.filter((u) => is(u, 18))
       s.cap = 2400 + 2000 * s.army.filter((u) => is(u, 9)).length
       s.owned = this.relays.filter((v) => v.owner === t).length
@@ -158,7 +160,7 @@ export class Battle {
     for (const u of this.all)
       u.seen =
         this.scanned(1 - u.t, u) ||
-        this.teams[1 - u.t].army.some((v) => dist(v, u) <= v.d.vision + u.d.r)
+        this.teams[1 - u.t].army.some((v) => dist(v, u) <= vision(v) + u.d.r)
     for (const u of this.all) u.visible = !u.t || u.seen
   }
   scanned(t, p) {
@@ -250,18 +252,81 @@ export class Battle {
     u.boostReady = this.clock + 60
     return true
   }
-  retreat(list) {
-    const group = list.filter((u) => !u.d.b && ready(u))
-    if (!group.length) return
-    const s = this.teams[group[0].t]
-    const repairs = s.army.filter((v) => is(v, 16) && ready(v))
-    const dest = nearest(repairs, group[0], 260, () => true) || s.core
-    const offset = dest.d.r + 4
-    this.order(group, {
-      x: dest.x + (dest.x < 90 ? offset : -offset),
-      z: dest.z,
+
+  link(u) {
+    if (!u?.d.b || !ready(u) || u.linked || !this.all.includes(u)) return false
+    const s = this.teams[u.t]
+    if (s.m < 120 || s.e < 250) return false
+    s.m -= 120
+    s.e -= 250
+    u.linked = true
+    this.refresh()
+    return true
+  }
+  burn(list) {
+    const wing = [...new Set(list)].filter(
+      (u) => u.t === 0 && u.d.air && ready(u) && !(u.burnReady > this.clock),
+    )
+    const s = this.teams[0]
+    if (!wing.length || s.e < wing.length * 60) return false
+    s.e -= wing.length * 60
+    for (const u of wing) {
+      u.burnUntil = this.clock + 6
+      u.burnReady = this.clock + 30
+    }
+    return true
+  }
+  escort(list, leader) {
+    if (!leader || leader.d.b || !ready(leader)) return false
+    const wing = list.filter(
+      (v) => v !== leader && v.d.air && ready(v) && v.t === leader.t,
+    )
+    if (!wing.length || leader.orders.some((o) => o.escort)) return false
+    wing.forEach((u, i) => {
+      const angle = i * 2.4
+      const radius = 4 + Math.sqrt(i) * 1.6
+      u.orders = [
+        {
+          x: leader.x,
+          z: leader.z,
+          escort: leader,
+          dx: Math.sin(angle) * radius,
+          dz: Math.cos(angle) * radius,
+        },
+      ]
     })
-    for (const u of group) u.orders[0].retreat = true
+    return true
+  }
+  fly(list, lane) {
+    const wing = list.filter((u) => u.d.air && ready(u))
+    if (!wing.length) return
+    const path = this.map.sky.lanes[lane]
+    const route = wing[0].t ? [...path].reverse() : path
+    for (const [i, p] of route.entries()) this.order(wing, p, null, i > 0)
+  }
+  retreat(list) {
+    const runs = new Map()
+    for (const u of list) {
+      if (u.d.b || !ready(u)) continue
+      const s = this.teams[u.t]
+      const dest =
+        nearest(
+          s.army,
+          u,
+          260,
+          (v) => ready(v) && (is(v, 16) || (u.d.air && is(v, 3))),
+        ) || s.core
+      if (!runs.has(dest)) runs.set(dest, [])
+      runs.get(dest).push(u)
+    }
+    for (const [dest, group] of runs) {
+      const offset = dest.d.r + 3
+      this.order(group, {
+        x: dest.x + (dest.x < 90 ? offset : -offset),
+        z: dest.z,
+      })
+      for (const u of group) u.orders[0].retreat = true
+    }
   }
   objectives(dt) {
     this.updateStations(dt)
@@ -313,7 +378,7 @@ export class Battle {
       return 'Outside battlefield'
     if (
       !this.scanned(t, p) &&
-      !s.army.some((u) => ready(u) && dist(p, u) <= u.d.vision)
+      !s.army.some((u) => ready(u) && dist(p, u) <= vision(u))
     )
       return 'Scout or scan this area first'
     return ''
@@ -638,6 +703,13 @@ export class Battle {
       }
     }
     const air = this.teams[0].army.some((u) => u.d.air && u.seen)
+    // Invest from surplus and keep resources available for replacement factories.
+    if (s.m > 700 && s.e > 1050) {
+      const node = s.army.find(
+        (u) => u.d.b && !u.linked && (is(u, 20) || factory(u) || u.d.dmg),
+      )
+      if (node) this.link(node)
+    }
     for (const u of s.army.filter(factory)) {
       if (u.queue.length || s.count >= [12, 38, 65][this.level] || s.m < 75)
         continue
@@ -649,8 +721,8 @@ export class Battle {
         [0, 1, 2, 4, 5, 6],
       ][u.d.i]
       const k =
-        air && [1, 2].includes(u.d.i) && this.wave % 2 === 0
-          ? u.d.i + 1
+        air && [1, 2, 3].includes(u.d.i) && this.wave % 2 === 0
+          ? [0, 2, 3, 1][u.d.i]
           : choices[Math.floor(this.random() * choices.length)]
       this.train(u, s.book.units[7 * u.d.i + k])
     }
@@ -746,7 +818,9 @@ export class Battle {
       this.damage(
         v,
         q.u.t,
-        q.u.d.dmg * (1 + q.u.rank * 0.1) * (v === q.v ? 1 : 0.48),
+        q.u.d.dmg *
+          (1 + q.u.rank * 0.1) *
+          (v === q.v ? 1 : 0.72 - (0.48 * dist(v, q)) / area),
       )
       if (v.hp <= 0 && !q.u.d.b && q.u.hp > 0) {
         const u = q.u
@@ -767,6 +841,7 @@ export class Battle {
     v.hp -=
       amount *
       (v.fortified ? 0.75 : 1) *
+      (v.linked && v.d.f === 0 && v.hp <= v.d.hp * 0.5 ? 0.8 : 1) *
       (guard ? 0.7 : 1) *
       (this.benefit(v, 'Bastion') ? 0.8 : 1)
     v.hurt = this.clock
@@ -806,6 +881,7 @@ export class Battle {
         q.tz = q.v.z
       }
       const t = 1 - Math.max(q.life, 0) / q.time
+      const prev = { x: q.x, z: q.z }
       q.x = q.ox + (q.tx - q.ox) * t
       q.z = q.oz + (q.tz - q.oz) * t
       if (q.g === 'missile') {
@@ -814,7 +890,7 @@ export class Battle {
             ready(a) &&
             a.d.gun === 'intercept' &&
             a.cool <= 0 &&
-            dist(q, a) < a.d.range,
+            segmentDistance(a, prev, q) <= a.d.range,
         )
         if (a) {
           this.teams[a.t].intercepted++
@@ -834,6 +910,18 @@ export class Battle {
     u.cool -= dt
     if (is(u, 20) && d.f === 3 && this.clock - (u.hurt ?? 0) >= 10)
       u.hp = Math.min(d.hp, u.hp + 3 * dt)
+    if (u.linked && d.f === 3 && this.clock - (u.hurt ?? 0) >= 6)
+      u.hp = Math.min(d.hp, u.hp + 6 * dt)
+    if (is(u, 3)) {
+      u.repairing = nearest(
+        s.army,
+        u,
+        11,
+        (v) => v.d.air && ready(v) && v.hp < v.d.hp,
+      )
+      if (u.repairing)
+        u.repairing.hp = Math.min(u.repairing.d.hp, u.repairing.hp + 12 * dt)
+    }
     if (is(u, 16) || ['repair', 'build'].includes(d.gun)) {
       const radius = is(u, 16) ? 17 : 12
       let remaining = (s.f === 2 ? 1.25 : 1) * (is(u, 16) ? 24 : 14) * dt
@@ -843,7 +931,8 @@ export class Battle {
         for (const v of s.army) {
           if (v === u || !ready(v) || v.hp >= v.d.hp || dist(u, v) > radius)
             continue
-          if (!a || v.hp / v.d.hp < a.hp / a.d.hp) a = v
+          const score = (v) => v.hp / v.d.hp - (d.air && v.d.air ? 1 : 0)
+          if (!a || score(v) < score(a)) a = v
         }
         if (!a) break
         const healed = Math.min(remaining, a.d.hp - a.hp)
@@ -868,6 +957,14 @@ export class Battle {
       u.orders.shift()
       o = u.orders[0]
       p = o?.target
+    }
+    if (o?.escort) {
+      const leader = o.escort
+      if (!ready(leader)) {
+        u.orders.shift()
+        return
+      }
+      Object.assign(o, point(leader.x + o.dx, leader.z + o.dz))
     }
     if (d.dmg && !u.silent && !o?.retreat) {
       const valid = (v) =>
@@ -896,13 +993,18 @@ export class Battle {
     if (!o || !d.speed) return
     const dest = p && p.seen ? p : o
     if (dist(u, dest) < (p && dest === p ? p.d.r + u.d.r + 0.3 : 1.1)) {
+      if (o.escort) return
       const done = u.orders.shift()
       if (done?.loop) u.orders.push(done)
       return
     }
     const x = u.x,
       z = u.z
-    move(u, dest, this.all, dt, this.map.height, this.map.route)
+    const speed =
+      (u.burnUntil > this.clock ? 1.6 : 1) *
+      (d.air && this.map.sky.contains(u) ? 1.35 : 1) *
+      (s.fields.some((v) => ready(v) && dist(u, v) <= 12) ? 1.18 : 1)
+    move(u, dest, this.all, dt * speed, this.map.height, this.map.route)
     u.vx = (u.x - x) / dt
     u.vz = (u.z - z) / dt
     u.moved = this.clock
@@ -938,11 +1040,13 @@ function move(u, p, list, dt, height, route) {
   const grade = air
     ? 0
     : height(u.x + Math.sin(a), u.z + Math.cos(a)) - height(u.x, u.z)
-  const speed =
+  const speed = Math.min(
+    air ? dist(u, p) : Infinity,
     u.d.speed *
-    dt *
-    (!air && route.offset(u.x, u.z) < 3.4 ? 1.28 : 1) *
-    clamp(1 - grade * 0.72, 0.5, 1.12)
+      dt *
+      (!air && route.offset(u.x, u.z) < 3.4 ? 1.28 : 1) *
+      clamp(1 - grade * 0.72, 0.5, 1.12),
+  )
   const near = air
     ? []
     : list.filter((v) => v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)

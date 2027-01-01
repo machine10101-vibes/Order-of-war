@@ -1,3 +1,4 @@
+import { airframe } from './airframes.js'
 import { architecture, doctrines } from './architecture.js'
 import * as T from './assets/three.js'
 import { factions } from './catalog.js'
@@ -644,44 +645,22 @@ export function model(d) {
         spike(plate, 0, 1.5, 0, 0.84, i === 17 ? 2.6 : 1.7, 0.84)
     }
   } else if (d.air) {
-    // Twin intakes, swept strakes, tail stabilizers and recessed engine nozzles.
-    for (const a of sides) {
-      box(dark, a * 0.72, 0.03, -0.12, 1.57, 0.19, 0.76, 0, a * 0.51)
-      box(plate, a * 0.85, 0.12, -0.22, 1.49, 0.087, 0.48, 0, a * 0.51)
-      bar(c, a * 0.92, 0.18, -0.33, 1.28, 0.035, 0.09, 0, a * 0.51)
-      box(dark, a * 0.52, 0.27, -0.87, 0.094, 0.67, 0.67, -0.57, 0, -a * 0.41)
-      bar(c, a * 0.62, 0.57, -1.02, 0.09, 0.086, 0.42, -0.57, 0, -a * 0.41)
-      box(steel, a * 0.54, -0.06, 0.26, 0.48, 0.42, 0.42)
-      bar(black, a * 0.54, -0.02, 0.49, 0.36, 0.26, 0.048)
-      for (let j = 0; j < 4; j++)
-        bar(steel, a * 0.54, 0.06 - j * 0.06, 0.52, 0.32, 0.018, 0.055)
-      for (let j = 0; j < 4; j++)
-        tube(
-          j % 2 ? steel : dark,
-          a * 0.62,
-          0.05,
-          -1 - j * 0.09,
-          0.49 - j * 0.027,
-          0.085,
-          0.49 - j * 0.027,
-          Math.PI / 2,
-        )
-      tube(glow, a * 0.62, 0.05, -1.35, 0.29, 0.09, 0.29, Math.PI / 2)
-      tube(0x99f6ff, a * 0.62, 0.05, -1.42, 0.165, 0.2, 0.165, Math.PI / 2)
-      if (k > 1) box(plate, a * 0.93, -0.2, 0.25, 0.24, 0.3, 0.8, -0.08)
-    }
-    box(black, 0, 0.14, 0.88, 0.41, 0.24, 0.85, 0.22)
-    box(0x47718a, 0, 0.36, 0.47, 0.36, 0.15, 0.52, 0.2)
-    bar(glow, 0, 0.41, 0.66, 0.26, 0.04, 0.11)
-    box(plate, 0, 0, 0, 0.72, 0.5, 2.12)
-    box(black, 0, 0.27, 0.41, 0.47, 0.26, 0.76)
-    for (const a of sides) {
-      box(plate, a * 0.76, 0, -0.12, 1.36, 0.15, 0.56 + k * 0.11, 0, a * 0.48)
-      tube(dark, a * 0.62, 0.05, -0.47, 0.44, 1.45, 0.44, Math.PI / 2)
-      tube(glow, a * 0.62, 0.05, -1.21, 0.32, 0.08, 0.32, Math.PI / 2)
-      bar(c, a * 1.18, 0.18, -0.41, 0.17, 0.38, 0.72, 0, a * 0.45, a * -0.51)
-      if (k > 1) gun(a * 0.51, -0.19, 0.11, 0.85, 0.14)
-    }
+    airframe(d, {
+      box,
+      tube,
+      spike,
+      bar,
+      part,
+      gun,
+      joint,
+      plate,
+      glow,
+      c,
+      black,
+      dark,
+      steel,
+      silver,
+    })
   } else if (d.line === 2 || i === 34) {
     for (const a of sides) {
       box(dark, a * 0.46, 0.33, 0.08, 0.39, 0.58, 0.41, -0.22)
@@ -933,13 +912,13 @@ export function model(d) {
           0.19,
         )
   }
-  if (!d.b) {
+  if (!d.b && !d.air) {
     if (i === 0)
       for (const a of sides) {
         bar(steel, a * 0.52, 1.49, 0.52, 0.13, 0.15, 1.46, -0.48)
         bar(c, a * 0.52, 1.85, 1.15, 0.19, 0.19, 0.42)
       }
-    if (i === 1 || i === 21 || i === 31) {
+    if (i === 1 || i === 31) {
       const h = d.air ? 0.48 : 1.92
       tube(black, 0, h, 0, 0.14, 1.24, 0.14)
       tube(plate, 0, h + 0.59, 0, 1.29, 0.24, 1.29)
@@ -967,13 +946,6 @@ export function model(d) {
         bar(glow, a * 1.07, 1.67, 0.81, 0.23, 0.72, 0.065, 0, 0, a * 0.22)
         if (i === 34)
           tube(steel, a * 0.65, 2.81, -0.39, 0.32, 1.58, 0.32, -0.31)
-      }
-    if (d.air)
-      for (const a of sides) {
-        if (k >= 3)
-          box(plate, a * 1.31, 0.08, -0.36, 0.69, 0.28, 1.35, 0, a * 0.44)
-        if (k === 4 || k === 6) pod(a * 0.97, 0, 0.27)
-        if (k === 5) bar(0x55ff91, 0, 0.56, 0.06, 0.18, 0.08, 0.73, 0, a * 0.79)
       }
     if (f === 1 && d.line !== 2)
       for (const a of sides)

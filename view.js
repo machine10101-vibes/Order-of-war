@@ -1,3 +1,4 @@
+import { vision, drawLanes } from './flight.js'
 import { Field } from './field.js'
 import { paintCaches } from './routes.js'
 import * as T from './assets/three.js'
@@ -281,7 +282,7 @@ export class View {
     for (const u of active
       ? [...game.teams[0].army, { ...pulse, d: { vision: 32 } }]
       : game.teams[0].army) {
-      const r = u.d.vision,
+      const r = vision(u),
         g = fog.createRadialGradient(u.x, u.z, r * 0.74, u.x, u.z, r)
       g.addColorStop(0, 'black')
       g.addColorStop(1, 'transparent')
@@ -308,6 +309,25 @@ export class View {
         a[0],
         a[1] - s * 23,
       )
+    }
+    const showSky = this.coverage || selection.some((u) => u.d.air || is(u, 3))
+    if (showSky) {
+      c.save()
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      for (const path of game.map.sky.lanes) {
+        c.beginPath()
+        for (const p of path) c.lineTo(...this.project(p, 4))
+        c.strokeStyle = '#78eaff14'
+        c.lineWidth = 10 * s
+        c.stroke()
+        c.setLineDash([10, 12])
+        c.strokeStyle = '#88efff9a'
+        c.lineWidth = 1.5
+        c.stroke()
+        c.setLineDash([])
+      }
+      c.restore()
     }
     for (const p of game.map.vents) {
       if (game.all.some((u) => u.visible && is(u, 7) && dist(p, u) < 3))
@@ -347,7 +367,7 @@ export class View {
       for (const u of game.teams[0].army) {
         if (!u.d.b) continue
         const range =
-          u.d.range || { 15: u.d.vision, 16: 17, 17: 15, 18: 22 }[u.d.i]
+          u.d.range || { 3: 11, 15: vision(u), 16: 17, 17: 15, 18: 22 }[u.d.i]
         if (!range) continue
         const color = is(u, 13) ? '#b997ff' : u.d.dmg ? '#ffb547' : '#5cdbf7'
         c.setLineDash([8, 5])
@@ -443,7 +463,7 @@ export class View {
     for (const p of game.scrap) {
       if (
         !game.scanned(0, p) &&
-        !game.teams[0].army.some((u) => dist(u, p) < u.d.vision)
+        !game.teams[0].army.some((u) => dist(u, p) < vision(u))
       )
         continue
       const [x, y] = this.project(p)
@@ -514,7 +534,8 @@ export class View {
       }
       if (d.air) {
         for (const side of [-1, 1]) {
-          const length = game.clock - u.moved < 0.11 ? 1.4 : 0.49
+          const boost = u.burnUntil > game.clock,
+            length = game.clock - u.moved < 0.11 ? (boost ? 3.4 : 1.4) : 0.49
           const tail = (r) =>
             this.project(
               {
@@ -532,7 +553,7 @@ export class View {
           line(
             tail(1.38),
             tail(1.38 + length),
-            '#88eaff96',
+            boost ? '#ffad52' : '#88eaff96',
             Math.max(2, s * 0.14),
           )
           glow(...tail(1.46), s * 0.44, blue)
@@ -593,15 +614,37 @@ export class View {
       if (place && (is(u, 20) || d.gun === 'build') && !u.t)
         ring(c, x, y, s * (is(u, 20) ? 32 : 19), gold, 1, true)
       const Y = y - r * (d.b ? 1.8 : 2.2) - 5
+      if (u.linked) {
+        c.save()
+        c.setLineDash([s * 0.4, s * 0.18])
+        ring(c, x, y, r * 1.28, factions[d.f].color, 2)
+        c.restore()
+        if (sel || this.coverage) {
+          if (d.f === 1) ring(c, x, y, s * 12, '#ff9367', 1.7)
+          if (d.f === 2) ring(c, x, y, s * vision(u), blue, 1.7)
+        }
+      }
       if (u.fortified) {
         ring(c, x, y, r * 1.6, '#67ffdc', 2)
         c.fillStyle = '#62ecc9'
         c.fillRect(x - 10, Y - 9, 20, 4)
       }
-      if (u.rank || u.silent || u.surgeUntil > game.clock) {
+      if (
+        u.rank ||
+        u.silent ||
+        u.surgeUntil > game.clock ||
+        (sel &&
+          selection.length === 1 &&
+          (u.burnUntil > game.clock || u.orders[0]?.escort))
+      ) {
         c.font = 'bold 13px Raj'
         c.textAlign = 'center'
         const badge = [
+          u.burnUntil > game.clock
+            ? 'BOOST'
+            : sel && u.orders[0]?.escort
+              ? 'ESCORT'
+              : '',
           u.rank ? 'R' + u.rank : '',
           u.silent ? (w < 650 || this.span > 40 ? 'II' : 'HOLD FIRE') : '',
           u.surgeUntil > game.clock ? 'OVERDRIVE' : '',
@@ -792,6 +835,7 @@ export class View {
       map.stroke()
     }
     paintCaches(map, game.caches)
+    if (showSky) drawLanes(map, game.map.sky)
     paintStations(map, game.stations)
     paintHeat(map, game.map.vents)
     for (const q of game.strikes) {

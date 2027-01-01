@@ -53,7 +53,12 @@ const structures = [
   ['Assembly bay', 260, 1000, 'Light vehicles, scouts and field engineers'],
   ['Tank forge', 390, 1300, 'Tracked armor and missile carriers'],
   ['Walker foundry', 480, 1500, 'Combat mechs and assault walkers'],
-  ['Flight deck', 450, 1200, 'Drones, interceptors and bombers'],
+  [
+    'Flight deck',
+    450,
+    1200,
+    'Trains aircraft and repairs one within 11 m at 12 HP/s',
+  ],
   ['Siege works', 620, 1600, 'Artillery and signature war machines'],
   ['Metal drill', 140, 560, '+7 metal/s · +16 on an ore vein'],
   ['Solar array', 120, 420, '+19 energy/s'],

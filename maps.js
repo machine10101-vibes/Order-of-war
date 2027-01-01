@@ -1,3 +1,4 @@
+import { airspace, drawLanes } from './flight.js'
 import { theatre, paintTrail, paintCaches } from './routes.js'
 // Coordinates are in battlefield metres. Paired landmarks rotate 180° around the center.
 const themes = {
@@ -407,6 +408,7 @@ export const maps = plans.map(
       name,
       biome,
       hint,
+      sky: airspace(id),
       veins,
       relays,
       height,
@@ -462,6 +464,7 @@ export function preview(canvas, m) {
   ctx.fillStyle = '#0a131e33'
   ctx.fillRect(0, 0, 240, 240)
   ctx.scale(4 / 3, 4 / 3)
+  drawLanes(ctx, m.sky)
   for (const p of m.veins) {
     ctx.fillStyle = '#82f9ff'
     ctx.strokeStyle = '#182735'
