@@ -844,3 +844,444 @@ td .thumb {
     display: none;
   }
 }
+/* Deployment and field command screens */
+.setup,
+.picker {
+  width: min(1160px, 96vw);
+  padding: clamp(16px, 2.4vw, 32px);
+}
+.setup .face {
+  aspect-ratio: 1.45;
+}
+.setup .cards {
+  margin-bottom: 14px;
+}
+.brief {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+.brief p {
+  margin: 6px 0 0;
+  font-size: 16px;
+}
+.brief h3,
+.maps h3 {
+  margin: 5px 0;
+}
+#changeMap {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 0 13px 0 0;
+  background: #101418;
+  border-color: #ffbc356b;
+}
+#changeMap:hover {
+  border-color: var(--gold);
+}
+#changeMap b {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 16px;
+}
+#changeMap span {
+  display: block;
+  font-size: 15px;
+  color: #ccd2d3;
+}
+#changeMap canvas {
+  width: 98px;
+}
+.legend {
+  display: flex;
+  gap: 20px;
+  font: 16px Raj;
+  margin-bottom: 14px;
+}
+.legend span:nth-child(2) {
+  color: #82f9ff;
+}
+.legend span:nth-child(3) {
+  color: var(--gold);
+}
+.legend span:nth-child(4) {
+  color: #ff6868;
+}
+.maps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.maps button {
+  display: flex;
+  padding: 0 8px 0 0;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  background: #101418;
+  overflow: hidden;
+}
+.maps button.on {
+  background: #362d19;
+  border: 2px solid var(--gold);
+}
+.maps button:hover {
+  background: #2b2e2f;
+}
+.maps h3 {
+  font: 20px/1 Barlow;
+}
+.maps small {
+  font-size: 12px;
+}
+.maps canvas {
+  width: 41%;
+  max-width: 120px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.stats div {
+  padding: 12px;
+  background: #0d1015;
+  border-bottom: 1px solid #737e873a;
+}
+.stats h3 {
+  color: var(--gold);
+  font-size: 30px;
+  margin-top: 6px;
+}
+#top {
+  background: linear-gradient(#101419, #12181cf5);
+  border-bottom: 1px solid #6a7382;
+}
+#top #metal,
+#top #energy {
+  min-width: 112px;
+  line-height: 1.05;
+}
+#top output > small {
+  font: 11px Raj;
+  letter-spacing: 0.13em;
+  display: block;
+  color: #c4cccf;
+}
+#top output em {
+  font-style: normal;
+  color: #8998a1;
+}
+#top output i {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--tint) var(--pct),
+    #ffffff20 var(--pct)
+  );
+}
+#metal {
+  --tint: #71dbe7;
+}
+#energy {
+  --tint: #ffbd42;
+}
+#top span:first-of-type svg,
+#held {
+  color: #71dbe7;
+}
+#toolsField {
+  position: absolute;
+  right: 12px;
+  top: 66px;
+  display: flex;
+  gap: 4px;
+}
+#toolsField button {
+  font: 16px Raj;
+  padding: 5px 11px;
+  background: #101519ed;
+  min-height: 35px;
+}
+#toolsField button.on,
+#toolsField button:hover {
+  border-color: var(--gold);
+  background: #342a17;
+}
+#toolsField button small {
+  font-size: 12px;
+  color: var(--gold);
+}
+#scan {
+  color: #8df8ff;
+}
+#dock {
+  border-top: 2px solid #d9a748;
+  background: linear-gradient(110deg, #10151afa, #13181df5);
+}
+#orders .bar b {
+  letter-spacing: 0.04em;
+  color: #ffce72;
+  margin-right: 4px;
+}
+#healthNow {
+  margin-right: auto;
+  color: #b0e397;
+}
+#orders .choices button {
+  border-bottom: 2px solid #d6a55266;
+}
+#orders .choices button:hover {
+  border-color: var(--gold);
+}
+#eta {
+  color: #8ce8fc;
+  font-size: 15px;
+  margin-right: 6px;
+}
+#orders .bar,
+#orders .choices,
+.squad {
+  scrollbar-width: thin;
+}
+#attack.on,
+#repeat.on {
+  background: #473119;
+  border-color: var(--gold);
+}
+@media (max-width: 1020px) {
+  .maps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .brief {
+    grid-template-columns: 4fr 7fr;
+  }
+  #changeMap b {
+    white-space: normal;
+  }
+}
+@media (max-width: 790px), (max-height: 570px) {
+  #top {
+    min-height: 44px;
+    gap: 1.5vw;
+    padding: 3px 5px;
+    font-size: 14px;
+  }
+  #top #metal,
+  #top #energy {
+    min-width: 72px;
+  }
+  #top output > small {
+    font-size: 9px;
+  }
+  #top output em {
+    display: none;
+  }
+  #top .square {
+    width: 31px;
+    height: 31px;
+  }
+  #objective {
+    top: 50px;
+    font-size: 12px;
+    padding: 6px;
+    left: 6px;
+  }
+  #toolsField {
+    top: 50px;
+    right: 5px;
+    gap: 3px;
+  }
+  #toolsField button {
+    padding: 3px 8px;
+    min-height: 30px;
+    font-size: 13px;
+  }
+  .maps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .brief p {
+    font-size: 13px;
+  }
+  #changeMap span {
+    display: none;
+  }
+  .brief {
+    gap: 7px;
+  }
+  #changeMap canvas {
+    width: 69px;
+  }
+  #notice {
+    top: 24%;
+    font-size: 14px;
+  }
+  #orders .bar b {
+    font-size: 14px;
+  }
+  #healthNow {
+    font-size: 10px;
+  }
+}
+@media (max-width: 620px) {
+  .brief {
+    display: block;
+  }
+  .brief > div:first-child h3,
+  .brief > div:first-child small {
+    display: none;
+  }
+  .brief p {
+    margin: 6px 0 10px;
+    font-size: 14px;
+  }
+  #changeMap {
+    width: 100%;
+    gap: 9px;
+  }
+  #changeMap b {
+    font-size: 13px;
+  }
+  .maps {
+    gap: 6px;
+  }
+  .maps button {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 2px;
+  }
+  .maps canvas {
+    width: 100%;
+    max-width: none;
+  }
+  .maps button div {
+    padding: 5px 6px;
+  }
+  .maps h3 {
+    font-size: 17px;
+    margin: 3px 0;
+  }
+  .legend {
+    gap: 10px;
+    font-size: 13px;
+  }
+  #toolsField {
+    top: 84px;
+  }
+  #notice {
+    top: 17%;
+  }
+  .setup .face {
+    aspect-ratio: 1.68;
+  }
+  #top span svg {
+    display: none;
+  }
+  #top #metal,
+  #top #energy {
+    min-width: 65px;
+  }
+  #top small {
+    font-size: 10px;
+  }
+  #orders .bar b {
+    flex-shrink: 0;
+  }
+  #orders .bar:first-child {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  #orders .bar:first-child b {
+    min-width: 52%;
+  }
+  #orders .bar:first-child small {
+    flex: 1;
+  }
+  #orders .bar:first-child button {
+    flex: 1;
+    padding: 2px 4px;
+  }
+  #dock {
+    height: 184px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .setup .face {
+    aspect-ratio: 2.15;
+  }
+  .brief {
+    margin-bottom: 5px;
+  }
+  .brief > div > small {
+    display: none;
+  }
+  #changeMap canvas {
+    width: 54px;
+  }
+  .setup .row {
+    flex-wrap: nowrap;
+  }
+  .setup .primary {
+    padding: 7px 13px;
+  }
+  #orders .bar:first-child {
+    flex-wrap: nowrap;
+  }
+  #orders .bar:first-child b {
+    min-width: unset;
+  }
+  #toolsField {
+    top: 50px;
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  #orders .bar:first-child {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+  }
+  #orders .bar:first-child b {
+    grid-column: span 7;
+  }
+  #orders .bar:first-child small {
+    grid-column: span 5;
+    text-align: right;
+    margin: 0;
+  }
+  #orders .bar:first-child button {
+    grid-column: span 3;
+  }
+  #orders .bar:first-child:has(#attack) #attack {
+    grid-column: span 4;
+  }
+  #orders .bar:first-child:has(#attack) button:not(#attack),
+  #orders .bar:first-child:has(#batch) button {
+    grid-column: span 2;
+  }
+  #orders .bar:first-child:has(#batch) button {
+    font-size: 12px;
+  }
+  #orders .choices button {
+    min-width: 80px;
+    max-height: 70px;
+    white-space: nowrap;
+    font-size: 14px;
+    padding: 4px 6px;
+  }
+  #orders .choices span {
+    font-size: 10px;
+  }
+}

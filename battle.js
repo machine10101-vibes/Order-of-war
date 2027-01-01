@@ -1,29 +1,8 @@
+import { maps } from './maps.js'
 import { books } from './catalog.js'
 export const size = 180,
   clamp = (x, a = 0, b = size) => Math.min(b, Math.max(a, x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export const veins = [
-  [24, 134],
-  [51, 157],
-  [47, 111],
-  [83, 147],
-  [72, 79],
-  [90, 90],
-  [108, 101],
-  [97, 33],
-  [133, 69],
-  [129, 23],
-  [156, 46],
-].map(([x, z]) => ({ x, z }))
-export function height(x, z) {
-  const ridge = (a, b) => Math.exp(-((x - a) ** 2 / 290 + (z - b) ** 2 / 94))
-  return (
-    0.55 * Math.cos(x * 0.14) * Math.sin(z * 0.19) +
-    0.38 * Math.sin((x + z) * 0.11) +
-    6 * (ridge(64, 100) + ridge(116, 80)) +
-    3 * (ridge(107, 132) + ridge(73, 48))
-  )
-}
 const ready = (u) => u.hp > 0 && !u.site
 export const factory = (u) => u.d.b && u.d.i < 5
 export const is = (u, i) => u.d.b && u.d.i === i
@@ -41,7 +20,7 @@ function nearest(list, u, range, valid) {
   }
   return best
 }
-function canHit(a, b) {
+function canHit(a, b, height) {
   const g = a.d.gun
   if (g === 'flak') return b.d.air
   if (b.d.air) return ['pulse', 'missile', 'rail', 'plasma'].includes(g)
@@ -59,8 +38,15 @@ export class Battle {
     rival = 1,
     level = 1,
     seed = Math.ceil(Math.random() * 2147483646),
+    mapId = 0,
   ) {
     this.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    this.map = maps[mapId] ?? maps[0]
+    this.relays = this.map.relays.map((p) => ({
+      ...p,
+      owner: null,
+      influence: 0,
+    }))
     this.level = level
     this.clock = 0
     this.id = 0
@@ -82,6 +68,13 @@ export class Battle {
       ei: 26,
       cap: 2400,
       kills: 0,
+      trained: 0,
+      built: 0,
+      salvaged: 0,
+      captured: 0,
+      intercepted: 0,
+      scanAt: 0,
+      pulse: null,
     }))
     this.teams.forEach((s, t) => {
       const spawn = (d, x, z) =>
@@ -125,10 +118,12 @@ export class Battle {
       s.shields = s.army.filter((u) => is(u, 17) || u.d.gun === 'shield')
       s.boost = s.army.filter((u) => is(u, 18))
       s.cap = 2400 + 2000 * s.army.filter((u) => is(u, 9)).length
-      s.mi = 11
-      s.ei = 25
+      s.owned = this.relays.filter((v) => v.owner === t).length
+      s.mi = 11 + 5 * s.owned
+      s.ei = 25 + 8 * s.owned
       for (const u of s.army) {
-        if (is(u, 5)) s.mi += veins.some((v) => dist(u, v) < 3) ? 16 : 7
+        if (is(u, 5))
+          s.mi += this.map.veins.some((v) => dist(u, v) < 3) ? 16 : 7
         if (is(u, 6)) s.ei += 19
         if (is(u, 7)) s.ei += 64
         if (is(u, 8) && s.e > 60) {
@@ -138,14 +133,59 @@ export class Battle {
       }
     }
     for (const u of this.all)
-      u.seen = this.teams[1 - u.t].army.some(
-        (v) => dist(v, u) <= v.d.vision + u.d.r,
-      )
+      u.seen =
+        this.scanned(1 - u.t, u) ||
+        this.teams[1 - u.t].army.some((v) => dist(v, u) <= v.d.vision + u.d.r)
     for (const u of this.all) u.visible = !u.t || u.seen
   }
+  scanned(t, p) {
+    const a = this.teams[t].pulse
+    return !!a && a.until > this.clock && dist(a, p) <= 32
+  }
+  scan(t, p) {
+    const s = this.teams[t]
+    if (s.e < 300 || s.scanAt > this.clock) return false
+    s.e -= 300
+    s.scanAt = this.clock + 40
+    s.pulse = { ...point(p.x, p.z), until: this.clock + 12 }
+    this.refresh()
+    return true
+  }
+  capture(dt) {
+    for (const r of this.relays) {
+      let friendly = false,
+        hostile = false
+      for (const u of this.all) {
+        if (u.d.b || u.d.air || u.hp <= 0 || dist(r, u) > 8) continue
+        if (u.t === 0) friendly = true
+        else hostile = true
+      }
+      if (friendly === hostile) continue
+      const t = friendly ? 0 : 1
+      const next = clamp(r.influence + ((friendly ? 1 : -1) * dt) / 6, -1, 1)
+      if (
+        r.owner !== null &&
+        r.owner !== t &&
+        (friendly ? next >= -1e-6 : next <= 1e-6)
+      )
+        r.owner = null
+      if (Math.abs(next) > 0.9999 && r.owner !== t) {
+        r.owner = t
+        this.teams[t].captured++
+      }
+      r.influence = next
+    }
+  }
+  snap(d, p) {
+    if (d.i !== 5) return p
+    return nearest(this.map.veins, p, 5, () => true) || p
+  }
   siteError(t, d, p) {
+    if (p) p = this.snap(d, p)
     if (!p || Math.min(p.x, p.z, size - p.x, size - p.z) < d.r + 1)
-      return 'Outside the basin'
+      return 'Outside the battlefield'
+    if (this.relays.some((v) => dist(v, p) < d.r + 2))
+      return 'Keep the relay clear'
     if (this.all.some((u) => !u.d.air && dist(u, p) < u.d.r + d.r + 0.6))
       return 'Site obstructed'
     if (
@@ -161,6 +201,7 @@ export class Battle {
   build(t, d, p) {
     if (!d.b || d.f !== this.teams[t].f || d.i >= 20 || this.siteError(t, d, p))
       return
+    p = this.snap(d, p)
     const u = this.add(t, d, p.x, p.z)
     u.hp = d.hp * 0.1
     u.site = { d, p: 0 }
@@ -178,12 +219,17 @@ export class Battle {
     u.queue.push({ d, p: 0 })
     return true
   }
+  batch(u, d, n = 1) {
+    let added = 0
+    while (added < n && this.train(u, d)) added++
+    return added
+  }
   cancel(u, i = 0) {
     const job = u.site || u.queue[i]
     if (!job) return
     const s = this.teams[u.t]
-    s.m += job.p * job.d.m
-    s.e += job.p * job.d.e
+    s.m = Math.min(s.cap, s.m + job.p * job.d.m)
+    s.e = Math.min(s.cap * 2, s.e + job.p * job.d.e)
     if (u.site) this.all = this.all.filter((v) => v !== u)
     else u.queue.splice(i, 1)
   }
@@ -204,6 +250,7 @@ export class Battle {
       const amount = Math.min(1 - job.p, (dt * boost) / d.time)
       m += d.m * amount
       e += d.e * amount
+      job.speed = boost
       jobs.push({ u, job, amount })
     }
     s.m += s.mi * dt
@@ -220,6 +267,7 @@ export class Battle {
       if (job.p < 0.999999) continue
       if (u.site) {
         u.site = null
+        s.built++
         continue
       }
       if (s.count >= 100) continue
@@ -236,12 +284,14 @@ export class Battle {
         const v = this.add(t, job.d, p.x, p.z)
         if (u.rally) v.orders.push(u.rally)
         u.queue.shift()
+        if (u.repeat) this.train(u, job.d)
+        s.trained++
         s.count++
         break
       }
     }
   }
-  order(list, p, target = null, append = false) {
+  order(list, p, target = null, append = false, attack = false) {
     let n = list.filter((v) => !v.d.b).length,
       w = Math.ceil(Math.sqrt(n)),
       i = 0
@@ -256,7 +306,7 @@ export class Battle {
         p.z + (Math.floor(i / w) - (Math.ceil(n / w) - 1) / 2) * 3.4,
       )
       if (!append) u.orders = []
-      u.orders.push({ ...pos, target })
+      u.orders.push({ ...pos, target, attack })
       i++
     }
   }
@@ -279,9 +329,35 @@ export class Battle {
       [17, 140, 34],
       [18, 147, 24],
     ]
-    if (this.aiStep < plan.length && s.m > 180) {
-      const [i, x, z] = plan[this.aiStep++]
-      this.build(1, s.book.buildings[i], { x, z })
+    // Replace destroyed infrastructure before expanding. Try neighboring foundations if occupied.
+    if (s.m > 180) {
+      const backlog = [
+        [0, 136, 34],
+        [5, 156, 46],
+        [6, 157, 27],
+        ...plan.slice(0, this.aiStep),
+      ]
+      const missing = backlog.find(
+        ([i, x, z]) =>
+          !this.all.some(
+            (u) => u.t === 1 && is(u, i) && dist(u, { x, z }) < 11,
+          ),
+      )
+      const slot = missing || plan[this.aiStep]
+      if (slot) {
+        const [i, x, z] = slot
+        for (let j = 0; j < 13; j++) {
+          const radius = j ? 6 + Math.floor(j / 6) * 2 : 0
+          if (
+            this.build(1, s.book.buildings[i], {
+              x: x + radius * Math.cos(j * 2.4),
+              z: z + radius * Math.sin(j * 2.4),
+            })
+          )
+            break
+        }
+        if (!missing) this.aiStep++
+      }
     }
     const air = this.teams[0].army.some((u) => u.d.air && u.seen)
     for (const u of s.army.filter(factory)) {
@@ -312,11 +388,12 @@ export class Battle {
       this.wave++
       this.nextWave = this.clock + [87, 52, 33][this.level]
       const force = army.slice(0, Math.max(1, army.length - 2))
-      const flank = [
-        { x: 90, z: 90 },
-        { x: 60, z: 69 },
-        { x: 119, z: 120 },
-      ][this.wave % 3]
+      const flank = this.relays[this.wave % 3]
+      const scout = force.find((v) => !v.d.air && v.d.speed > 5)
+      if (scout && force.length > 4) {
+        force.splice(force.indexOf(scout), 1)
+        this.order([scout], flank)
+      }
       this.order(force, flank)
       this.order(force, core, core, true)
     }
@@ -326,6 +403,12 @@ export class Battle {
     const time = ['rail', 'pulse', 'shield'].includes(g)
       ? 0.095
       : dist(u, v) / (g === 'mortar' ? 24 : 42) + 0.06
+    // Predict the impact point for unguided rounds against moving targets.
+    const lead =
+      ['shell', 'flak', 'mortar', 'bomb'].includes(g) &&
+      v.moved > this.clock - 0.11
+        ? time
+        : 0
     this.shots.push({
       u,
       v,
@@ -334,8 +417,8 @@ export class Battle {
       oz: u.z,
       x: u.x,
       z: u.z,
-      tx: v.x,
-      tz: v.z,
+      tx: clamp(v.x + (v.vx || 0) * lead),
+      tz: clamp(v.z + (v.vz || 0) * lead),
       life: time,
       time,
     })
@@ -407,6 +490,7 @@ export class Battle {
             dist(q, a) < a.d.range,
         )
         if (a) {
+          this.teams[a.t].intercepted++
           a.cool = 0.8
           q.life = 0
           this.effect('intercept', q)
@@ -436,6 +520,7 @@ export class Battle {
       if (d.gun === 'build')
         for (const w of this.scrap)
           if (w.m && dist(w, u) < 9) {
+            s.salvaged += w.m
             s.m += w.m
             w.m = 0
             this.effect('salvage', w)
@@ -449,7 +534,8 @@ export class Battle {
       p = o?.target
     }
     if (d.dmg) {
-      const valid = (v) => v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v)
+      const valid = (v) =>
+        v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v, this.map.height)
       let v = p && valid(p) && dist(u, p) <= d.range + p.d.r ? p : null
       if (!v)
         v = nearest(
@@ -460,7 +546,7 @@ export class Battle {
         )
       if (v) {
         if (u.cool <= 0) this.fire(u, v)
-        if (!o || p || u.t === 1) return
+        if (!o || p || o.attack || u.t === 1) return
       }
     }
     if (!o || !d.speed) return
@@ -469,11 +555,17 @@ export class Battle {
       u.orders.shift()
       return
     }
-    move(u, dest, this.all, dt)
+    const x = u.x,
+      z = u.z
+    move(u, dest, this.all, dt, this.map.height)
+    u.vx = (u.x - x) / dt
+    u.vz = (u.z - z) / dt
+    u.moved = this.clock
   }
   tick(dt) {
     if (this.end !== null) return
     this.clock += dt
+    this.capture(dt)
     this.sense = (this.sense || 0) - dt
     if (this.sense <= 0) {
       this.refresh()
@@ -493,10 +585,13 @@ export class Battle {
   }
 }
 // Sweep alternative headings around foundations, then separate moving hulls.
-function move(u, p, list, dt) {
+function move(u, p, list, dt, height) {
   let a = Math.atan2(p.x - u.x, p.z - u.z)
-  const speed = u.d.speed * dt,
-    air = u.d.air
+  const air = u.d.air
+  const grade = air
+    ? 0
+    : height(u.x + Math.sin(a), u.z + Math.cos(a)) - height(u.x, u.z)
+  const speed = u.d.speed * dt * clamp(1 - grade * 0.72, 0.5, 1.12)
   const near = air
     ? []
     : list.filter((v) => v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)

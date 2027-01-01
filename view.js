@@ -1,6 +1,6 @@
 import * as T from './assets/three.js'
 import { model } from './models.js'
-import { height, veins, clamp, is, dist } from './battle.js'
+import { clamp, is, dist } from './battle.js'
 import { factions } from './catalog.js'
 const tilt = 0.768,
   side = Math.sqrt(1 - tilt * tilt),
@@ -8,7 +8,8 @@ const tilt = 0.768,
 const $ = (id) => document.getElementById(id)
 const c = $('overlay').getContext('2d'),
   map = $('map').getContext('2d')
-import { dustMap } from './surfaces.js'
+import { Landscape } from './landscape.js'
+import { maps, chart } from './maps.js'
 const gold = '#ffce56',
   blue = '#7eecff',
   red = '#ff634f'
@@ -40,7 +41,7 @@ function glow(x, y, r, col) {
   c.fillRect(x - r, y - r, 2 * r, 2 * r)
 }
 export class View {
-  constructor(pref) {
+  constructor(pref, mapId = 0) {
     this.pref = pref
     this.scene = new T.Scene()
     this.camera = new T.OrthographicCamera(-50, 50, 30, -30, 0.5, 600)
@@ -74,58 +75,22 @@ export class View {
     const tex = (this.tex = new T.TextureLoader().load('./assets/ground.webp'))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = 8
-    let plane = new T.PlaneGeometry(206, 206, 156, 156)
-      .rotateX(-Math.PI / 2)
-      .translate(90, 0, 90)
-    let attr = plane.attributes.position
-    for (let i = 0; i < attr.count; i++)
-      attr.setY(i, height(attr.getX(i), attr.getZ(i)))
-    plane.computeVertexNormals()
-    const floor = new T.Mesh(
-      plane,
-      new T.MeshStandardMaterial({
-        map: tex,
-        bumpMap: dustMap(),
-        bumpScale: 0.19,
-        roughness: 1,
-        color: 0xd9dadb,
-      }),
-    )
-    floor.receiveShadow = true
-    this.scene.add(floor)
-    let seed = 76
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    const rocks = new T.InstancedMesh(
-      new T.DodecahedronGeometry(),
-      new T.MeshStandardMaterial({ map: tex, flatShading: true }),
-      2100,
-    )
-    const obj = new T.Object3D()
-    for (let j = 0; j < 2100; j++) {
-      let x = rand() * 196 - 8,
-        z = rand() * 196 - 8
-      const h = height(x, z),
-        s =
-          (rand() ** 3 + 0.23) *
-          (Math.min(x, z, 180 - x, 180 - z) < 8 ? 2.6 : h > 2.45 ? 1.22 : 0.24)
-      obj.position.set(x, h - 0.28 * s, z)
-      obj.rotation.set(rand(), rand() * 4, rand())
-      obj.scale.set(s * 1.5, s * 0.83, s)
-      obj.updateMatrix()
-      rocks.setMatrixAt(j, obj.matrix)
-      rocks.setColorAt(
-        j,
-        new T.Color(0xa7998a).multiplyScalar(rand() * 0.85 + 0.43),
-      )
-    }
-    rocks.receiveShadow = rocks.castShadow = true
-    this.scene.add(rocks)
+    this.land = new Landscape(this.scene, tex)
+    this.rim = new T.DirectionalLight(0xb4ddff, 1.18)
+    this.rim.position.set(36, 17, -48)
+    this.scene.add(this.rim)
     this.fog = document.createElement('canvas')
     this.fog.width = this.fog.height = 540
     this.models = new Map()
-    this.reset()
+    this.reset(mapId)
   }
-  reset() {
+  reset(mapId = this.map?.id ?? 0) {
+    if (this.map !== maps[mapId]) {
+      this.map = maps[mapId]
+      this.land.set(this.map)
+      this.sun.color.set(this.map.palette[3])
+      this.rim.color.set(this.map.palette[4])
+    }
     for (const m of this.models.values()) this.scene.remove(m)
     this.models.clear()
     this.x = 36
@@ -174,14 +139,15 @@ export class View {
     return [
       this.w / 2 + (p.x - this.x) * this.s,
       this.h / 2 +
-        ((p.z - this.z) * tilt - (height(p.x, p.z) + y) * side) * this.s,
+        ((p.z - this.z) * tilt - (this.map.height(p.x, p.z) + y) * side) *
+          this.s,
     ]
   }
   point(x, y) {
     const X = this.x + (x - this.w / 2) / this.s,
       Z = this.z + (y - this.h / 2) / this.s / tilt
     let z = Z
-    for (let i = 0; i < 4; i++) z = Z + (height(X, z) * side) / tilt
+    for (let i = 0; i < 4; i++) z = Z + (this.map.height(X, z) * side) / tilt
     return { x: X, z }
   }
   pick(game, x, y) {
@@ -200,6 +166,9 @@ export class View {
   }
   render(game, selection, place, pointer, drag) {
     const { s, w, h } = this
+    const { veins } = this.map
+    const pulse = game.teams[0].pulse
+    const active = pulse?.until > game.clock
     for (const [u, m] of this.models)
       if (u.hp <= 0 || !game.all.includes(u)) {
         this.scene.remove(m)
@@ -219,13 +188,39 @@ export class View {
       }
       m.visible = true
       const y =
-        height(u.x, u.z) +
+        this.map.height(u.x, u.z) +
         (d.air ? 4 + Math.sin(game.clock * 3 + u.id) * 0.18 : 0)
       m.position.set(u.x, y, u.z)
       m.scale.set(d.r, d.r * (u.site?.p || 1), d.r)
       m.rotation.y = d.b ? 0 : u.angle
+      const moving = game.clock - u.moved < 0.11
+      if (!d.b && !d.air) {
+        m.rotation.order = 'YXZ'
+        m.rotation.z =
+          (this.map.height(
+            u.x + 0.7 * Math.cos(u.angle),
+            u.z - 0.7 * Math.sin(u.angle),
+          ) -
+            y) *
+          0.55
+        m.rotation.x =
+          (y -
+            this.map.height(
+              u.x + 0.7 * Math.sin(u.angle),
+              u.z + 0.7 * Math.cos(u.angle),
+            )) *
+          0.55
+      }
       for (const j of m.children) {
         if (j.name === 'turret') j.rotation.y = u.angle
+        if (j.name === 'hull' && !d.b) {
+          const recoil = Math.max(0, u.cool - d.reload + 0.18)
+          j.position.z = -recoil * 0.65
+          j.position.y =
+            moving && d.line === 2 ? Math.abs(Math.sin(u.walk * 1.94)) * 0.1 : 0
+          j.rotation.y =
+            moving && d.line === 2 ? 0.08 * Math.sin(u.walk * 1.94) : 0
+        }
         if (j.name === 'spin') j.rotation.y = game.clock * 1.5
         if (j.name === 'left' || j.name === 'right') {
           let t = Math.sin(u.walk * 1.94) * (j.name === 'left' ? 1 : -1)
@@ -241,7 +236,9 @@ export class View {
     fog.fillStyle = '#090e15'
     fog.fillRect(0, 0, 180, 180)
     fog.globalCompositeOperation = 'destination-out'
-    for (const u of game.teams[0].army) {
+    for (const u of active
+      ? [...game.teams[0].army, { ...pulse, d: { vision: 32 } }]
+      : game.teams[0].army) {
       const r = u.d.vision,
         g = fog.createRadialGradient(u.x, u.z, r * 0.74, u.x, u.z, r)
       g.addColorStop(0, 'black')
@@ -257,6 +254,45 @@ export class View {
     c.globalAlpha = 1
     c.strokeStyle = '#ffc46488'
     c.strokeRect(left, top, s * 180, s * 180 * tilt)
+    if (active) {
+      const a = this.project(pulse)
+      ring(c, ...a, s * 32, blue, 1.5, true)
+      ring(c, ...a, s * 32 * ((game.clock % 2) / 2), '#7eecff88', 2)
+      c.fillStyle = blue
+      c.textAlign = 'center'
+      c.font = '16px Raj'
+      c.fillText(
+        'SCAN  ' + Math.ceil(pulse.until - game.clock) + ' s',
+        a[0],
+        a[1] - s * 23,
+      )
+    }
+    for (const r of game.relays) {
+      const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
+      const [x, y] = this.project(r)
+      ring(c, x, y, 8 * s, col, 1.4, true)
+      c.beginPath()
+      c.ellipse(
+        x,
+        y,
+        8 * s,
+        0.768 * 8 * s,
+        0,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.abs(r.influence) * tau,
+      )
+      c.strokeStyle = r.influence > 0 ? gold : red
+      c.lineWidth = 4
+      c.stroke()
+      const tag =
+        r.owner === null ? 'RELAY' : r.owner ? 'HOSTILE' : 'HELD  +5 M  +8 E'
+      c.font = 'bold 13px Raj'
+      c.textAlign = 'center'
+      c.fillStyle = '#10161dea'
+      c.fillRect(x - 49, y - 3 * s - 23, 98, 20)
+      c.fillStyle = col
+      c.fillText(tag, x, y - 3 * s - 9)
+    }
     for (const p of veins) {
       if (game.all.some((u) => u.visible && is(u, 5) && dist(u, p) < 3))
         continue
@@ -298,9 +334,9 @@ export class View {
         for (const o of u.rally ? [u.rally] : u.orders) {
           const end = this.project(o.target?.visible ? o.target : o)
           c.setLineDash([6, 6])
-          line(start, end, '#ffec92b0', 1.5)
+          line(start, end, o.attack ? '#ff8155' : '#ffec92b0', 2)
           c.setLineDash([])
-          ring(c, ...end, 5, gold, 2)
+          ring(c, ...end, o.attack ? 9 : 5, o.attack ? '#ff8155' : gold, 2)
           start = end
         }
       }
@@ -329,9 +365,23 @@ export class View {
       }
     }
     if (place && pointer) {
-      const p = this.point(...pointer),
+      const p = game.snap(place, this.point(...pointer)),
         err = game.siteError(0, place, p)
-      ring(c, ...pointer, place.r * s, err ? red : '#68ff9d', 3, true)
+      const spot = this.project(p)
+      ring(c, ...spot, place.r * s, err ? red : '#68ff9d', 3, true)
+      const label =
+        err ||
+        (place.i === 5
+          ? veins.includes(p)
+            ? 'ORE LOCK  +16 M/s'
+            : '+7 M/s'
+          : 'SITE CLEAR')
+      c.font = '15px Raj'
+      c.textAlign = 'center'
+      c.fillStyle = '#101519ef'
+      c.fillRect(spot[0] - 83, spot[1] - place.r * s - 29, 166, 22)
+      c.fillStyle = err ? red : blue
+      c.fillText(label, spot[0], spot[1] - place.r * s - 13)
       if (place.range) ring(c, ...pointer, place.range * s, '#fff7')
     }
     for (const q of game.shots) {
@@ -347,7 +397,10 @@ export class View {
       )
       let col = factions[q.u.d.f].color
       if (q.time < 0.15) {
-        line(a, b, col, 3)
+        c.shadowColor = col
+        c.shadowBlur = 12
+        line(a, b, col, 5)
+        c.shadowBlur = 0
         line(a, b, 'white', 1)
       } else
         line(
@@ -356,6 +409,24 @@ export class View {
           '#ffe6ab99',
           2,
         )
+      if (q.g === 'missile' || q.g === 'mortar') {
+        for (let i = 1; i < 11; i++) {
+          const f = Math.max(0, t - i * 0.018),
+            pos = { x: q.ox + (q.tx - q.ox) * f, z: q.oz + (q.tz - q.oz) * f }
+          const [x, y] = this.project(
+            pos,
+            Math.sin(f * Math.PI) * 6 +
+              (q.u.d.air ? 4 : 1.3) * (1 - f) +
+              (q.v.d.air ? 4 : 1.3) * f,
+          )
+          c.globalAlpha = (11 - i) * 0.043
+          c.beginPath()
+          c.arc(x, y, s * (0.12 + 0.023 * i), 0, tau)
+          c.fillStyle = '#eee4dc'
+          c.fill()
+        }
+        c.globalAlpha = 1
+      }
       glow(...b, s * 0.7, col)
     }
     for (const f of game.fx) {
@@ -363,6 +434,28 @@ export class View {
         t = 1 - f.life / f.time,
         R = s * f.r * (f.kind === 'blast' ? 3 : 0.9)
       c.globalAlpha = 1 - t
+      if (f.kind === 'blast' || f.kind === 'intercept') {
+        ring(c, x, y, R * (0.4 + 1.6 * t), '#ffdc97', Math.max(1, 5 * (1 - t)))
+        for (let i = 0; i < 24; i++) {
+          const a = i * 2.4,
+            r = R * t * (2 + Math.sin(i * 37))
+          line(
+            [x + r * Math.cos(a), y + r * Math.sin(a) - R * t],
+            [x + r * 1.23 * Math.cos(a), y + r * 1.23 * Math.sin(a) - R * t],
+            '#ffbd5c',
+            2,
+          )
+          if (i % 3 === 0) {
+            const px = x + Math.cos(a) * R * 0.66,
+              py = y - R * t * 1.7 + Math.sin(a) * R * 0.54
+            const smoke = c.createRadialGradient(px, py, 0, px, py, R * 0.88)
+            smoke.addColorStop(0, '#282630')
+            smoke.addColorStop(1, '#39303300')
+            c.fillStyle = smoke
+            c.fillRect(px - R, py - R, R * 2, R * 2)
+          }
+        }
+      }
       if (f.kind === 'blast')
         for (let j = 0; j < 16; j++)
           glow(
@@ -387,7 +480,7 @@ export class View {
       c.strokeRect(x, y, X - x, Y - y)
     }
     map.setTransform(380 / 180, 0, 0, 380 / 180, 0, 0)
-    if (this.tex.image) map.drawImage(this.tex.image, -13, -13, 206, 206)
+    map.drawImage(chart(this.map), 0, 0, 180, 180)
     map.globalAlpha = 0.63
     map.drawImage(this.fog, 0, 0, 180, 180)
     map.globalAlpha = 1
@@ -396,6 +489,21 @@ export class View {
       const r = u.d?.b ? 2.5 : 1.6
       map.fillStyle = !u.d ? blue : u.t ? red : gold
       map.fillRect(u.x - r, u.z - r, r * 2, r * 2)
+    }
+    for (const r of game.relays) {
+      map.save()
+      map.translate(r.x, r.z)
+      map.rotate(Math.PI / 4)
+      map.lineWidth = 1.6
+      map.strokeStyle = r.owner === null ? 'white' : r.owner ? red : gold
+      map.strokeRect(-3, -3, 6, 6)
+      map.restore()
+    }
+    if (active) {
+      map.beginPath()
+      map.arc(pulse.x, pulse.z, 32, 0, tau)
+      map.strokeStyle = blue
+      map.stroke()
     }
     map.strokeStyle = red
     map.strokeRect(142, 26, 12, 12)

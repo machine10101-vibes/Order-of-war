@@ -1,6 +1,6 @@
 # Order of War · 3030
 
-A browser real-time strategy game about four autonomous machine factions fighting for the Khepri Basin. The first build focuses on a single-player skirmish against a computer-controlled rival.
+A browser real-time strategy game about four autonomous machine factions fighting for the Khepri Basin. Play a single-player skirmish against a computer-controlled rival on one of 16 battlefields. [Play on GitHub Pages](https://machine10101-vibes.github.io/Order-of-war/)
 
 ## Design references
 
@@ -40,4 +40,17 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-This first build has one battlefield, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.2.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Field operations · 0.2.0
+
+In **New skirmish**, use **Change map**. The preview and minimap draw from the same elevation grid that determines line of fire and uphill speed. The 15 new battlefields and Khepri Basin span six biomes. Each has mirrored ore deposits and three strategic relays. Both sides start with the same income.
+
+- Hold a diamond within 8 m using ground units. Six uncontested seconds claim a neutral relay. Taking an enemy relay takes twelve. Each owned relay adds 5 metal and 8 energy per second.
+- **Scan** reveals a 32 m radius around the camera center for 12 seconds. The cost is 300 energy and cooldown is 40 seconds.
+- **Attack move** or F engages enemies en route. Choose a destination after activating it. Regular move still permits withdrawal.
+- **Set** followed by a group number saves a mobile selection. Tap the number to recall and center. Keyboard shortcuts are Ctrl + 1–3 to assign, 1–3 to recall.
+- Select a factory and switch between ×1 and ×5. **Repeat** recycles completed orders and leaves canceled orders out. Factories can queue up to 12 units.
+- Drills snap to deposits within 5 m. Shells, bombs, flak and mortar fire now lead moving units. The AI attempts to replace lost production buildings and sends scouts to capture relays.
+
+The tests in `operations.test.js` check resource placement, skirmish outcomes on every map, scan timing, capture and recapture, repeated orders, target leading, AI rebuilding and attack move. The idle-player simulations test reachability. They are not a competitive balance benchmark.
