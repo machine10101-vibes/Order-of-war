@@ -48,6 +48,7 @@ export class Battle {
       owner: null,
       influence: 0,
     }))
+    this.stations = this.map.stations.map((p) => ({ ...p, owner: null }))
     this.mode = mode
     this.alerts = []
     this.caches = this.map.route.caches.map((p) => ({ ...p, taken: false }))
@@ -111,6 +112,10 @@ export class Battle {
       orders: [],
       queue: [],
       cool: 0,
+      victories: 0,
+      rank: 0,
+      surgeUntil: 0,
+      boostReady: 0,
       angle: t ? -Math.PI / 4 : Math.PI * 0.75,
       walk: 0,
       visible: t === 0,
@@ -198,7 +203,58 @@ export class Battle {
     this.alerts.length = Math.min(4, this.alerts.length)
   }
   // Caches are neutral and cannot be collected under enemy occupation.
+  updateStations(dt) {
+    for (const p of this.stations) {
+      const nearby = this.all.filter(
+        (v) => ready(v) && !v.d.b && !v.d.air && dist(p, v) <= 11,
+      )
+      const side = nearby[0]?.t
+      p.contested = nearby.some((v) => v.t !== side)
+      p.owner = p.contested || side === undefined ? null : side
+      if (p.owner !== null && p.type === 'Repair')
+        for (const v of nearby) v.hp = Math.min(v.d.hp, v.hp + 10 * dt)
+    }
+  }
+  benefit(u, type) {
+    return (
+      !u.d.air &&
+      !u.d.b &&
+      this.stations.some(
+        (p) => p.type === type && p.owner === u.t && dist(u, p) <= 11,
+      )
+    )
+  }
+  overdrive(u) {
+    const s = this.teams[u.t]
+    if (
+      !ready(u) ||
+      !factory(u) ||
+      u.hold ||
+      !u.queue.length ||
+      s.e < 400 ||
+      this.clock < u.boostReady
+    )
+      return false
+    s.e -= 400
+    u.surgeUntil = this.clock + 15
+    u.boostReady = this.clock + 60
+    return true
+  }
+  retreat(list) {
+    const group = list.filter((u) => !u.d.b && ready(u))
+    if (!group.length) return
+    const s = this.teams[group[0].t]
+    const repairs = s.army.filter((v) => is(v, 16) && ready(v))
+    const dest = nearest(repairs, group[0], 260, () => true) || s.core
+    const offset = dest.d.r + 4
+    this.order(group, {
+      x: dest.x + (dest.x < 90 ? offset : -offset),
+      z: dest.z,
+    })
+    for (const u of group) u.orders[0].retreat = true
+  }
   objectives(dt) {
+    this.updateStations(dt)
     this.alerts = this.alerts.filter((a) => a.until > this.clock)
     for (const c of this.caches) {
       if (c.taken) continue
@@ -286,6 +342,9 @@ export class Battle {
       return 'Collect supplies first'
     if (this.relays.some((v) => dist(v, p) < d.r + 2))
       return 'Keep the relay clear'
+    if (this.stations.some((v) => dist(v, p) < d.r + 4))
+      return 'Keep the station clear'
+
     if (this.all.some((u) => !u.d.air && dist(u, p) < u.d.r + d.r + 0.6))
       return 'Site obstructed'
     if (
@@ -347,10 +406,16 @@ export class Battle {
         continue
       const job = u.site || u.queue[0],
         d = job.d
+      const helpers = u.site
+        ? s.army.filter(
+            (v) => ready(v) && v.d.gun === 'build' && dist(v, u) <= 12,
+          ).length
+        : 0
       const boost = !u.site
-        ? (s.f === 3 ? 1.2 : 1) *
+        ? (this.clock < u.surgeUntil ? 1.5 : 1) *
+          (s.f === 3 ? 1.2 : 1) *
           (s.boost.some((v) => dist(u, v) < 22) ? 1.35 : 1)
-        : 1
+        : 1 + 0.25 * Math.min(2, helpers)
       const amount = Math.min(1 - job.p, (dt * boost) / d.time)
       m += d.m * amount
       e += d.e * amount
@@ -386,7 +451,10 @@ export class Battle {
         )
           continue
         const v = this.add(t, job.d, p.x, p.z)
-        if (u.rally) v.orders.push(u.rally)
+        if (u.rally)
+          v.orders.push(
+            ...[u.rally, ...(u.waypoints || [])].map((o) => ({ ...o })),
+          )
         u.queue.shift()
         if (u.repeat) this.train(u, job.d)
         s.trained++
@@ -405,9 +473,25 @@ export class Battle {
     let n = mobile.length,
       w = Math.ceil(Math.sqrt(n)),
       i = 0
+    // Translate the whole grid inside the map instead of stacking clamped destinations.
+    const halfWidth = ((w - 1) * spacing) / 2
+    const halfDepth = n ? ((Math.ceil(n / w) - 1) * spacing) / 2 : 0
+    const dx =
+      Math.abs(Math.cos(axis)) * halfWidth +
+      Math.abs(Math.sin(axis)) * halfDepth
+    const dz =
+      Math.abs(Math.sin(axis)) * halfWidth +
+      Math.abs(Math.cos(axis)) * halfDepth
+    const cx = clamp(p.x, 2 + dx, 178 - dx),
+      cz = clamp(p.z, 2 + dz, 178 - dz)
     for (const u of list) {
       if (factory(u)) {
-        u.rally = { ...point(p.x, p.z), target }
+        const step = { ...point(p.x, p.z), target, attack }
+        if (append && u.rally) (u.waypoints ??= []).push(step)
+        else {
+          u.rally = step
+          u.waypoints = []
+        }
         continue
       }
       if (u.d.b) continue
@@ -416,8 +500,8 @@ export class Battle {
       const across = ((i % w) - (cols - 1) / 2) * spacing
       const depth = ((Math.ceil(n / w) - 1) / 2 - row) * spacing
       const pos = point(
-        p.x + across * Math.cos(axis) + depth * Math.sin(axis),
-        p.z - across * Math.sin(axis) + depth * Math.cos(axis),
+        cx + across * Math.cos(axis) + depth * Math.sin(axis),
+        cz - across * Math.sin(axis) + depth * Math.cos(axis),
       )
       if (append && u.orders.some((o) => o.loop))
         for (const o of u.orders) o.loop = false
@@ -552,7 +636,7 @@ export class Battle {
       life: time,
       time,
     })
-    u.cool = u.d.reload
+    u.cool = u.d.reload / (this.benefit(u, 'Arsenal') ? 1.2 : 1)
     u.angle = Math.atan2(v.x - u.x, v.z - u.z)
     this.effect('shot', u, 0.15)
   }
@@ -581,7 +665,20 @@ export class Battle {
         dist(v, q) > (area || 1) + v.d.r
       )
         continue
-      this.damage(v, q.u.t, q.u.d.dmg * (v === q.v ? 1 : 0.48))
+      this.damage(
+        v,
+        q.u.t,
+        q.u.d.dmg * (1 + q.u.rank * 0.1) * (v === q.v ? 1 : 0.48),
+      )
+      if (v.hp <= 0 && !q.u.d.b && q.u.hp > 0) {
+        const u = q.u
+        u.victories++
+        const rank = Number(u.victories >= 2) + Number(u.victories >= 5)
+        if (rank > u.rank) {
+          u.rank = rank
+          if (!u.t) this.alert(u.d.name + ' • Rank ' + rank, u)
+        }
+      }
     }
   }
   damage(v, attacker, amount) {
@@ -589,7 +686,7 @@ export class Battle {
     const guard = this.teams[v.t].shields.some(
       (a) => ready(a) && dist(a, v) < (a.d.b ? 15 : 9),
     )
-    v.hp -= amount * (guard ? 0.7 : 1)
+    v.hp -= amount * (guard ? 0.7 : 1) * (this.benefit(v, 'Bastion') ? 0.8 : 1)
     v.hurt = this.clock
     if (!v.t && v.d.b)
       this.alert(
@@ -614,7 +711,13 @@ export class Battle {
     } else this.effect('hit', v, 0.3)
   }
   updateShots(dt) {
-    for (const q of this.shots) {
+    // Resolve missiles in time-to-impact order without moving other weapon slots.
+    if (!this.shots.length) return
+    const incoming = this.shots
+      .filter((q) => q.g === 'missile')
+      .sort((a, b) => b.life - a.life)
+    for (const shot of this.shots) {
+      const q = shot.g === 'missile' ? incoming.pop() : shot
       q.life -= dt
       if (['missile', 'rail', 'pulse', 'shield'].includes(q.g)) {
         q.tx = q.v.x
@@ -664,20 +767,22 @@ export class Battle {
       if (d.gun === 'build')
         for (const w of this.scrap)
           if (w.m && dist(w, u) < 9) {
-            s.salvaged += w.m
-            s.m += w.m
-            w.m = 0
+            const amount = Math.min(w.m, Math.floor(s.cap - s.m))
+            if (amount <= 0) continue
+            s.salvaged += amount
+            s.m += amount
+            w.m -= amount
             this.effect('salvage', w)
           }
     }
     let o = u.orders[0],
       p = o?.target
-    if (p && p.hp <= 0) {
+    while (p && p.hp <= 0) {
       u.orders.shift()
       o = u.orders[0]
       p = o?.target
     }
-    if (d.dmg) {
+    if (d.dmg && !u.silent && !o?.retreat) {
       const valid = (v) =>
         v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v, this.map.height)
       let v = p && valid(p) && dist(u, p) <= d.range + p.d.r ? p : null

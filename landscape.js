@@ -117,7 +117,11 @@ export class Landscape {
       const x = rand() * 196 - 8,
         z = rand() * 196 - 8,
         y = m.height(x, z)
-      if (m.route.offset(x, z) < 4) continue
+      if (
+        m.route.offset(x, z) < 4 ||
+        m.stations.some((p) => Math.hypot(x - p.x, z - p.z) < 7)
+      )
+        continue
       const edge = Math.min(x, z, 180 - x, 180 - z) < 8
       const scale = (rand() ** 3 + 0.2) * (edge ? 2.8 : y > 2.6 ? 1.3 : 0.27)
       col.set(m.palette[0]).lerp(new T.Color(m.palette[1]), rand() * 0.6)

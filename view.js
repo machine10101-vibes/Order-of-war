@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id)
 const c = $('overlay').getContext('2d'),
   map = $('map').getContext('2d')
 import { Landscape } from './landscape.js'
-import { maps, chart } from './maps.js'
+import { maps, chart, paintStations, benefits } from './maps.js'
 const gold = '#ffce56',
   blue = '#7eecff',
   red = '#ff634f'
@@ -194,7 +194,7 @@ export class View {
         this.map.height(u.x, u.z) +
         (d.air ? 4 + Math.sin(game.clock * 3 + u.id) * 0.18 : 0)
       m.position.set(u.x, y, u.z)
-      m.scale.set(d.r, d.r * (u.site?.p || 1), d.r)
+      m.scale.set(d.r, d.r * (u.site ? Math.max(0.04, u.site.p) : 1), d.r)
       const heading = Math.atan2(u.vx || 0, u.vz || 0)
       m.rotation.y = d.b ? 0 : u.angle
       if (d.air) {
@@ -281,6 +281,33 @@ export class View {
         a[1] - s * 23,
       )
     }
+    for (const p of game.stations) {
+      const [x, y] = this.project(p)
+      const col = p.contested
+        ? '#ff9955'
+        : p.owner == null
+          ? '#d9a5ff'
+          : p.owner
+            ? red
+            : gold
+      c.setLineDash([7, 5])
+      ring(c, x, y, s * 11, col, 1.6, true)
+      c.setLineDash([])
+      c.textAlign = 'center'
+      c.font = 'bold 13px Raj'
+      const tag = p.contested
+        ? 'CONTESTED'
+        : p.owner == null
+          ? p.type.toUpperCase()
+          : p.owner
+            ? 'HOSTILE • ' + p.type.toUpperCase()
+            : benefits[p.type]
+      const w = c.measureText(tag).width + 16
+      c.fillStyle = '#100f19ee'
+      c.fillRect(x - w / 2, y - s * 4 - 23, w, 19)
+      c.fillStyle = col
+      c.fillText(tag, x, y - s * 4 - 9)
+    }
     for (const r of game.relays) {
       const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
       const [x, y] = this.project(r)
@@ -303,9 +330,9 @@ export class View {
       c.font = 'bold 13px Raj'
       c.textAlign = 'center'
       c.fillStyle = '#10161dea'
-      c.fillRect(x - 49, y - 3 * s - 23, 98, 20)
+      c.fillRect(x - 49, y - 4.4 * s - 23, 98, 20)
       c.fillStyle = col
-      c.fillText(tag, x, y - 3 * s - 9)
+      c.fillText(tag, x, y - 4.4 * s - 9)
     }
     for (const p of veins) {
       if (game.all.some((u) => u.visible && is(u, 5) && dist(u, p) < 3))
@@ -461,13 +488,21 @@ export class View {
         if (d.range && selection.length === 1)
           ring(c, x, y, s * d.range, '#ffe5a345')
         let start = [x, y]
-        for (const o of u.rally ? [u.rally] : u.orders) {
+        for (const o of u.rally
+          ? [u.rally, ...(u.waypoints || [])]
+          : u.orders) {
           const end = this.project(o.target?.visible ? o.target : o)
           c.setLineDash([6, 6])
           line(
             start,
             end,
-            o.loop ? '#77f7ef' : o.attack ? '#ff8155' : '#ffec92b0',
+            o.retreat
+              ? '#84ffae'
+              : o.loop
+                ? '#77f7ef'
+                : o.attack
+                  ? '#ff8155'
+                  : '#ffec92b0',
             2,
           )
           c.setLineDash([])
@@ -478,6 +513,22 @@ export class View {
       if (place && (is(u, 20) || d.gun === 'build') && !u.t)
         ring(c, x, y, s * (is(u, 20) ? 32 : 19), gold, 1, true)
       const Y = y - r * (d.b ? 1.8 : 2.2) - 5
+      if (u.rank || u.silent || u.surgeUntil > game.clock) {
+        c.font = 'bold 13px Raj'
+        c.textAlign = 'center'
+        const badge = [
+          u.rank ? 'R' + u.rank : '',
+          u.silent ? (w < 650 || this.span > 40 ? 'II' : 'HOLD FIRE') : '',
+          u.surgeUntil > game.clock ? 'OVERDRIVE' : '',
+        ]
+          .filter(Boolean)
+          .join('  ')
+        const width = c.measureText(badge).width + 12
+        c.fillStyle = '#0b111bea'
+        c.fillRect(x - width / 2, Y - 21, width, 18)
+        c.fillStyle = gold
+        c.fillText(badge, x, Y - 7)
+      }
       if (u.t || sel || this.pref.health || game.clock - u.hurt < 4 || u.site) {
         const width = clamp(r * 1.9, 21, 92)
         c.fillStyle = '#0b0c0e'
@@ -652,6 +703,7 @@ export class View {
       map.stroke()
     }
     paintCaches(map, game.caches)
+    paintStations(map, game.stations)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)
