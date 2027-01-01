@@ -1,3 +1,4 @@
+import { maps, preview } from './maps.js'
 import { books, factions, lines, groups } from './catalog.js'
 import { Battle, dist, is, factory, clamp } from './battle.js'
 const $ = (id) => document.getElementById(id)
@@ -141,11 +142,14 @@ function back() {
 function manual() {
   show(
     'Field manual',
-    `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves of Khepri Basin. Your Nexus is in the southwest. Destroy the red core in the northeast before yours falls.</p>
+    `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves across sixteen battlefields. Your Nexus is in the southwest. Destroy the red core in the northeast before yours falls.</p>
  <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure and place it inside a gold build radius. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Costs drain as work progresses. Shortages slow every queue.</p>
  <h3 class="gold">03 &nbsp; Raise an army</h3><p>Select your Assembly bay to train light units. Construct other factories for armor, walkers, aircraft and siege weapons. Tap a queued unit to cancel it and refund spent resources. Set a factory rally point on the terrain. Each side supports 100 mobile units.</p>
  <h3 class="gold">04 &nbsp; Give orders</h3><p>Tap a unit or drag a selection box. On touch screens, use Box first. Tap ground to move or tap a visible enemy to focus fire. Right-click also issues orders. Hold Shift to queue waypoints. Army selects all armed units. Stop clears orders. Units automatically fire at nearby enemies.</p>
- <h3 class="gold">05 &nbsp; Read the battlefield</h3><p>Pan with WASD, middle drag, one-finger drag or the minimap. Zoom with the wheel or pinch. Space returns to base. Escape cancels placement or pauses. High ridges block direct fire. Use artillery over ridges, flak against aircraft and missile guards against rockets. Radar extends vision through the fog.</p>`,
+ <h3 class="gold">05 &nbsp; Read the battlefield</h3><p>Pan with WASD, middle drag, one-finger drag or the minimap. Zoom with the wheel or pinch. Space returns to base. Escape cancels placement or pauses. High ridges block direct fire. Use artillery over ridges, flak against aircraft and missile guards against rockets. Radar extends vision through the fog.</p>
+ <h3 class="gold">06 &nbsp; Relays and orbital scans</h3><p>Hold a white diamond with ground units for six seconds to claim +5 metal and +8 energy per second. Enemies contest capture. Taking an occupied relay requires twelve seconds. Pan to a target and use Scan to reveal a 32 m radius for 12 seconds. Scans cost 300 energy and recharge in 40 seconds.</p>
+ <h3 class="gold">07 &nbsp; Field commands</h3><p>Choose Attack move before tapping a destination to engage contacts along the way. Select troops and tap an empty group number, or choose Set then a number to replace it. Tap a saved number to recall. Keyboard controls are Ctrl + 1–3 to assign, 1–3 to recall, and F for attack move.</p>
+ <h3 class="gold">08 &nbsp; Production</h3><p>Choose ×1 or ×5 to change batch size. Repeat returns each completed order to the back of its factory queue. Cancel an order to remove it from rotation. A drill within 5 m of a blue vein snaps onto it.</p>`,
     true,
     back,
   )
@@ -174,19 +178,63 @@ function pick(fn) {
       fn()
     }
 }
+let mapId = 0,
+  attack = false,
+  squads = [],
+  batch = 1,
+  assign = false
+function mapPicker() {
+  show(
+    'Select battlefield',
+    `<div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.veins.length} ore sites</small></div></button>`).join('')}</div>`,
+    false,
+    setup,
+  )
+  panel.classList.add('picker')
+  for (const b of panel.querySelectorAll('[data-map]')) {
+    const m = maps[+b.dataset.map]
+    preview(b.querySelector('canvas'), m)
+    b.onclick = () => {
+      mapId = m.id
+      setup()
+    }
+  }
+}
+function bindGroup(i, save) {
+  const list = selection.filter((u) => !u.d.b && u.hp > 0)
+  if (save || !squads[i]?.length) {
+    if (!list.length) {
+      notice('Select mobile units to assign', true)
+      return
+    }
+    squads[i] = list
+    notice('Group ' + (i + 1) + ' assigned')
+  } else {
+    const group = squads[i].filter((u) => u.hp > 0)
+    if (group.length) {
+      choose(group)
+      view.moveto(group[0].x, group[0].z)
+    }
+  }
+  assign = false
+  hud()
+}
 function setup() {
   const f = factions[choice]
   show(
-    'Choose your faction',
+    'Skirmish setup',
     cards() +
-      `<p>${f.lore}<br><strong style="color:${f.color}">${f.bonus}</strong></p>
+      `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].hint}</span></div><b>Change map ${svg('right')}</b></button></div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
    .map((v) => `<option value="${v.id}">${v.name}</option>`)
    .join('')}</select></label>
  <label>Difficulty<select id="level"><option>Recruit</option><option>Veteran</option><option>Brutal</option></select></label>
- <button class="primary" id="deploy">Deploy ${svg('next')}</button></div><small>Khepri Basin &nbsp; / &nbsp; Destroy the enemy Nexus to win</small>`,
+ <button class="primary" id="deploy">Deploy ${svg('next')}</button></div><small>Destroy the enemy Nexus • Capture relays for extra resources</small>`,
   )
+  panel.classList.add('setup')
+  preview($('changeMap').querySelector('canvas'), maps[mapId])
+  $('changeMap').onclick = mapPicker
   pick(setup)
   $('enemy').value = enemy
   $('level').selectedIndex = level
@@ -245,6 +293,8 @@ function notice(text, bad = false) {
   noticeTime = game.clock + 3
 }
 function choose(list) {
+  attack = false
+  assign = false
   selection = list
   place = null
   boxMode = false
@@ -265,8 +315,8 @@ async function start() {
   try {
     if (!view) {
       const { View } = await import('./view.js')
-      view = new View(pref)
-    } else view.reset()
+      view = new View(pref, mapId)
+    } else view.reset(mapId)
   } catch (e) {
     console.error(e)
     show(
@@ -281,18 +331,37 @@ async function start() {
     choice,
     enemy < 0 ? (choice + 1 + Math.floor(Math.random() * 3)) % 4 : enemy,
     level,
+    undefined,
+    mapId,
   )
+  squads = [[], [], []]
+  batch = 1
   panel.close()
   $('home').hidden = true
   $('play').hidden = false
   $('top').innerHTML =
     `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
+  $('toolsField').innerHTML =
+    `<button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
+  $('scan').onclick = () => {
+    if (game.scan(0, view)) notice('Orbital scan · 12 seconds')
+    else notice('Scan needs 300 energy or more cooldown time', true)
+    hud()
+  }
+  $('assign').onclick = () => {
+    assign = !assign
+    hud()
+    if (assign) notice('Choose a group to replace')
+  }
+  for (let i = 0; i < 3; i++) $('g' + i).onclick = () => bindGroup(i, assign)
   $('base').onclick = home
   $('pause').onclick = pause
   $('objective').innerHTML =
-    'Destroy the <strong>' +
+    '<b>' +
+    game.map.name +
+    '</b> &nbsp; / &nbsp; Destroy the <strong>' +
     factions[game.teams[1].f].name +
-    ' Nexus</strong> &nbsp; ↗'
+    ' Nexus</strong> ↗ &nbsp; <span id="held"></span>'
   tab = 0
   acc = 0
   notice('Select the Assembly bay to train units')
@@ -317,7 +386,20 @@ function pause() {
   const resume = () => panel.close()
   show(
     done ? (game.end === 0 ? 'Victory' : 'Defeat') : 'Skirmish paused',
-    `<p>Khepri Basin &nbsp; / &nbsp; ${clock()} &nbsp; / &nbsp; ${game.teams[0].kills} enemies destroyed</p>
+    `<p>${game.map.name} &nbsp; / &nbsp; ${clock()} &nbsp; / &nbsp; ${factions[game.teams[0].f].name} vs ${factions[game.teams[1].f].name}</p>
+    <div class="stats">${Object.entries({
+      kills: 'Kills',
+      trained: 'Units produced',
+      built: 'Sites built',
+      captured: 'Relays taken',
+      salvaged: 'Metal salvaged',
+      intercepted: 'Rockets stopped',
+    })
+      .map(
+        ([k, l]) =>
+          `<div><small>${l}</small><h3>${game.teams[0][k]}</h3></div>`,
+      )
+      .join('')}</div>
  <div class="row">${done ? '' : '<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done ? 'Rematch' : 'Resume'}</button></div>`,
     true,
     done ? quit : resume,
@@ -344,16 +426,31 @@ function hud() {
   const s = game.teams[0],
     book = s.book
   if (game.clock > noticeTime) $('notice').textContent = ''
-  const amount = (n, d) =>
-    Math.floor(n) +
-    ' <small class="' +
-    (d < 0 ? 'red' : '') +
-    '">' +
-    (d >= 0 ? '+' : '') +
-    Math.round(d || 0) +
-    '/s</small>'
-  $('metal').innerHTML = amount(s.m, s.dm)
-  $('energy').innerHTML = amount(s.e, s.de)
+  function meter(n, d, max, label) {
+    const rate = Math.round(d || 0)
+    return `<small>${label} <em>/ ${max}</em></small><div>${Math.floor(n)} <small class="${rate < 0 ? 'red' : 'gain'}">${rate >= 0 ? '+' : ''}${rate}/s</small></div><i style="--pct:${Math.min(100, (100 * n) / max)}%"></i>`
+  }
+  $('metal').innerHTML = meter(s.m, s.dm ?? s.mi, s.cap, 'Metal')
+  $('energy').innerHTML = meter(s.e, s.de ?? s.ei, s.cap * 2, 'Energy')
+  $('held').textContent = 'Relays ' + s.owned + '/3'
+  const cooldown = Math.ceil(s.scanAt - game.clock)
+  $('scan').querySelector('span').textContent =
+    cooldown > 0 ? cooldown + 's' : 'Scan · 300 E'
+  $('scan').disabled = cooldown > 0 || s.e < 300
+  $('assign').classList.toggle('on', assign)
+  squads.forEach((q, i) => {
+    squads[i] = q.filter((u) => u.hp > 0)
+    $('g' + i).innerHTML =
+      i +
+      1 +
+      (squads[i].length ? '<small>' + squads[i].length + '</small>' : '')
+    $('g' + i).classList.toggle(
+      'on',
+      squads[i].length > 0 &&
+        selection.length === squads[i].length &&
+        squads[i].every((u) => selection.includes(u)),
+    )
+  })
   $('count').textContent = s.count + '/100'
   document.querySelector('time').textContent = clock()
   selection = selection.filter((u) => game.all.includes(u))
@@ -366,6 +463,9 @@ function hud() {
     tab,
     place?.i,
     boxMode,
+    attack,
+    batch,
+    !!u?.repeat,
     !!u?.site,
     u?.queue.map((v) => v.d.i).join(','),
     s.rate < 0.99,
@@ -376,7 +476,7 @@ function hud() {
       selection.length > 1
         ? selection.length + ' selected'
         : d?.name || 'Command'
-    let head = `<div class="bar"><b>${title}</b><button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
+    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button>` : ''}${u && factory(u) && !u.site ? `<button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
     let body = '',
       tail = '',
       list = []
@@ -460,12 +560,31 @@ function hud() {
       body +
       '<div class="bar queue">' +
       (s.rate < 0.99 ? '<strong>Low resources</strong>' : '') +
+      (job ? '<span id="eta"></span>' : '') +
       tail +
       '</div>'
+    if ($('batch'))
+      $('batch').onclick = () => {
+        batch = batch === 1 ? 5 : 1
+        hud()
+      }
+    if ($('repeat'))
+      $('repeat').onclick = () => {
+        u.repeat = !u.repeat
+        hud()
+      }
+    if ($('attack'))
+      $('attack').onclick = () => {
+        attack = !attack
+        hud()
+        if (attack) notice('Attack move · choose destination')
+        else notice('Attack move canceled')
+      }
     $('army').onclick = () => choose(s.army.filter((v) => !v.d.b && v.d.dmg))
     $('box').onclick = () => {
       boxMode = !boxMode
       place = null
+      attack = false
       hud()
     }
     $('clear').onclick = () => choose(place ? selection : [])
@@ -475,6 +594,7 @@ function hud() {
         a.rally = null
       }
       place = null
+      attack = false
       hud()
     }
     $('orders')
@@ -515,8 +635,13 @@ function hud() {
             if (v.b) {
               place = v
               pointer = null
-            } else if (!game.train(u, v)) notice('Queue full', true)
-            else notice(v.name + ' queued')
+            } else {
+              const added = game.batch(u, v, batch)
+              notice(
+                added ? v.name + ' ×' + added + ' queued' : 'Queue full',
+                !added,
+              )
+            }
             hud()
           }),
       )
@@ -529,6 +654,23 @@ function hud() {
             hud()
           }),
       )
+  }
+  if ($('healthNow'))
+    $('healthNow').textContent =
+      selection.length === 1 ? Math.ceil(u.hp) + ' / ' + d.hp + ' HP' : ''
+  if ($('eta') && job) {
+    const speed = (job.speed ?? 1) * (s.rate ?? 1)
+    $('eta').textContent =
+      (job.p >= 0.99999
+        ? 'Exit blocked'
+        : !u.site && s.count >= 100
+          ? 'Unit cap'
+          : speed > 0
+            ? Math.ceil(((1 - job.p) * job.d.time) / speed) + 's'
+            : 'Stalled') +
+      ' · ' +
+      Math.floor(job.p * 100) +
+      '%'
   }
   const prog = document.querySelector('progress')
   if (prog && job) prog.value = job.p
@@ -559,7 +701,9 @@ function tap(x, y, right, shift) {
     sound()
   } else if (selection.some((u) => !u.d.b || factory(u))) {
     const target = hit?.t ? hit : null
-    game.order(selection, p, target, shift)
+    game.order(selection, p, target, shift, attack)
+    if(attack)notice('Attack move confirmed')
+    attack = false
     sound(280, 0.12, 0.055, 510)
     if (target) notice('Target · ' + target.d.name)
   } else choose([])
@@ -658,12 +802,17 @@ window.onkeydown = (e) => {
   keys[e.code] = true
   if (e.code === 'Escape') {
     e.preventDefault()
-    if (place || boxMode) choose(selection)
+    if (place || boxMode || attack || assign) choose(selection)
     else pause()
   }
   if (e.code === 'Space') {
     e.preventDefault()
     home()
+  }
+  if (e.code === 'KeyF') $('attack')?.click()
+  if (/^Digit[123]$/.test(e.code)) {
+    e.preventDefault()
+    bindGroup(+e.code.at(-1) - 1, e.ctrlKey || e.metaKey)
   }
   if (e.code === 'KeyQ') $('army').click()
 }

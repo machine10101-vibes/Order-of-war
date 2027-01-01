@@ -177,6 +177,8 @@ export function model(d) {
             -a * 0.6,
           )
     }
+    // Bury the lower skirt into sloped terrain. Raised footings and rail lights stay visible.
+    box(black, 0, -0.24, 0, 2.02, 0.48, 2.02)
     const core = i === 20,
       fort = i >= 10 && i <= 14
     box(black, 0, 0.03, 0, 2.08, 0.34, 2.08)
@@ -205,7 +207,95 @@ export function model(d) {
           tube(glow, x, 1 + h * 0.7 + l, -0.62, 0.06, 0.05, 0.06)
         }
       }
+      for (const a of sides) {
+        box(dark, a * 0.99, 0.45, 0, 0.23, 0.47, 1.61)
+        for (let j = -2; j <= 2; j++) {
+          box(
+            plate,
+            a * 1.02,
+            0.65,
+            j * 0.29,
+            0.21,
+            0.24,
+            0.22,
+            0,
+            0,
+            -a * 0.28,
+          )
+          bar(j % 2 ? glow : steel, a * 1.02, 0.78, j * 0.29, 0.11, 0.025, 0.13)
+        }
+        tube(black, a * 0.94, 0.89, -0.65, 0.28, 1.29, 0.28)
+        for (let j = 0; j < 4; j++)
+          tube(
+            j === 3 ? c : steel,
+            a * 0.94,
+            1.1 + j * 0.15,
+            -0.65,
+            0.31,
+            0.08,
+            0.31,
+          )
+        bar(black, a * 0.72, 0.28, 1.05, 0.55, 0.19, 0.11)
+        for (let j = 0; j < 5; j++)
+          bar(
+            j % 2 ? glow : c,
+            a * (0.51 + j * 0.105),
+            0.29,
+            1.115,
+            0.06,
+            0.15,
+            0.02,
+            0,
+            0,
+            0.43,
+          )
+      }
       if (core) {
+        for (const a of sides) {
+          box(dark, a * 0.78, 1.36, 0.58, 0.46, 0.94, 0.56)
+          box(plate, a * 0.78, 1.85, 0.58, 0.51, 0.12, 0.61)
+          tube(black, a * 0.78, 1.96, 0.58, 0.43, 0.12, 0.43)
+          for (let j = 0; j < 5; j++)
+            bar(steel, a * 0.78, 2.04, 0.58, 0.36, 0.04, 0.032, 0, j * 0.63)
+          tube(c, a * 0.78, 2.07, 0.58, 0.12, 0.08, 0.12)
+          for (let j = 0; j < 5; j++)
+            bar(
+              j === 2 ? glow : steel,
+              a * 0.78,
+              1.13 + j * 0.14,
+              0.878,
+              0.34,
+              0.053,
+              0.04,
+            )
+        }
+        for (let j = 0; j < 8; j++) {
+          const a = (j * Math.PI) / 4
+          box(
+            dark,
+            0.43 * Math.sin(a),
+            2.21,
+            0.43 * Math.cos(a),
+            0.23,
+            0.24,
+            0.13,
+            0,
+            a,
+          )
+          bar(
+            glow,
+            0.43 * Math.sin(a),
+            2.35,
+            0.43 * Math.cos(a),
+            0.12,
+            0.03,
+            0.08,
+            0,
+            a,
+          )
+        }
+        tube(black, 0, 2.24, 0, 0.36, 0.16, 0.36)
+        tube(glow, 0, 2.35, 0, 0.28, 0.08, 0.28)
         tube(dark, 0, 1.07, 0, 1.37, 1.16, 1.37)
         for (let j = 0; j < 3; j++) {
           tube(
@@ -404,6 +494,11 @@ export function model(d) {
       box(black, a * 0.46, 0.15, 0.18, 0.55, 0.31, 0.91)
       tube(steel, a * 0.46, 0.77, 0, 0.43, 0.47, 0.43, 0, 0, 1.57)
       box(steel, a * 0.46, 1.03, 0, 0.32, 0.65, 0.33, 0.28)
+      for (const b of sides) {
+        bar(steel, a * 0.46 + b * 0.13, 0.47, 0.47, 0.048, 0.48, 0.07, -0.18)
+        box(dark, a * 0.46 + b * 0.13, 0.19, 0.63, 0.19, 0.24, 0.32, -0.36)
+      }
+      tube(c, a * 0.46, 0.78, 0, 0.27, 0.54, 0.27, 0, 0, 1.57)
       joint(a < 0 ? 'left' : 'right')
     }
     tube(black, 0, 1.33, 0, 0.83, 0.61, 0.83)
@@ -411,6 +506,59 @@ export function model(d) {
     box(dark, 0, 2.23, 0.23, 0.67, 0.51, 0.61)
     bar(glow, 0, 2.26, 0.55, 0.51, 0.084, 0.05)
     for (const a of sides) {
+      // Articulated gun cradle, sensor vanes and segmented shoulder guards.
+      tube(dark, a * 0.82, 1.42, 0.28, 0.47, 0.81, 0.47, Math.PI / 2)
+      for (let j = 0; j < 3; j++) {
+        tube(
+          steel,
+          a * 0.83,
+          1.38,
+          0.27 + 0.15 * j,
+          0.49,
+          0.071,
+          0.49,
+          Math.PI / 2,
+        )
+        box(
+          j === 0 ? c : plate,
+          a * (0.29 + 0.065 * j),
+          1.51 + 0.18 * j,
+          0.51,
+          0.42,
+          0.18,
+          0.21,
+          0,
+          0,
+          a * 0.3,
+        )
+      }
+      bar(black, a * 0.27, 2.53, 0.08, 0.052, 0.6, 0.045, 0, 0, -a * 0.22)
+      bar(glow, a * 0.33, 2.84, 0.08, 0.045, 0.08, 0.045)
+      box(dark, a * 0.95, 2.13, -0.23, 0.55, 0.5, 0.79, -0.26)
+      for (let j = 0; j < 4; j++)
+        tube(
+          black,
+          a * (0.76 + 0.17 * (j % 2)),
+          2.16 + 0.16 * Math.floor(j / 2),
+          0.23,
+          0.13,
+          0.12,
+          0.13,
+          Math.PI / 2,
+        )
+      for (let j = 0; j < 3; j++)
+        box(
+          j === 1 ? c : plate,
+          a * 1.16,
+          1.84 + j * 0.2,
+          0,
+          0.16,
+          0.24,
+          0.75,
+          0,
+          0,
+          a * 0.39,
+        )
       box(dark, a * 0.81, 1.49, 0.09, 0.43, 1.18, 0.48)
       box(
         plate,

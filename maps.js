@@ -1,0 +1,405 @@
+// Coordinates are in battlefield metres. Paired landmarks rotate 180° around the center.
+const themes = {
+  Desert: ['#654632', '#cca570', '#f6e6be', 0xffdfbb, 0xacefff],
+  Tundra: ['#234363', '#92bcce', '#ffffff', 0xe4f8ff, 0x73eaff],
+  Volcanic: ['#271e2a', '#62545a', '#fc7334', 0xffbb87, 0xff7644],
+  Forest: ['#193533', '#798c50', '#d9d692', 0xffedc6, 0x95f979],
+  Salt: ['#3e5360', '#b8aa95', '#fffbed', 0xfff7eb, 0xbefaff],
+  Badlands: ['#502231', '#bf6042', '#ecb979', 0xffd3ae, 0xffb756],
+}
+const sq = (n) => n * n
+const pair = ([x, z]) => [
+  { x, z },
+  { x: 180 - x, z: 180 - z },
+]
+const peak = (a, b, rx, rz, h, angle = 0) => {
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  return (x, z) =>
+    h *
+    Math.exp(
+      -sq(((x - a) * c + (z - b) * s) / rx) -
+        sq(((z - b) * c - (x - a) * s) / rz),
+    )
+}
+const belt = (x, z, r, w, h) => h * Math.exp(-sq((Math.hypot(x, z) - r) / w))
+const { sin, cos, abs } = Math
+// Terrain design, mirrored expansion sites, flanking relays and preferred AI crossing.
+const plans = [
+  [
+    'Khepri Basin',
+    'Desert',
+    'Use the saddle between the two high ridges.',
+    [
+      [47, 111],
+      [83, 147],
+      [72, 79],
+    ],
+    [60, 69],
+    [
+      [64, 100, 17, 9.7, 6],
+      [107, 132, 17, 9.7, 3],
+    ],
+  ],
+  [
+    'Frostline Divide',
+    'Tundra',
+    'Race along a frozen valley between twin shelves.',
+    [
+      [33, 92],
+      [73, 156],
+      [76, 68],
+    ],
+    [56, 49],
+    [
+      [63, 64, 53, 9, 7, -0.77],
+      [89, 21, 20, 13, 3],
+    ],
+  ],
+  [
+    'Cinder Crown',
+    'Volcanic',
+    'Breach the gaps in a broken caldera.',
+    [
+      [38, 106],
+      [70, 132],
+      [102, 66],
+      [25, 34],
+    ],
+    [33, 81],
+    [],
+    (x, z) => belt(x, z, 44, 10, 7) * sq(sin(Math.atan2(z, x) * 2 + 1.4)),
+  ],
+  [
+    'Verdant Steps',
+    'Forest',
+    'Stagger your advances across three terraces.',
+    [
+      [61, 123],
+      [40, 68],
+      [83, 119],
+    ],
+    [103, 132],
+    [
+      [43, 96, 28, 9, 6, 0.3],
+      [62, 49, 21, 10, 4, 0.3],
+      [95, 142, 34, 10, 6, 0.3],
+    ],
+  ],
+  [
+    'Mirror Flats',
+    'Salt',
+    'Open salt pans favor long-range rail batteries.',
+    [
+      [37, 124],
+      [92, 148],
+      [31, 45],
+    ],
+    [51, 86],
+    [
+      [19, 76, 9, 44, 4],
+      [81, 20, 42, 8, 3],
+    ],
+    (x, z) => -belt(x, z, 33, 15, 1.6),
+  ],
+  [
+    'Red Needles',
+    'Badlands',
+    'Weave between tall isolated spires.',
+    [
+      [51, 106],
+      [101, 159],
+      [55, 45],
+      [75, 93],
+    ],
+    [31, 84],
+    [
+      [38, 68, 9, 10, 7],
+      [69, 123, 10, 9, 7],
+      [111, 148, 9, 10, 6],
+      [25, 109, 11, 10, 6],
+      [72, 58, 8, 9, 5],
+    ],
+  ],
+  [
+    'Polaris Shelf',
+    'Tundra',
+    'Hold the high center or take an outer flank.',
+    [
+      [44, 81],
+      [103, 150],
+      [90, 63],
+    ],
+    [66, 132],
+    [
+      [90, 90, 27, 27, 3.8],
+      [23, 39, 28, 19, 6],
+      [102, 24, 30, 9, 4],
+    ],
+  ],
+  [
+    'Ember Fault',
+    'Volcanic',
+    'Cross a winding fault to reach the rich seams.',
+    [
+      [34, 102],
+      [57, 67],
+      [92, 132],
+      [120, 158],
+    ],
+    [47, 49],
+    [[35, 41, 20, 23, 5]],
+    (x, z) => -4.5 * Math.exp(-sq((x - 14 * sin(z / 19)) / 11)),
+  ],
+  [
+    'Bracken Hollow',
+    'Forest',
+    'Emplace artillery on the rim of a deep bowl.',
+    [
+      [63, 118],
+      [87, 139],
+      [52, 82],
+    ],
+    [30, 42],
+    [
+      [18, 89, 14, 40, 5],
+      [88, 16, 40, 14, 5],
+    ],
+    (x, z) => -6 * Math.exp(-(x * x + z * z) / 950),
+  ],
+  [
+    'Helios Cross',
+    'Desert',
+    'Four dune fields meet at a narrow central crossing.',
+    [
+      [42, 91],
+      [90, 154],
+      [90, 71],
+      [25, 24],
+    ],
+    [91, 39],
+    [
+      [58, 59, 20, 19, 7],
+      [59, 119, 14, 15, 5],
+      [19, 48, 11, 19, 3],
+    ],
+  ],
+  [
+    'White Spiral',
+    'Salt',
+    'Follow the curved rim to outflank a siege line.',
+    [
+      [76, 145],
+      [40, 78],
+      [87, 110],
+    ],
+    [33, 67],
+    [],
+    (x, z) =>
+      belt(x, z, 42, 14, 7) *
+      sq(sin(Math.atan2(z, x) + Math.hypot(x, z) * 0.055)),
+  ],
+  [
+    'Ochre Narrows',
+    'Badlands',
+    'A single pass cuts a long sandstone wall.',
+    [
+      [46, 132],
+      [53, 88],
+      [102, 128],
+    ],
+    [46, 41],
+    [
+      [53, 53, 36, 10, 8, 0.785],
+      [34, 93, 21, 8, 4, 0.785],
+      [89, 36, 21, 8, 4, 0.785],
+    ],
+  ],
+  [
+    'Icebreaker Sound',
+    'Tundra',
+    'Two low channels cut through an ice field.',
+    [
+      [47, 104],
+      [77, 127],
+      [104, 163],
+      [30, 59],
+    ],
+    [31, 90],
+    [
+      [86, 89, 12, 12, 3],
+      [30, 33, 22, 17, 6],
+    ],
+    (x, z) => -3.2 * Math.exp(-sq((abs(z) - 33 - 8 * cos(x * 0.075)) / 10)),
+  ],
+  [
+    'Scorched Anvil',
+    'Volcanic',
+    'Use the slag mounds for cover on the approach.',
+    [
+      [21, 81],
+      [82, 159],
+      [45, 36],
+      [67, 104],
+    ],
+    [108, 142],
+    [
+      [52, 120, 24, 10, 5, 0.7],
+      [62, 57, 10, 31, 6, 0.38],
+      [81, 24, 17, 9, 5],
+      [18, 87, 11, 19, 5],
+    ],
+  ],
+  [
+    'Mossback Vale',
+    'Forest',
+    'Compete for deposits along a sunken diagonal.',
+    [
+      [51, 118],
+      [75, 102],
+      [25, 37],
+      [106, 127],
+    ],
+    [34, 83],
+    [
+      [31, 45, 28, 18, 6],
+      [87, 24, 24, 11, 5],
+    ],
+    (x, z) => -4 * Math.exp(-sq((x + z + 14 * sin(x / 19)) / 16)),
+  ],
+  [
+    'Dust Meridian',
+    'Desert',
+    'Three parallel dunes divide the southern approach.',
+    [
+      [62, 136],
+      [101, 149],
+      [32, 84],
+      [59, 38],
+    ],
+    [43, 69],
+    [
+      [51, 92, 10, 38, 6, 0.15],
+      [85, 51, 11, 26, 6, 0.15],
+      [20, 41, 13, 25, 4, 0.15],
+    ],
+  ],
+]
+export const maps = plans.map(
+  ([name, biome, hint, ore, flank, hills, contour], id) => {
+    const profile = hills.map((h) => peak(...h))
+    const veins = [[24, 134], [51, 157], ...ore]
+      .flatMap(pair)
+      .concat(pair([81, 87]))
+    const relays = [{ x: 90, z: 90 }, ...pair(flank)]
+    // Precompute elevation once. The renderer, LOS, path cost and map previews sample the same grid.
+    const grid = new Float32Array(209 * 209)
+    for (let z = -14; z <= 194; z++)
+      for (let x = -14; x <= 194; x++) {
+        let y = contour?.(x - 90, z - 90) || 0
+        for (const fn of profile) y += fn(x, z) + fn(180 - x, 180 - z)
+        const apron = Math.min(
+          1,
+          Math.max(
+            0,
+            (Math.min(
+              Math.hypot(x - 32, z - 148),
+              Math.hypot(x - 148, z - 32),
+            ) -
+              22) /
+              19,
+          ),
+        )
+        grid[(z + 14) * 209 + x + 14] =
+          y * apron +
+          0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
+          0.32 * sin((x + z) * 0.11)
+      }
+    function height(x, z) {
+      x = Math.max(0, Math.min(207.99, x + 14))
+      z = Math.max(0, Math.min(207.99, z + 14))
+      const a = x | 0,
+        b = z | 0,
+        i = b * 209 + a,
+        u = x - a,
+        v = z - b
+      return (
+        (1 - v) * (grid[i] * (1 - u) + grid[i + 1] * u) +
+        v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
+      )
+    }
+    const palette = themes[biome]
+    return { id, name, biome, hint, veins, relays, height, palette }
+  },
+)
+const mix = (a, b, k) =>
+  a.map((v, i) => Math.round(v + (b[i] - v) * Math.min(1, Math.max(0, k))))
+const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
+const colors = maps.map((m) => m.palette.slice(0, 3).map(rgb))
+export function pigment(m, x, z) {
+  const h = m.height(x, z),
+    [dark, mid, light] = colors[m.id]
+  const band =
+    sin(x * 0.22 + z * 0.17 + sin(z * 0.24) * 1.8) * 0.12 +
+    cos(z * 0.21 - x * 0.12) * 0.09
+  const k = 0.51 + band + h * 0.116
+  return k < 0.6 ? mix(dark, mid, k / 0.6) : mix(mid, light, (k - 0.6) * 1.7)
+}
+const cache = new Map()
+export function chart(m) {
+  if (cache.has(m.id)) return cache.get(m.id)
+  const canvas = document.createElement('canvas'),
+    n = 240
+  canvas.width = canvas.height = n
+  const ctx = canvas.getContext('2d'),
+    pixels = ctx.createImageData(n, n)
+  for (let i = 0; i < n * n; i++) {
+    const x = ((i % n) * 180) / n,
+      z = (Math.floor(i / n) * 180) / n
+    const h = m.height(x, z),
+      sun = 1 + (m.height(x + 1, z + 1) - h) * 0.75
+    const v =
+      (Math.floor(h * 0.8) !== Math.floor(m.height(x + 0.8, z + 0.8) * 0.8)
+        ? 0.72
+        : 1) * sun
+    pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
+  }
+  ctx.putImageData(pixels, 0, 0)
+  cache.set(m.id, canvas)
+  return canvas
+}
+export function preview(canvas, m) {
+  canvas.width = canvas.height = 240
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(chart(m), 0, 0)
+  ctx.fillStyle = '#0a131e33'
+  ctx.fillRect(0, 0, 240, 240)
+  ctx.scale(4 / 3, 4 / 3)
+  for (const p of m.veins) {
+    ctx.fillStyle = '#82f9ff'
+    ctx.strokeStyle = '#182735'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.arc(p.x, p.z, 2.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  for (const p of m.relays) {
+    ctx.save()
+    ctx.translate(p.x, p.z)
+    ctx.rotate(Math.PI / 4)
+    ctx.strokeStyle = 'white'
+    ctx.lineWidth = 1.8
+    ctx.strokeRect(-5, -5, 10, 10)
+    ctx.restore()
+  }
+  for (const [x, z, col] of [
+    [32, 148, '#ffcd44'],
+    [148, 32, '#ff4d4d'],
+  ]) {
+    ctx.fillStyle = col
+    ctx.strokeStyle = '#151619'
+    ctx.fillRect(x - 6, z - 6, 12, 12)
+    ctx.strokeRect(x - 6, z - 6, 12, 12)
+  }
+}
