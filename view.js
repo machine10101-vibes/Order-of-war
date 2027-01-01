@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id)
 const c = $('overlay').getContext('2d'),
   map = $('map').getContext('2d')
 import { Landscape } from './landscape.js'
-import { maps, chart, paintStations, benefits } from './maps.js'
+import { maps, chart, paintStations, paintHeat, benefits } from './maps.js'
 const gold = '#ffce56',
   blue = '#7eecff',
   red = '#ff634f'
@@ -242,6 +242,34 @@ export class View {
         }
       }
     }
+    // One cached translucent blueprint. Its geometry is shared with the finished model.
+    if (this.ghost) this.ghost.visible = false
+    if (place && pointer) {
+      if (this.ghost?.asset !== place) {
+        if (this.ghost) this.scene.remove(this.ghost)
+        this.previewMaterial ??= new T.MeshStandardMaterial({
+          transparent: true,
+          depthWrite: true,
+          opacity: 0.66,
+          roughness: 0.5,
+          flatShading: true,
+        })
+        const g = (this.ghost = model(place))
+        g.asset = place
+        g.scale.setScalar(place.r)
+        for (const child of g.children) {
+          child.material = this.previewMaterial
+          child.castShadow = false
+        }
+        this.scene.add(g)
+      }
+      const p = game.snap(place, this.point(...pointer))
+      this.previewMaterial.color.set(
+        game.siteError(0, place, p) ? 0xff4c47 : 0x59ffd1,
+      )
+      this.ghost.position.set(p.x, this.map.height(p.x, p.z) + 0.05, p.z)
+      this.ghost.visible = true
+    }
     this.field.update(game)
     this.renderer.render(this.scene, this.camera)
     c.clearRect(0, 0, w, h)
@@ -281,6 +309,52 @@ export class View {
         a[1] - s * 23,
       )
     }
+    for (const p of game.map.vents) {
+      if (game.all.some((u) => u.visible && is(u, 7) && dist(p, u) < 3))
+        continue
+      const [x, y] = this.project(p)
+      ring(c, x, y, 3.1 * s, '#ff9c4c', 1.4, true)
+      glow(x, y, 1.82 * s, '#fb6024')
+      c.save()
+      for (let j = 0; j < 14; j++) {
+        const t = (game.clock * 0.48 + j / 14) % 1
+        c.globalAlpha = 0.32 * (1 - t)
+        c.fillStyle = j % 4 ? '#fde2be' : '#ff8538'
+        c.beginPath()
+        c.arc(
+          x + s * (Math.sin(j * 3.4) * 0.72 + t * t),
+          y - s * (0.31 + t * 5),
+          s * (0.3 + t * 0.68),
+          0,
+          tau,
+        )
+        c.fill()
+      }
+      c.restore()
+      if (
+        this.span < 100 &&
+        !(place?.i === 7 && pointer && dist(this.point(...pointer), p) < 9)
+      ) {
+        c.textAlign = 'center'
+        c.font = 'bold 13px Raj'
+        c.fillStyle = '#241712ed'
+        c.fillRect(x - 49, y - s * 4.3 - 20, 98, 19)
+        c.fillStyle = '#ffc581'
+        c.fillText('VENT  +' + p.output + ' E/s', x, y - s * 4.3 - 6)
+      }
+    }
+    if (this.coverage) {
+      for (const u of game.teams[0].army) {
+        if (!u.d.b) continue
+        const range =
+          u.d.range || { 15: u.d.vision, 16: 17, 17: 15, 18: 22 }[u.d.i]
+        if (!range) continue
+        const color = is(u, 13) ? '#b997ff' : u.d.dmg ? '#ffb547' : '#5cdbf7'
+        c.setLineDash([8, 5])
+        ring(c, ...this.project(u), s * range, color, 1.6, true)
+        c.setLineDash([])
+      }
+    }
     for (const p of game.stations) {
       const [x, y] = this.project(p)
       const col = p.contested
@@ -309,6 +383,12 @@ export class View {
       c.fillText(tag, x, y - s * 4 - 9)
     }
     for (const r of game.relays) {
+      if (
+        place &&
+        r.owner === 0 &&
+        ((place.i >= 10 && place.i <= 14) || place.i === 19)
+      )
+        ring(c, ...this.project(r), s * 14, gold, 1.7, true)
       const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
       const [x, y] = this.project(r)
       ring(c, x, y, 8 * s, col, 1.4, true)
@@ -513,6 +593,11 @@ export class View {
       if (place && (is(u, 20) || d.gun === 'build') && !u.t)
         ring(c, x, y, s * (is(u, 20) ? 32 : 19), gold, 1, true)
       const Y = y - r * (d.b ? 1.8 : 2.2) - 5
+      if (u.fortified) {
+        ring(c, x, y, r * 1.6, '#67ffdc', 2)
+        c.fillStyle = '#62ecc9'
+        c.fillRect(x - 10, Y - 9, 20, 4)
+      }
       if (u.rank || u.silent || u.surgeUntil > game.clock) {
         c.font = 'bold 13px Raj'
         c.textAlign = 'center'
@@ -572,14 +657,18 @@ export class View {
           ? veins.includes(p)
             ? 'ORE LOCK  +16 M/s'
             : '+7 M/s'
-          : 'SITE CLEAR')
+          : place.i === 7 && game.map.vents.includes(p)
+            ? 'HEAT LOCK  +' + (64 + p.output) + ' E/s'
+            : game.forwardSite(0, place, p)
+              ? 'RELAY LINK'
+              : 'SITE CLEAR')
       c.font = '15px Raj'
       c.textAlign = 'center'
       c.fillStyle = '#101519ef'
       c.fillRect(spot[0] - 83, spot[1] - place.r * s - 29, 166, 22)
       c.fillStyle = err ? red : blue
       c.fillText(label, spot[0], spot[1] - place.r * s - 13)
-      if (place.range) ring(c, ...pointer, place.range * s, '#fff7')
+      if (place.range) ring(c, ...spot, place.range * s, '#fff7')
     }
     for (const q of game.shots) {
       if (!q.u.visible && !q.v.visible) continue
@@ -704,6 +793,7 @@ export class View {
     }
     paintCaches(map, game.caches)
     paintStations(map, game.stations)
+    paintHeat(map, game.map.vents)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

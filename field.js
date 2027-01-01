@@ -162,6 +162,88 @@ export class Field {
         0.785,
       )
     }
+    // Basalt fumaroles remain visible through the fog, just like ore sites.
+    for (const p of game.map.vents) {
+      const { x, z } = p,
+        y = this.map.height(x, z)
+      if (
+        game.all.some(
+          (u) => u.visible && u.d.b && u.d.i === 7 && dist(p, u) < 3,
+        )
+      )
+        continue
+      this.part(marks, 0x281c18, x, y + 0.06, z, 2.95, 5, 2.95)
+      const mineral = {
+        Tundra: 0x87cfeb,
+        Forest: 0x788360,
+        Volcanic: 0x3e3442,
+        Desert: 0xb27348,
+        Salt: 0xc5e0e2,
+        Badlands: 0xac5b45,
+      }[game.map.biome]
+      for (let j = 0; j < 17; j++) {
+        const a = j * 2.4 + game.map.id,
+          R = 4.7 + Math.sin(13 * j) * 0.7,
+          X = x + R * Math.sin(a),
+          Z = z + R * Math.cos(a)
+        const H = game.map.height(X, Z)
+        this.part(
+          debris,
+          mineral,
+          X,
+          H - 0.1,
+          Z,
+          0.54,
+          0.44 + 0.22 * Math.cos(j),
+          0.93,
+          a,
+          0.23,
+        )
+        if (j % 4 === 0)
+          this.part(light, 0xfa913d, X, H + 0.23, Z, 0.08, 0.05, 0.71, a)
+      }
+      for (let j = 0; j < 13; j++) {
+        const a = (j * Math.PI * 2) / 13,
+          X = x + Math.sin(a) * 2.36,
+          Z = z + Math.cos(a) * 2.36,
+          h = 0.6 + Math.sin(j * 24.7) * 0.41
+        this.part(
+          debris,
+          j % 2 ? 0x432f29 : 0x623e2f,
+          X,
+          y + h * 0.5,
+          Z,
+          0.97,
+          h,
+          1.14,
+          a,
+          0.13,
+        )
+        this.part(
+          light,
+          0xfe7124,
+          x + Math.sin(a) * 1.72,
+          y + 0.31,
+          z + Math.cos(a) * 1.72,
+          0.7,
+          0.14,
+          0.34,
+          a,
+        )
+        if (j % 2 === 0)
+          this.part(
+            light,
+            0xffbc42,
+            x + Math.sin(a) * 0.7,
+            y + 0.3,
+            z + Math.cos(a) * 0.7,
+            0.15,
+            0.14,
+            1.18,
+            a,
+          )
+      }
+    }
     for (const p of game.stations) {
       const { x, z, type } = p,
         y = this.map.height(x, z)

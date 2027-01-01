@@ -1,3 +1,4 @@
+import { architecture, doctrines } from './architecture.js'
 import * as T from './assets/three.js'
 import { factions } from './catalog.js'
 // Parts are baked into vertex-colored meshes per moving joint. All copies share the buffers.
@@ -51,7 +52,9 @@ export function model(d) {
   const root = new T.Group()
   const { i, f } = d,
     c = factions[f].color,
-    plate = [0xc1b59d, 0x48444a, 0xdde8ea, 0x53604a][f]
+    plate = d.b
+      ? doctrines[f].paint
+      : [0xc1b59d, 0x48444a, 0xdde8ea, 0x53604a][f]
   const glow = new T.Color(c).multiplyScalar(2.7)
   let pos = [],
     norm = [],
@@ -143,40 +146,20 @@ export function model(d) {
   const sides = [-1, 1],
     k = i % 7
   if (d.b) {
-    // Faction-specific perimeter armor
-    for (const a of sides) {
-      if (f === 1)
-        for (const b of sides)
-          spike(
-            plate,
-            a * 0.91,
-            0.77,
-            b * 0.79,
-            0.36,
-            1.64,
-            0.51,
-            0,
-            0,
-            -0.24 * a,
-          )
-      if (f === 2)
-        for (const b of sides)
-          tube(c, a * 0.88, 0.73, b * 0.84, 0.27, 0.4, 0.27)
-      if (f === 3)
-        for (let j = 0; j < 6; j++)
-          spike(
-            plate,
-            a * 0.91,
-            0.57,
-            j * 0.29 - 0.7,
-            0.4,
-            0.8,
-            0.28,
-            0,
-            0,
-            -a * 0.6,
-          )
-    }
+    architecture(d, {
+      bar,
+      box,
+      tube,
+      spike,
+      part,
+      glow,
+      c,
+      plate,
+      dark,
+      black,
+      steel,
+      silver,
+    })
     // Bury the lower skirt into sloped terrain. Raised footings and rail lights stay visible.
     box(black, 0, -0.24, 0, 2.02, 0.48, 2.02)
     const core = i === 20,
@@ -251,6 +234,76 @@ export function model(d) {
           )
       }
       if (core) {
+        if (f === 0)
+          for (const a of sides) box(plate, 0, 1.68, a * 0.9, 1.18, 0.43, 0.4)
+        if (f === 1)
+          for (const a of sides)
+            spike(
+              plate,
+              a * 0.48,
+              2.18,
+              -0.3,
+              0.32,
+              2.3,
+              0.63,
+              -0.41,
+              0,
+              -a * 0.2,
+            )
+        if (f === 2)
+          for (let j = 0; j < 10; j++) {
+            const a = (j * Math.PI) / 5
+            box(
+              silver,
+              0.67 * Math.sin(a),
+              2.84,
+              0.67 * Math.cos(a),
+              0.37,
+              0.14,
+              0.29,
+              0,
+              a,
+            )
+            bar(
+              glow,
+              0.69 * Math.sin(a),
+              2.94,
+              0.69 * Math.cos(a),
+              0.27,
+              0.08,
+              0.19,
+              0,
+              a,
+            )
+          }
+        if (f === 3)
+          for (let j = 0; j < 6; j++) {
+            const a = (j * Math.PI) / 3
+            part(
+              4,
+              plate,
+              0.5 * Math.sin(a),
+              2.18,
+              0.5 * Math.cos(a),
+              0.63,
+              1.26,
+              0.63,
+              0,
+              a,
+              0.28,
+            )
+            part(
+              4,
+              glow,
+              0.5 * Math.sin(a),
+              2.78,
+              0.5 * Math.cos(a),
+              0.24,
+              0.29,
+              0.24,
+            )
+          }
+
         for (const a of sides) {
           box(dark, a * 0.78, 1.36, 0.58, 0.46, 0.94, 0.56)
           box(plate, a * 0.78, 1.85, 0.58, 0.51, 0.12, 0.61)
@@ -439,8 +492,46 @@ export function model(d) {
         bar(steel, j * 0.19, 2.02, 0.31, 0.035, 0.05, 0.26)
       box(plate, 0, 1.51, 0, 1.22, 0.6, 1.1)
       vent(0, 1.84, -0.17)
-      if (i === 14 || i === 13) for (const a of sides) pod(a * 0.59, 1.84, 0)
-      else
+      if (i === 14) {
+        // Vertical launch cells with separate blast caps.
+        for (const a of sides) {
+          box(black, a * 0.43, 1.98, -0.06, 0.8, 0.79, 1.51, -0.22)
+          for (let j = 0; j < 3; j++) {
+            const z = (j - 1) * 0.47
+            tube(steel, a * 0.43, 2.35 + 0.2 * z, z, 0.44, 0.32, 0.44, -0.22)
+            tube(black, a * 0.43, 2.53 + 0.2 * z, z, 0.33, 0.08, 0.33, -0.22)
+            spike(c, a * 0.43, 2.66 + 0.2 * z, z, 0.26, 0.29, 0.26, -0.22)
+          }
+        }
+      } else if (i === 13) {
+        for (const a of sides) pod(a * 0.59, 1.84, 0)
+        tube(black, 0, 2.24, 0, 0.24, 0.97, 0.24)
+        for (let j = -3; j <= 3; j++) {
+          const x = j * 0.21
+          box(
+            plate,
+            x,
+            2.64,
+            -0.09 + x * x * 0.46,
+            0.174,
+            0.63,
+            0.12,
+            0.26,
+            -x * 0.8,
+          )
+          bar(
+            glow,
+            x,
+            2.67,
+            0.018 + x * x * 0.46,
+            0.15,
+            0.09,
+            0.06,
+            0.26,
+            -x * 0.8,
+          )
+        }
+      } else
         for (let j = 0; j < [2, 1, 4][i - 10]; j++)
           gun(
             (j - ([2, 1, 4][i - 10] - 1) * 0.5) * 0.26,
@@ -543,6 +634,12 @@ export function model(d) {
         tube(black, x, 0.54 + h, z, 0.49, 0.1, 0.49)
         tube(i === 16 ? 0x68ffad : glow, x, 0.6 + h, z, 0.33, 0.09, 0.33)
       }
+      if (i === 16)
+        for (let j = 0; j < 2; j++)
+          bar(0x54ff9b, 0, 2.09, 0, 0.32, 0.11, 1.52, 0, (j * Math.PI) / 2)
+      if (i === 9)
+        for (let j = -2; j <= 2; j++)
+          box(j === 0 ? c : plate, j * 0.34, 1.85, 0, 0.3, 0.2, 1.62)
       if (i === 17 || i === 8)
         spike(plate, 0, 1.5, 0, 0.84, i === 17 ? 2.6 : 1.7, 0.84)
     }

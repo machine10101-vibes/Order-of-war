@@ -1954,3 +1954,273 @@ td .thumb {
     top: 124px;
   }
 }
+/* Architecture and outpost command */
+#tour,
+.seeModel,
+#orders #manage,
+#orders #previewDesign {
+  color: #9ae9f6;
+  font-size: 14px;
+}
+#tour {
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  display: block;
+}
+.legend span:nth-child(7) {
+  color: #ffae6e;
+}
+.intelList article[role='button'] {
+  cursor: pointer;
+}
+.intelList article[role='button']:hover,
+.intelList article[role='button']:focus-visible {
+  border-color: var(--gold);
+}
+.showroom {
+  display: grid;
+  grid-template-columns: 57% minmax(0, 1fr);
+  gap: 24px;
+}
+.showroom section {
+  min-width: 0;
+}
+.showroom strong,
+.showroom h3,
+.specHead h3 {
+  color: var(--accent, #82e7f7);
+}
+.showroom h3,
+.specHead h3 {
+  font-size: 27px;
+  margin: 10px 0;
+}
+#studio {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  height: clamp(250px, 46dvh, 470px);
+  border: 1px solid #60717c61;
+  background:
+    radial-gradient(ellipse at 50% 65%, #33475555, transparent 75%),
+    linear-gradient(#70849316 1px, transparent 1px) 50%/26px 26px,
+    linear-gradient(90deg, #70849316 1px, transparent 1px) 50%/26px 26px,
+    #0d1219;
+}
+#studio canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+#studio canvas:active {
+  cursor: grabbing;
+}
+.specs,
+.commands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.specs div {
+  background: #10161c;
+  border-left: 2px solid var(--accent);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.specs b {
+  font-size: 20px;
+}
+.modelBar,
+#designs {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+#designs {
+  margin: 10px 0 0;
+}
+#designs button,
+.modelBar button,
+.commands button {
+  font-size: 16px;
+  padding: 8px 13px;
+  justify-content: center;
+}
+#designs button {
+  flex: 1;
+  border-bottom: 2px solid var(--accent);
+  color: var(--accent);
+  font: 20px Barlow;
+  text-transform: uppercase;
+}
+#designs .active {
+  background: #35414b;
+}
+.modelBar small {
+  margin-left: auto;
+}
+.modelBar button.on,
+#coverage.on,
+#facilities:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.specHead {
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  background: #10161b;
+}
+.specHead p {
+  margin: 0;
+}
+.specHead .thumb,
+.specHead svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.specHead svg {
+  width: 70%;
+  margin: auto;
+  color: var(--gold);
+}
+#retire,
+#recover {
+  color: #ffa182;
+}
+@media (max-width: 760px) {
+  .showroom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .showroom .specs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .showroom .specs div {
+    padding: 5px;
+  }
+  .specs small {
+    font-size: 10px;
+  }
+  .showroom h3 {
+    font-size: 20px;
+    margin: 3px 0;
+  }
+  .showroom p {
+    margin: 6px 0;
+  }
+  .specs b {
+    font-size: 16px;
+  }
+  .showroom section:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+  #studio {
+    height: clamp(164px, 30dvh, 310px);
+  }
+  .modelBar {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .modelBar button,
+  #designs button,
+  .commands button {
+    font-size: 14px;
+    padding: 7px 9px;
+  }
+  #designs {
+    gap: 4px;
+  }
+  .modelBar small {
+    font-size: 11px;
+  }
+  .designPanel header {
+    margin-bottom: 8px;
+  }
+  #toolsField {
+    max-width: calc(100vw - 10px);
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  #toolsField button {
+    flex-shrink: 0;
+  }
+  #orders #manage {
+    font-size: 12px;
+  }
+}
+@media (max-width: 430px) {
+  #toolsField button {
+    padding: 4px 5px;
+  }
+  #toolsField {
+    gap: 3px;
+  }
+  #toolsField #scan svg {
+    display: none;
+  }
+  #designs button {
+    padding: 7px 4px;
+  }
+  #tour {
+    padding: 5px 0;
+    font-size: 13px;
+  }
+  .intelList .seeModel {
+    font-size: 12px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .showroom {
+    grid-template-columns: 47% 1fr;
+    gap: 12px;
+  }
+  #studio {
+    height: 52dvh;
+  }
+  .showroom p,
+  .modelBar {
+    margin: 5px 0;
+  }
+  .showroom h3 {
+    font-size: 20px;
+    margin: 4px 0;
+  }
+  .showroom .specs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .showroom .specs div {
+    padding: 4px;
+  }
+  .showroom small {
+    font-size: 10px;
+  }
+  .specs b {
+    font-size: 14px;
+  }
+  .modelBar button,
+  #designs button {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .designPanel header {
+    margin: 0 0 8px;
+  }
+  #objective {
+    max-width: 37vw;
+  }
+}

@@ -1,3 +1,4 @@
+import { doctrines } from './architecture.js'
 import { maps, preview, benefits } from './maps.js'
 import { books, factions, lines, groups } from './catalog.js'
 import { Battle, dist, is, factory, clamp } from './battle.js'
@@ -149,14 +150,16 @@ function manual() {
  <h3 class="gold">05 &nbsp; Read the battlefield</h3><p>Pan with WASD, middle drag, one-finger drag or the minimap. Zoom with the wheel or pinch. Space returns to base. Escape cancels placement or pauses. High ridges block direct fire. Use artillery over ridges, flak against aircraft and missile guards against rockets. Radar extends vision through the fog.</p>
  <h3 class="gold">06 &nbsp; Relays and orbital scans</h3><p>Hold a white diamond with ground units for six seconds to claim +5 metal and +8 energy per second. Enemies contest capture. Taking an occupied relay requires twelve seconds. Pan to a target and use Scan to reveal a 32 m radius for 12 seconds. Scans cost 300 energy and recharge in 40 seconds.</p>
  <h3 class="gold">07 &nbsp; Field commands</h3><p>Choose Attack move before tapping a destination to engage contacts along the way. Select troops and tap an empty group number, or choose Set then a number to replace it. Tap a saved number to recall. Keyboard controls are Ctrl + 1–3 to assign, 1–3 to recall, and F for attack move.</p>
- <h3 class="gold">08 &nbsp; Production</h3><p>Choose ×1 or ×5 to change batch size. Repeat returns each completed order to the back of its factory queue. Cancel an order to remove it from rotation. A drill within 5 m of a blue vein snaps onto it.</p>
+ <h3 class="gold">08 &nbsp; Production</h3><p>Choose ×1 or ×5 to change batch size. Repeat returns each completed order to the back of its factory queue. Cancel an order to remove it from rotation. A drill within 7 m of a blue vein snaps onto it.</p>
  <h3 class="gold">09 &nbsp; Supply routes</h3><p>Ground units move 28% faster on marked roads. Approach a green supply pod within 4 m to collect 180 metal and 320 energy once, up to storage limits. Contested pods remain sealed.</p>
  <h3 class="gold">10 &nbsp; Field orders</h3><p>Plan (P) freezes battle time while you issue orders. Select Patrol and tap ground to loop between the start and destination. Tap Map (M) to expand the minimap. Right-click it to issue orders or activate Patrol or Attack move and tap it.</p>
  <h3 class="gold">11 &nbsp; Orbital strike</h3><p>Press Strike and select a visible location on the ground or the map. Scan to reveal distant targets. For 800 energy you can hit hostile ground assets within 10 m after a 3 s delay. Recharge takes 65 seconds. Aircraft are immune.</p>
  <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own two or three relays for 90 cumulative seconds to win. Losing the majority pauses your timer. Destroying the enemy Nexus wins in either mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>
 <h3 class="gold">13 &nbsp; Field stations</h3><p>Hold the purple hexagon with ground units. Enemies inside the 11 m ring disable the station. Repair restores 10 HP/s, Arsenal increases firing rate by 20% and Bastion reduces incoming damage by 20%. Only mobile ground units in the ring benefit. Stations do not count as relays.</p>
 <h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
-<h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>`,
+<h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
+<h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Grid (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
+<h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>`,
     true,
     back,
   )
@@ -199,7 +202,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Map, road or station"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -219,7 +222,9 @@ function mapPicker() {
           ' ' +
           m.stations[0].type +
           ' ' +
-          m.stations[0].landmark
+          m.stations[0].landmark +
+          ' ' +
+          m.vents[0].name
         )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
@@ -264,8 +269,8 @@ function setup() {
   show(
     'Skirmish setup',
     cards() +
-      `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span></div><b>Change map ${svg('right')}</b></button></div>
- <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>2</b> caches</div><div><b>3</b> relays</div></div>
+      `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span></div><b>Change map ${svg('right')}</b></button></div>
+ <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>3</b> relays</div></div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
    .map((v) => `<option value="${v.id}">${v.name}</option>`)
@@ -277,6 +282,7 @@ function setup() {
   panel.classList.add('setup')
   preview($('changeMap').querySelector('canvas'), maps[mapId])
   $('changeMap').onclick = mapPicker
+  $('tour').onclick = () => openViewer(books[choice].core, setup)
   pick(setup)
   $('mode').value = mode
   $('mode').onchange = () => {
@@ -293,6 +299,120 @@ function setup() {
   $('enemy').onchange = (e) => (enemy = +e.target.value)
   $('deploy').onclick = start
 }
+const priorities = ['Nearest', 'Heaviest', 'Lowest health %']
+async function openViewer(d, back) {
+  const { f, i } = d,
+    b = books[f],
+    all = [...b.buildings, b.core]
+  show(
+    d.name,
+    `<div class="showroom" style="--accent:${factions[f].color}">
+ <section><div id="studio">Loading model…</div><div class="modelBar"><button id="spinModel">Rotate</button><button data-zoom="-.15" aria-label="Zoom out">−</button><button data-zoom=".15" aria-label="Zoom in">+</button><small>Drag to orbit</small></div></section>
+ <section><small>${factions[f].name} / ${d.role}</small><h3>${doctrines[f].label}</h3><strong>${d.trait}</strong><p>${d.info}</p>
+ <div class="specs">${[
+   ['Health', d.hp],
+   ['Sight', d.vision + ' m'],
+   ['Weapon range', d.range ? Number(d.range.toFixed(1)) + ' m' : '—'],
+   ['Damage', d.dmg || '—'],
+   ['Metal', d.m ?? '—'],
+   ['Energy', d.e ?? '—'],
+ ]
+   .map(([n, k]) => `<div><small>${n}</small><b>${k}</b></div>`)
+   .join('')}</div>
+ <div class="modelBar"><button id="prevDesign">‹ Prev</button><small>${i + 1} / 21</small><button id="nextDesign">Next ›</button></div>
+ </section></div><div id="designs">${factions.map((v, j) => `<button data-brand="${j}" style="--accent:${v.color}" class="${j === f ? 'active' : ''}">${v.name}</button>`).join('')}</div>`,
+    false,
+    back,
+  )
+  panel.classList.add('designPanel')
+  $('prevDesign').onclick = () => openViewer(all[(i + 20) % 21], back)
+  $('nextDesign').onclick = () => openViewer(all[(i + 1) % 21], back)
+  for (const btn of panel.querySelectorAll('[data-brand]'))
+    btn.onclick = () => {
+      const other = books[+btn.dataset.brand]
+      openViewer(other.buildings[i] ?? other.core, back)
+    }
+  const host = $('studio')
+  try {
+    const { inspect } = await import('./studio.js')
+    if (host.isConnected && panel.open) inspect(host, d)
+  } catch (err) {
+    host.textContent = '3D preview unavailable. Check WebGL 2 support.'
+    console.error(err)
+  }
+}
+function directory(filter = 'All') {
+  const all = game.all.filter((v) => !v.t && v.hp > 0 && v.d.b)
+  const list = all.filter(
+    (v) =>
+      filter === 'All' ||
+      (filter === 'Damaged'
+        ? v.hp < v.d.hp && !v.site
+        : filter === 'Building'
+          ? v.site
+          : v.d.i === 20 || (v.d.i >= 10 && v.d.i < 15)),
+  )
+  list.sort((a, b) => a.hp / a.d.hp - b.hp / b.d.hp)
+  dashboard(
+    'Base directory',
+    `<div class="modelBar">${['All', 'Damaged', 'Building', 'Defense'].map((v) => `<button data-filter="${v}" class="${filter === v ? 'on' : ''}">${v}</button>`).join('')}</div>
+ <section class="network">${list.map((u) => `<button data-structure="${u.id}">${u.d.i === 20 ? svg('home') : thumb(u.d)}<div><b>${u.d.name}</b><small>${u.d.role} ${u.site ? ' · Building' : u.fortified ? ' · Fortified' : ''}</small><i style="--fill:${(100 * u.hp) / u.d.hp}%"></i></div><strong>${Math.ceil((u.hp / u.d.hp) * 100)}% ↗</strong></button>`).join('') || '<p>No matching structures</p>'}</section><p>Choose a structure to center the camera and open its controls.</p>`,
+  )
+  for (const b of panel.querySelectorAll('[data-filter]'))
+    b.onclick = () => directory(b.dataset.filter)
+  for (const b of panel.querySelectorAll('[data-structure]'))
+    b.onclick = () => {
+      const u = list.find((v) => v.id === +b.dataset.structure)
+      panel.close()
+      $('play').classList.remove('enlarged')
+      view.moveto(u.x, u.z)
+      choose([u])
+    }
+}
+function retire(u) {
+  const refund = Math.floor((0.5 * u.d.m * u.hp) / u.d.hp)
+  show(
+    'Recycle ' + u.d.name + '?',
+    `<p>This removes the structure and recovers up to ${refund} metal, subject to remaining storage. ${is(u, 9) ? 'Storage capacity will fall by 2,000 metal and 4,000 energy. Excess stock will be lost.' : ''}</p><div class="row"><button id="stay">Keep building</button><button id="recover">Recycle</button></div>`,
+    true,
+    () => manage(u),
+  )
+  $('stay').onclick = () => manage(u)
+  $('recover').onclick = () => {
+    if (game.recycle(u)) {
+      panel.close()
+      choose([])
+      notice('Structure recycled')
+    } else manage(u)
+  }
+}
+function manage(u) {
+  const d = u.d,
+    vent = game.map.vents.find((p) => dist(u, p) < 3)
+  dashboard(
+    d.name,
+    `<div class="specHead">${d.i === 20 ? svg('home') : thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
+ <p>${d.vision} m sight ${d.range ? ' · ' + Number(d.range.toFixed(1)) + ' m range' : ''} ${is(u, 7) ? ' · +' + (64 + (vent?.output || 0)) + ' E/s' : ''}${is(u, 8) ? ' · +' + (u.conversion ?? 0).toFixed(1) + ' M/s' : ''}</p>
+ <div class="commands"><button id="inspect">3D view</button>${d.dmg ? '<button id="aim">Target · ' + priorities[u.priority] + '</button>' : ''}
+ ${d.i === 20 ? '' : `<button id="harden" ${u.fortified ? 'disabled' : ''}>${u.fortified ? 'Fortified · 25% less damage' : 'Fortify · 100 M / 150 E'}</button><button id="retire" ${u.queue.length ? 'disabled' : ''}>${u.queue.length ? 'Empty queue to recycle' : 'Recycle'}</button>`}</div>
+ <p id="feedback">${u.fortified ? 'Armor reinforcement active.' : d.i !== 20 ? 'Fortification reduces incoming damage by 25%.' : 'The Nexus must survive.'}</p>`,
+  )
+  $('inspect').onclick = () => openViewer(d, () => manage(u))
+  if ($('aim'))
+    $('aim').onclick = () => {
+      game.cyclePriority(u)
+      manage(u)
+    }
+  if ($('harden'))
+    $('harden').onclick = () => {
+      if (game.fortify(u)) {
+        manage(u)
+        hud()
+      } else $('feedback').textContent = 'Requires 100 metal and 150 energy.'
+    }
+  if ($('retire')) $('retire').onclick = () => retire(u)
+}
+
 function intel() {
   const book = books[choice],
     buildings = group === 5
@@ -345,6 +465,26 @@ function intel() {
             .join('')}</section></article>`,
       )
       .join('')
+    if (buildings) {
+      for (const [i, el] of Array.from(container.children).entries()) {
+        const v = sorted[i]
+        el.tabIndex = 0
+        el.setAttribute('role', 'button')
+        el.setAttribute('aria-label', 'Inspect ' + v.name + ' in 3D')
+        el.querySelector('small').textContent = v.role + ' · ' + v.info
+        el.querySelector('p').insertAdjacentHTML(
+          'afterend',
+          '<b class="seeModel">3D view ↗</b>',
+        )
+        el.onclick = () => openViewer(v, intel)
+        el.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            el.click()
+          }
+        }
+      }
+    }
     container.scrollTop = 0
   }
   $('sort').onchange()
@@ -425,6 +565,7 @@ async function start() {
     mode,
   )
   planning = false
+  view.coverage = false
   $('play').classList.remove('enlarged')
   squads = [[], [], []]
   batch = 1
@@ -434,7 +575,7 @@ async function start() {
   $('top').innerHTML =
     `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
   $('toolsField').innerHTML =
-    `<button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
+    `<button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Defense and support coverage (C)">Grid</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
   for (const id of ['metal', 'energy', 'count']) {
     const el = $(id).parentElement
     el.tabIndex = 0
@@ -449,6 +590,16 @@ async function start() {
         el.click()
       }
     }
+  }
+  $('facilities').onclick = () => directory()
+  $('coverage').onclick = () => {
+    view.coverage = !view.coverage
+    hud()
+    notice(
+      view.coverage
+        ? 'Gold · Weapons   /   Purple · Intercept   /   Blue · Support'
+        : 'Coverage hidden',
+    )
   }
   $('expand').onclick = () => {
     $('play').classList.toggle('enlarged')
@@ -686,6 +837,7 @@ function hud() {
         squads[i].every((u) => selection.includes(u)),
     )
   })
+  $('coverage').classList.toggle('on', view.coverage)
   $('count').textContent = s.count + '/100'
   document.querySelector('time').textContent = clock()
   selection = selection.filter((u) => game.all.includes(u))
@@ -703,6 +855,8 @@ function hud() {
     batch,
     patrolMode,
     chain,
+    u?.priority,
+    u?.fortified,
     !!u?.hold,
     !!u?.repeat,
     !!u?.site,
@@ -715,12 +869,12 @@ function hud() {
       selection.length > 1
         ? selection.length + ' selected'
         : d?.name || 'Command'
-    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="boost">Overdrive</button><button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
+    let head = `<div class="bar"><b>${title}</b><small id="healthNow"></small>${d?.b && !u.site && !place ? '<button id="manage">Manage</button>' : ''}${u && !d.b ? `<button id="attack" class="${attack ? 'on' : ''}">Attack move</button><button id="patrol" class="${patrolMode ? 'on' : ''}">Patrol</button>` : ''}${u && factory(u) && !u.site ? `<button id="boost">Overdrive</button><button id="hold" class="${u.hold ? 'on' : ''}">${u.hold ? 'Resume' : 'Hold'}</button><button id="batch">×${batch}</button><button id="repeat" class="${u.repeat ? 'on' : ''}">Repeat</button>` : ''}<button id="army">Army</button><button class="${boxMode ? 'on' : ''}" id="box">Box</button><button id="stop">Stop</button><button id="clear">${place ? 'Cancel' : 'Clear'}</button></div>`
     let body = '',
       tail = '',
       list = []
     if (place) {
-      body = `<div class="hint"><strong>${place.name}</strong> · ${place.info}<br>Tap open ground inside a gold ring to build. ${place.time}s</div>`
+      body = `<div class="hint"><strong>${place.name}</strong> · ${place.role} · ${place.info}<br>Tap open ground inside a gold ring to build. ${place.time}s</div>`
       tail =
         '<small>Cost &nbsp; ' +
         place.m +
@@ -759,7 +913,11 @@ function hud() {
         '<div class="hint">' +
         (u
           ? d.b
-            ? d.info
+            ? d.role +
+              ' · ' +
+              d.info +
+              (u.fortified ? ' · Fortified' : '') +
+              (d.dmg ? ' · ' + priorities[u.priority] : '')
             : selection.length > 1
               ? 'Tap terrain to move or an enemy to attack. Hold Shift for waypoints.'
               : d.role +
@@ -801,9 +959,10 @@ function hud() {
         (chain ? 'on' : '') +
         '">Chain rally</button>' +
         tail
+    if (place) tail = '<button id="previewDesign">3D specs</button>' + tail
     if (list.length)
       body =
-        `<div class="choices">${list.map((v, i) => `<button data-item="${i}" title="${v.info || v.role} · ${v.time}s">${thumb(v)}${v.b ? v.role : v.name}<small>${v.b ? v.time + ' sec' : v.role}</small><span>${v.m} M · ${v.e} E</span></button>`).join('')}</div>` +
+        `<div class="choices">${list.map((v, i) => `<button data-item="${i}" title="${v.info || v.role} · ${v.time}s">${thumb(v)}${v.b ? v.role : v.name}<small>${v.b ? v.name : v.role}</small><span>${v.m} M · ${v.e} E</span></button>`).join('')}</div>` +
         body
     $('orders').innerHTML =
       head +
@@ -819,6 +978,9 @@ function hud() {
         lastKey = ''
         hud()
       }
+    if ($('manage')) $('manage').onclick = () => manage(u)
+    if ($('previewDesign'))
+      $('previewDesign').onclick = () => openViewer(place, () => panel.close())
     if ($('chain'))
       $('chain').onclick = () => {
         chain = !chain
@@ -1011,6 +1173,16 @@ function hud() {
         Math.round(d.range) +
         ' m reach'
   }
+  if (u && d?.b && !u.site && !factory(u) && !is(u, 20) && !place) {
+    const hint = $('orders').querySelector('.hint')
+    if (hint && is(u, 7))
+      hint.textContent =
+        d.role +
+        ' · +' +
+        (64 + (game.map.vents.find((v) => dist(u, v) < 3)?.output || 0)) +
+        ' energy/s' +
+        (u.fortified ? ' · Fortified' : '')
+  }
   if ($('healthNow'))
     $('healthNow').textContent =
       selection.length === 1 ? Math.ceil(u.hp) + ' / ' + d.hp + ' HP' : ''
@@ -1202,6 +1374,8 @@ window.onkeydown = (e) => {
   }
   if (!e.repeat && e.code === 'KeyP') $('plan').click()
   if (!e.repeat && e.code === 'KeyM') $('expand').click()
+  if (!e.repeat && e.code === 'KeyB') $('facilities').click()
+  if (!e.repeat && e.code === 'KeyC') $('coverage').click()
   if (e.code === 'KeyF') $('attack')?.click()
   if (/^Digit[123]$/.test(e.code)) {
     e.preventDefault()

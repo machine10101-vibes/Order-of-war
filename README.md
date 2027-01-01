@@ -40,7 +40,28 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.4.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.5.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Faction architecture · 0.5.0
+
+Open **Faction intel → Buildings** and select a structure for its interactive 3D model. Drag to orbit, use + and − to zoom, or switch factions to compare the same role. The deployment screen opens the Nexus viewer. All four factions use the same twenty functional roles so that orders, build tabs and AI remain compatible. Each role has four separately named designs with different geometry. The Nexus is the twenty-first model for each faction and is provided at deployment.
+
+| Faction | Construction trait | Nexus trait |
+| --- | --- | --- |
+| Bastion | Reinforced frames with 15% more HP | Dread Keep has 4,140 HP |
+| Vesper | 15% shorter build time | Ebon Spear fires 15% more often |
+| Aether | 8 m more building vision | Celestial Orrery has 40 m vision |
+| Mire | 12% less metal and energy for construction | Mother Hive restores 3 HP/s after 10 seconds without damage |
+
+**Base** (B) opens a directory sorted by health fraction. Filter damaged structures, construction sites or defenses. **Grid** (C) displays weapons in gold, interceptors in violet and support coverage in blue. Construction previews use the battle mesh and change color at blocked sites. Select a finished building and press **Manage** to inspect or modify it.
+
+- **Fortify** costs 100 metal and 150 energy once and cuts incoming damage by 25%. **Recycle** removes a completed structure after confirmation, recovering up to half its original metal scaled by its remaining health. Both exclude the Nexus. Clear factory queues before recycling.
+- **Target** cycles between nearest, highest maximum HP and lowest percentage HP on armed structures. Existing range, visibility and weapon restrictions still apply.
+- **Relay construction** lets the Nexus or a selected builder place defenses and barriers within 14 m of a friendly relay. Standard spacing and resource restrictions apply.
+- **Geothermal sites** appear in mirrored pairs on all 16 maps. Fusion stacks on orange triangles earn 22 to 30 additional energy per second. Search by landmark in the map browser. Keep an engineer within 19 m to start a remote site.
+- Unrelated buildings cannot cover ore deposits. Drills prefer free veins within 7 m. Refineries share available storage and energy above the conversion reserve. Repairers distribute spare healing within each tick. A new unit tries to leave its factory toward its first rally point.
+
+The 84 model definitions are in `architecture.js` and `models.js`. The garage and battlefield share cached geometry. Run `node --test architecture.test.js` for the faction, site, management and production scenarios.
 
 ## Field stations · 0.4.0
 
@@ -82,6 +103,6 @@ In **New skirmish**, use **Change map**. The preview and minimap draw from the s
 - **Attack move** or F engages enemies en route. Choose a destination after activating it. Regular move still permits withdrawal.
 - **Set** followed by a group number saves a mobile selection. Tap the number to recall and center. Keyboard shortcuts are Ctrl + 1–3 to assign, 1–3 to recall.
 - Select a factory and switch between ×1 and ×5. **Repeat** recycles completed orders and leaves canceled orders out. Factories can queue up to 12 units.
-- Drills snap to deposits within 5 m. Shells, bombs, flak and mortar fire now lead moving units. The AI attempts to replace lost production buildings and sends scouts to capture relays.
+- Drills now snap to available deposits within 7 m. Shells, bombs, flak and mortar fire now lead moving units. The AI attempts to replace lost production buildings and sends scouts to capture relays.
 
 The tests in `operations.test.js` check resource placement, skirmish outcomes on every map, scan timing, capture and recapture, repeated orders, target leading, AI rebuilding and attack move. The idle-player simulations test reachability. They are not a competitive balance benchmark.
