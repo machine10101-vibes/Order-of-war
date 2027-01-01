@@ -1,3 +1,5 @@
+import { Field } from './field.js'
+import { paintCaches } from './routes.js'
 import * as T from './assets/three.js'
 import { model } from './models.js'
 import { clamp, is, dist } from './battle.js'
@@ -44,6 +46,7 @@ export class View {
   constructor(pref, mapId = 0) {
     this.pref = pref
     this.scene = new T.Scene()
+    this.field = new Field(this.scene)
     this.camera = new T.OrthographicCamera(-50, 50, 30, -30, 0.5, 600)
     const renderer = (this.renderer = new T.WebGLRenderer({
       antialias: true,
@@ -164,7 +167,7 @@ export class View {
     }
     return id
   }
-  render(game, selection, place, pointer, drag) {
+  render(game, selection, place, pointer, drag, targeting = false) {
     const { s, w, h } = this
     const { veins } = this.map
     const pulse = game.teams[0].pulse
@@ -192,7 +195,16 @@ export class View {
         (d.air ? 4 + Math.sin(game.clock * 3 + u.id) * 0.18 : 0)
       m.position.set(u.x, y, u.z)
       m.scale.set(d.r, d.r * (u.site?.p || 1), d.r)
+      const heading = Math.atan2(u.vx || 0, u.vz || 0)
       m.rotation.y = d.b ? 0 : u.angle
+      if (d.air) {
+        const delta = u.angle - (m.lastAngle ?? u.angle)
+        m.rotation.z =
+          m.rotation.z * 0.82 +
+          Math.max(-0.13, Math.min(0.13, Math.sin(delta) * 0.44))
+        m.rotation.x = game.clock - u.moved < 0.11 ? 0.085 : 0
+        m.lastAngle = u.angle
+      }
       const moving = game.clock - u.moved < 0.11
       if (!d.b && !d.air) {
         m.rotation.order = 'YXZ'
@@ -212,6 +224,7 @@ export class View {
           0.55
       }
       for (const j of m.children) {
+        if (j.name === 'tracks') j.rotation.y = moving ? heading - u.angle : 0
         if (j.name === 'turret') j.rotation.y = u.angle
         if (j.name === 'hull' && !d.b) {
           const recoil = Math.max(0, u.cool - d.reload + 0.18)
@@ -229,6 +242,7 @@ export class View {
         }
       }
     }
+    this.field.update(game)
     this.renderer.render(this.scene, this.camera)
     c.clearRect(0, 0, w, h)
     const fog = this.fog.getContext('2d')
@@ -306,18 +320,134 @@ export class View {
           '#31caef',
         )
     }
+    for (const crate of game.caches) {
+      if (crate.taken) continue
+      const [x, y] = this.project(crate)
+      ring(c, x, y, 4 * s, '#75ffad', 1.5, true)
+      if (this.span < 110) {
+        c.fillStyle = '#0a1919e6'
+        c.fillRect(x - 35, y - 3 * s - 19, 70, 18)
+        c.fillStyle = '#91ffc1'
+        c.font = '13px Raj'
+        c.textAlign = 'center'
+        c.fillText('SUPPLY', x, y - 3 * s - 6)
+      }
+    }
     for (const p of game.scrap) {
-      if (!game.teams[0].army.some((u) => dist(u, p) < u.d.vision)) continue
+      if (
+        !game.scanned(0, p) &&
+        !game.teams[0].army.some((u) => dist(u, p) < u.d.vision)
+      )
+        continue
       const [x, y] = this.project(p)
-      ring(c, x, y, s * p.r, '#272324', 2, true)
-      c.fillStyle = '#3a3029'
-      for (let i = 0; i < 10; i++)
-        c.fillRect(
-          x + Math.cos(i * 6.9) * s * 0.6,
-          y + Math.sin(i * 3) * s * 0.6,
-          s * 0.4,
-          s * 0.29,
-        )
+      if (p.age < 15)
+        for (let i = 0; i < 6; i++) {
+          const f = (p.age * 0.45 + i / 6) % 1,
+            r = (0.27 + 0.66 * f) * s * p.r
+          const px = x + (f * 0.85 + Math.sin(i) * 0.3) * r,
+            py = y - s * p.r * (0.7 + 1.8 * f)
+          const g = c.createRadialGradient(px, py, 0, px, py, r)
+          g.addColorStop(0, '#242120c9')
+          g.addColorStop(1, '#38353200')
+          c.globalAlpha = (1 - f) * (1 - p.age / 15)
+          c.fillStyle = g
+          c.fillRect(px - r, py - r, r * 2, r * 2)
+        }
+      c.globalAlpha = 1
+      if (this.span < 45) {
+        c.font = '13px Raj'
+        c.fillStyle = '#14191ce6'
+        c.fillRect(x - 27, y + 10, 54, 18)
+        c.fillStyle = gold
+        c.textAlign = 'center'
+        c.fillText('+' + p.m + ' M', x, y + 23)
+      }
+    }
+    for (const u of game.all) {
+      if (!u.visible) continue
+      const d = u.d
+      if (u.repairing?.hp > 0 && u.repairing.visible) {
+        const a = this.project(u, d.air ? 4 : d.r * 1.4),
+          b = this.project(u.repairing, u.repairing.d.air ? 4 : u.repairing.d.r)
+        line(a, b, '#58ffb847', 6)
+        line(a, b, '#94ffe2', 1.6)
+        for (let j = 0; j < 3; j++) {
+          const t = (game.clock * 1.1 + j / 3) % 1
+          glow(
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            s * 0.24,
+            '#51ffc3',
+          )
+        }
+      }
+      if ((is(u, 17) || d.gun === 'shield') && !u.site) {
+        const [x, y] = this.project(u),
+          r = (d.b ? 15 : 9) * s
+        ring(c, x, y, r, '#7dcaff', 1.4, true)
+        c.strokeStyle = '#99deff73'
+        c.lineWidth = 1
+        for (let j = -1; j < 2; j++) {
+          c.beginPath()
+          c.ellipse(
+            x,
+            y,
+            r * (1 - Math.abs(j) * 0.28),
+            r * 0.84,
+            j * 0.78,
+            Math.PI,
+            2 * Math.PI,
+          )
+          c.stroke()
+        }
+        for (let j = 0; j < 6; j++) {
+          const a = game.clock * 0.42 + (j * tau) / 6
+          glow(x + Math.cos(a) * r, y + Math.sin(a) * r * tilt, s * 0.31, blue)
+        }
+      }
+      if (d.air) {
+        for (const side of [-1, 1]) {
+          const length = game.clock - u.moved < 0.11 ? 1.4 : 0.49
+          const tail = (r) =>
+            this.project(
+              {
+                x:
+                  u.x +
+                  d.r *
+                    (side * 0.62 * Math.cos(u.angle) - r * Math.sin(u.angle)),
+                z:
+                  u.z -
+                  d.r *
+                    (side * 0.62 * Math.sin(u.angle) + r * Math.cos(u.angle)),
+              },
+              4 + Math.sin(game.clock * 3 + u.id) * 0.18,
+            )
+          line(
+            tail(1.38),
+            tail(1.38 + length),
+            '#88eaff96',
+            Math.max(2, s * 0.14),
+          )
+          glow(...tail(1.46), s * 0.44, blue)
+        }
+      }
+    }
+    for (const q of game.strikes) {
+      const [x, y] = this.project(q),
+        t = q.at - game.clock
+      ring(c, x, y, 10 * s, red, 2, true)
+      ring(c, x, y, Math.max(0.1, t / 3) * 10 * s, red, 1.4)
+      c.textAlign = 'center'
+      c.font = 'bold 16px Raj'
+      c.fillStyle = '#270e0a'
+      c.fillRect(x - 67, y - 26, 134, 24)
+      c.fillStyle = '#ffafa0'
+      c.fillText('IMPACT   ' + t.toFixed(1) + ' s', x, y - 9)
+      if (t < 0.42) {
+        line([x, y], [x, 0], '#ff7846a6', s * 1.45)
+        line([x, y], [x, 0], '#fff4c3', s * 0.52)
+        glow(x, y, s * 4, red)
+      }
     }
     for (const u of game.all) {
       if (!u.visible) continue
@@ -334,7 +464,12 @@ export class View {
         for (const o of u.rally ? [u.rally] : u.orders) {
           const end = this.project(o.target?.visible ? o.target : o)
           c.setLineDash([6, 6])
-          line(start, end, o.attack ? '#ff8155' : '#ffec92b0', 2)
+          line(
+            start,
+            end,
+            o.loop ? '#77f7ef' : o.attack ? '#ff8155' : '#ffec92b0',
+            2,
+          )
           c.setLineDash([])
           ring(c, ...end, o.attack ? 9 : 5, o.attack ? '#ff8155' : gold, 2)
           start = end
@@ -363,6 +498,17 @@ export class View {
         const a = this.project(u, d.r * u.site.p * 2.4)
         ring(c, ...a, r * 1.22, blue, 1.5, true)
       }
+    }
+    if (targeting && pointer) {
+      const p = this.point(...pointer)
+      ring(
+        c,
+        ...pointer,
+        s * 10,
+        game.strikeError(0, p) ? '#aaaaaa' : red,
+        2,
+        true,
+      )
     }
     if (place && pointer) {
       const p = game.snap(place, this.point(...pointer)),
@@ -479,7 +625,7 @@ export class View {
       c.strokeStyle = gold
       c.strokeRect(x, y, X - x, Y - y)
     }
-    map.setTransform(380 / 180, 0, 0, 380 / 180, 0, 0)
+    map.setTransform(720 / 180, 0, 0, 720 / 180, 0, 0)
     map.drawImage(chart(this.map), 0, 0, 180, 180)
     map.globalAlpha = 0.63
     map.drawImage(this.fog, 0, 0, 180, 180)
@@ -503,6 +649,20 @@ export class View {
       map.beginPath()
       map.arc(pulse.x, pulse.z, 32, 0, tau)
       map.strokeStyle = blue
+      map.stroke()
+    }
+    paintCaches(map, game.caches)
+    for (const q of game.strikes) {
+      map.beginPath()
+      map.arc(q.x, q.z, 10, 0, tau)
+      map.strokeStyle = red
+      map.lineWidth = 1.5
+      map.stroke()
+    }
+    for (const p of game.alerts) {
+      map.beginPath()
+      map.arc(p.x, p.z, 4 + (game.clock % 1) * 6, 0, tau)
+      map.strokeStyle = p.danger ? red : gold
       map.stroke()
     }
     map.strokeStyle = red

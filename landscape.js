@@ -14,6 +14,13 @@ export class Landscape {
         3,
       ),
     )
+    floor.setAttribute(
+      'road',
+      new T.BufferAttribute(
+        new Float32Array(floor.attributes.position.count),
+        1,
+      ),
+    )
     const mat = new T.MeshStandardMaterial({
       vertexColors: true,
       map: tex,
@@ -22,15 +29,29 @@ export class Landscape {
       roughness: 1,
     })
     mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
+      shader.vertexShader =
+        'attribute float road; varying float offsetRoad;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n offsetRoad=road;',
+        )
+      shader.fragmentShader =
+        'varying float offsetRoad;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
      vec3 stone=texture2D(map,vMapUv).rgb;
      vec3 grain=texture2D(map,fract(vMapUv*5.0)*.58+.21).rgb;
      float lum=dot(stone,vec3(.25,.59,.16));
      diffuseColor.rgb*= (.26+2.15*lum)*(.72+grain.g);
+     float road=1.-smoothstep(2.95,3.65,offsetRoad);
+     float tread=1.-smoothstep(.12,.55,abs(offsetRoad-1.66));
+     float rim=1.-smoothstep(.035,.12,abs(offsetRoad-2.92));
+     vec3 lane=vec3(.105,.11,.121)*(.7+grain.r+lum*.44)*(1.-.43*tread);
+     lane+=vec3(.46,.32,.13)*rim;
+     diffuseColor.rgb=mix(diffuseColor.rgb,lane,road*.94);
    `,
-      )
+        )
     }
     this.floor = new T.Mesh(floor, mat)
     this.floor.receiveShadow = true
@@ -66,11 +87,13 @@ export class Landscape {
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i),
         z = position.getZ(i)
+      geom.attributes.road.setX(i, Math.min(6, m.route.offset(x, z)))
       const [r, g, b] = pigment(m, x, z)
       col.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace)
       color.setXYZ(i, col.r, col.g, col.b)
       position.setY(i, m.height(x, z))
     }
+    geom.attributes.road.needsUpdate = true
     color.needsUpdate = position.needsUpdate = true
     geom.computeVertexNormals()
     geom.computeBoundingSphere()
@@ -94,6 +117,7 @@ export class Landscape {
       const x = rand() * 196 - 8,
         z = rand() * 196 - 8,
         y = m.height(x, z)
+      if (m.route.offset(x, z) < 4) continue
       const edge = Math.min(x, z, 180 - x, 180 - z) < 8
       const scale = (rand() ** 3 + 0.2) * (edge ? 2.8 : y > 2.6 ? 1.3 : 0.27)
       col.set(m.palette[0]).lerp(new T.Color(m.palette[1]), rand() * 0.6)

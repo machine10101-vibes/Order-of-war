@@ -1,3 +1,4 @@
+import { theatre, paintTrail, paintCaches } from './routes.js'
 // Coordinates are in battlefield metres. Paired landmarks rotate 180° around the center.
 const themes = {
   Desert: ['#654632', '#cca570', '#f6e6be', 0xffdfbb, 0xacefff],
@@ -287,6 +288,7 @@ const plans = [
 ]
 export const maps = plans.map(
   ([name, biome, hint, ore, flank, hills, contour], id) => {
+    const route = theatre(id)
     const profile = hills.map((h) => peak(...h))
     const veins = [[24, 134], [51, 157], ...ore]
       .flatMap(pair)
@@ -311,7 +313,7 @@ export const maps = plans.map(
           ),
         )
         grid[(z + 14) * 209 + x + 14] =
-          y * apron +
+          y * apron * (0.68 + 0.32 * Math.min(1, route.offset(x, z) / 7)) +
           0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
           0.32 * sin((x + z) * 0.11)
       }
@@ -329,7 +331,7 @@ export const maps = plans.map(
       )
     }
     const palette = themes[biome]
-    return { id, name, biome, hint, veins, relays, height, palette }
+    return { id, name, biome, hint, veins, relays, height, palette, route }
   },
 )
 const mix = (a, b, k) =>
@@ -365,6 +367,8 @@ export function chart(m) {
     pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
   }
   ctx.putImageData(pixels, 0, 0)
+  ctx.scale(4 / 3, 4 / 3)
+  paintTrail(ctx, m)
   cache.set(m.id, canvas)
   return canvas
 }
@@ -384,6 +388,7 @@ export function preview(canvas, m) {
     ctx.fill()
     ctx.stroke()
   }
+  paintCaches(ctx, m.route.caches)
   for (const p of m.relays) {
     ctx.save()
     ctx.translate(p.x, p.z)
