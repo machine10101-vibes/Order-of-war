@@ -40,7 +40,20 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.2.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.3.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Supply lines · 0.3.0
+
+**New skirmish** defaults to Nexus destruction. Choose **Control** for an additional victory condition. Owning at least two relays earns one point each second. The first side to 90 wins. Destroying a Nexus ends either mode immediately.
+
+- Search by route or map name in **Change map**, or narrow the list by biome. Each battlefield has its own road with gentler grades. Ground units travel 28% faster on it. Move within 4 m of an uncontested green pod for 180 metal and 320 energy, up to storage capacity. Each pod can be claimed once.
+- Press **Plan** (P) to freeze the clock and issue orders, then **Run** to resume. For a continuous two-way patrol, select mobile units, press **Patrol** and tap a destination. A new order or **Stop** replaces it.
+- Press **Map** (M) for the expanded tactical map. Right-click to order movement, or select **Attack move**, **Patrol** or **Strike** before tapping. Tap a combat alert to center the camera.
+- **Strike** requires vision or a scan. It costs 800 energy and recharges in 65 seconds. After three seconds it damages hostile ground targets within 10 m, with reduced damage near the edge.
+- Use **Hold** to pause an individual factory. Use the up arrow beside a queued unit to move it to the front. Both preserve work already paid for.
+- **Faction intel** sorts each category by health, direct damage per second, range or metal cost. Statistics exclude splash damage and combat modifiers.
+
+The updated simulation rotates formations to face travel, scales spacing by hull size, prioritizes repairs by missing health fraction, and allows focus orders to advance while engaging other enemies. AI waves respond to captured relays and may send a scout through a supply pod. Control also assigns idle squads to objectives. Run `node --test frontline.test.js` to check these systems and Control victories across all maps.
 
 ## Field operations · 0.2.0
 
