@@ -2828,3 +2828,18 @@ label.fillSetting{display:flex;justify-content:start;gap:8px;cursor:pointer}
 @media(min-width:701px){
  .roomBody{grid-template-columns:minmax(230px,min(44%,44vh)) auto}
 }
+@media(min-width:701px) and (max-height:825px){
+ .roomDialog{padding:15px 22px}
+ .roomDialog header{margin-bottom:10px}
+ .roomHeader{padding:6px 12px}
+ .roomBody{margin:10px 0;grid-template-columns:minmax(172px,min(44%,42vh)) auto}
+ .roomSettings{margin:8px 0}
+ .seat{padding:6px 10px;margin:4px 0}
+ .roomDialog #roomStatus{margin:6px 0}
+}
+@media(max-width:700px) and (max-height:790px){
+ .roomDialog{padding:12px}
+ .roomDialog header{margin-bottom:8px}
+ .roomBody,.roomSettings,.roomDialog #roomStatus{margin:7px 0}
+ .seat{padding:5px 8px;margin:3px 0}
+}
