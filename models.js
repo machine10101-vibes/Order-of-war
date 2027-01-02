@@ -1,3 +1,5 @@
+import {assemble} from './assemblies.js'
+import {foundry,finishPart} from './foundry.js'
 import {optics} from "./optics.js"
 import {rigs} from "./rigs.js"
 import {greaves,livery} from './insignia.js'
@@ -11,7 +13,7 @@ import * as T from './assets/three.js'
 import { factions } from './catalog.js'
 // Parts are baked into vertex-colored meshes per moving joint. All copies share the buffers.
 import { armorMap } from './surfaces.js'
-const templates = new Map()
+const detailed = new Map(), tactical = new Map()
 const surface = armorMap()
 const alloy = new T.MeshStandardMaterial({
   map: surface,
@@ -55,14 +57,30 @@ const shapes = [
   new T.CylinderGeometry(0.17, 0.55, 1, 6),
   new T.IcosahedronGeometry(0.6, 0),
 ]
-export function model(d) {
+// Tapered armor has a setback leading edge and a raked upper surface.
+function wedge(){
+  const g=slab()
+  const a=g.attributes.position
+  for(let n=0;n<a.count;n++){
+    const y=a.getY(n)+.5,z=a.getZ(n)+.5
+    a.setXYZ(n,a.getX(n)*(1-.28*z-.18*y),a.getY(n)*(1-.28*z),a.getZ(n)-y*.21)
+  }
+  g.computeVertexNormals()
+  return g
+}
+shapes.push(wedge(),new T.SphereGeometry(.5,14,8))
+const round=new T.CylinderGeometry(.487,.5,1,20)
+const smooth=new T.IcosahedronGeometry(.566,1)
+export function model(d,close=true) {
+  const templates=close||d.b?detailed:tactical
+  let finish=[],serial=0
   if (templates.has(d)) return templates.get(d).clone()
   const root = new T.Group()
   const { i, f } = d,
     c = factions[f].color,
     plate = d.b
       ? doctrines[f].paint
-      : [0xc1b59d, 0x48444a, 0xdde8ea, 0x53604a][f]
+      : [0xb6a282, 0x584a52, 0xd3e6ed, 0x657453][f]
   const glow = new T.Color(c).multiplyScalar(2.7)
   let pos = [],
     norm = [],
@@ -72,7 +90,10 @@ export function model(d) {
     m = new T.Matrix4(),
     n = new T.Matrix3()
   function part(type, col, x, y, z, w, h, l, rx = 0, ry = 0, rz = 0) {
-    const { attributes: a, index } = shapes[type]
+    const shape=!d.b&&close&&type===1&&w>.125?round:!d.b&&type===4?smooth:shapes[type]
+    const { attributes: a, index } = shape
+    const kind=col===0xf6f5dd?5:col===glow?1:col===black||col===dark?2:col===steel||col===silver?3:col===0x153651||col===0x12496a?4:0
+    serial++
     const color = new T.Color(col)
     m.makeRotationFromEuler(new T.Euler(rx, ry, rz))
       .scale(v.set(w, h, l))
@@ -86,7 +107,8 @@ export function model(d) {
       v.fromBufferAttribute(a.normal, k).applyMatrix3(n).normalize()
       norm.push(v.x, v.y, v.z)
       const axis = Math.abs(v.y) > 0.65 ? 1 : Math.abs(v.x) > 0.65 ? 0 : 2
-      uv.push(
+      if (!d.b) finishPart(a,k,type,serial+i*17+f*23,f*35+i,w,h,l,kind,uv,finish)
+      else uv.push(
         0.86 * (axis === 0 ? pz : px) + 0.45,
         0.86 * (axis === 1 ? pz : py) + 0.13,
       )
@@ -100,6 +122,7 @@ export function model(d) {
     bar = (...a) => part(2, ...a),
     spike = (...a) => part(3, ...a)
   function joint(name) {
+    if(!d.b)assemble(d,name,{bar,box,tube,spike,part,plate,c,glow,dark,steel,silver,black},close)
     const g = new T.BufferGeometry()
     for (const [k, a] of Object.entries({
       position: pos,
@@ -109,7 +132,11 @@ export function model(d) {
       g.setAttribute(k, new T.Float32BufferAttribute(a, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     uv = []
-    const mesh = new T.Mesh(g, alloy)
+    if(!d.b){
+      g.setAttribute('finish',new T.Float32BufferAttribute(finish,4))
+      finish=[]
+    }
+    const mesh = new T.Mesh(g, d.b?alloy:foundry())
     mesh.castShadow = mesh.receiveShadow = true
     mesh.name = name
     root.add(mesh)

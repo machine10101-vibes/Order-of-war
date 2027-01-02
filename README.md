@@ -37,7 +37,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 
 - `catalog.js` defines faction traits, equipment and price curves. `battle.js` runs combat, local steering, scouting, salvage, resource flow and AI on a 50 ms step.
 - `models.js`, `surfaces.js` and `view.js` build and render the battlefield. `app.js` handles touch, keyboard, HUD, menu and audio.
-- `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
+- The HUD sprite sheet has 11 columns and 20 rows. Each faction uses 35 units and 20 buildings, in catalog order. Starting cores have no build button.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
 Version 0.12.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
@@ -177,3 +177,7 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - **Faction intel** supports a metal ceiling and **Forces** lets you combine a production line with search and readiness filters. Units and structures have faction-specific sensor hardware. The atlas covers the 220 buildable designs. The four starting cores also use the updated meshes.
 - The first patrol point now determines a new unit's exit direction. Aircraft form escort slots immediately. The closest ready interceptor engages first. Wreckage rendering, salvage orders and sensor coverage share a visibility check.
 - Run `node --test recon.test.js` for the new regression checks and `npm test` for the full suite.
+
+## Unit refit
+
+All four factions share the original role chassis. Updated geometry uses the existing animation pivots. The new assemblies include separate vehicle running gear, walker pistons, aircraft compressors and faction-specific protection. A shared 2,048 px procedural surface sheet adds unit ID plates, fasteners and paint wear. Detailed parts use a second cached geometry set on close zoom at high quality. Tactical zoom and performance mode use lighter geometry with the same material. The intel viewer always uses the detailed set. Stats and save format are unchanged.

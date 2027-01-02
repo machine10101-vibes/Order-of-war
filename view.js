@@ -191,8 +191,16 @@ export class View {
         if (m) m.visible = false
         continue
       }
+      // Swap only the buffers on zoom. Keep the same object and joint transforms.
+      const close=!d.b && this.pref.quality>1 && s*d.r>(m?.fine?17:21)
+      if(m && !d.b && m.fine!==close){
+        const next=model(d,close)
+        m.children.forEach((part,j)=>part.geometry=next.children[j].geometry)
+        m.fine=close
+      }
       if (!m) {
-        m = model(d)
+        m = model(d,close)
+        m.fine=close
         this.models.set(u, m)
         this.scene.add(m)
       }
