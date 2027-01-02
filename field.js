@@ -99,6 +99,23 @@ export class Field {
     }
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
+    // Signal arrays use a rotating upper cage and fixed, terrain-anchored feet.
+    for(const p of game.signals) {
+      const {x,z,arms}=p,y=game.map.height(x,z)
+      const lightColor=p.contested?0xff8f54:p.owner==null?0xfa91ea:p.owner?0xff5843:0xffcb49
+      this.part(marks,0x232733,x,y+.09,z,2.8,5,2.8)
+      this.part(blocks,0x303341,x,y+2.24,z,.56,4.4,.56)
+      this.part(light,lightColor,x,y+4.9,z,.7,.7,.7,game.clock,.7854)
+      for(let j=0;j<arms;j++){
+        const a=j*2*Math.PI/arms,b=a+game.clock*.52
+        const X=x+Math.sin(a)*1.83,Z=z+Math.cos(a)*1.83
+        this.part(blocks,0x505768,X,y+1.12,Z,.74,2.18,.75,a)
+        this.part(light,lightColor,X,y+2.25,Z,.6,.16,.58,a)
+        this.part(blocks,0x9ba8b3,x+Math.sin(b)*1.34,y+3.57,z+Math.cos(b)*1.34,.48,1.81,.4,b,.29)
+        this.part(light,lightColor,x+Math.sin(b)*1.34,y+4.47,z+Math.cos(b)*1.34,.43,.12,.45,b)
+        this.part(blocks,0x6c7c8c,x+Math.sin(b)*.76,y+2.91,z+Math.cos(b)*.76,.21,.23,1.54,b)
+      }
+    }
     // Signal crowns rotate around each relay. Ownership changes the indicator color.
     for (const p of game.relays) {
       const { x, z } = p,

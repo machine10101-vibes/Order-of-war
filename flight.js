@@ -24,7 +24,7 @@ export const systems = [
   ['Far lens', 'Adds 14 m of vision, including orbital targeting'],
   ['Regrowth', 'Restores 6 HP/s after 6 seconds without damage'],
 ]
-export const vision = (u) => u.d.vision + (u.linked && u.d.f === 2 ? 14 : 0)
+export const vision = (u) => u.d.vision + (u.spectrum ? 16 : 0) + (u.linked && u.d.f === 2 ? 14 : 0)
 export function segmentDistance(p, a, b) {
   const x = b.x - a.x,
     z = b.z - a.z

@@ -32,6 +32,24 @@ function createRig() {
   )
   ring.rotation.x = Math.PI / 2
   scene.add(ring)
+  // Inset bearing track, cardinal markings and a fine illuminated outer edge.
+  const steel=new T.MeshStandardMaterial({color:0x5b7082,metalness:.52,roughness:.42})
+  const ticks=new T.InstancedMesh(new T.BoxGeometry(),steel,72)
+  const marker=new T.Object3D()
+  for(let i=0;i<72;i++){
+    const a=i*Math.PI/36
+    marker.position.set(Math.sin(a)*2.07,.008,Math.cos(a)*2.07)
+    marker.rotation.y=a
+    marker.scale.set(i%6?.023:.062,.018,i%6?.078:.185)
+    marker.updateMatrix()
+    ticks.setMatrixAt(i,marker.matrix)
+  }
+  scene.add(ticks)
+  for(const radius of [1.58,1.88,2.31]){
+    const rim=new T.Mesh(new T.TorusGeometry(radius,.012,4,96),steel)
+    rim.rotation.x=Math.PI/2
+    scene.add(rim)
+  }
   return { renderer, scene, camera, ring }
 }
 export function inspect(host, d) {
@@ -64,6 +82,7 @@ export function inspect(host, d) {
       Math.max(
         d.air ? 2.55 : 2.19,
         bounds.max.y * 0.68,
+        Math.max(Math.abs(bounds.min.z),bounds.max.z,Math.abs(bounds.min.x),bounds.max.x)*1.07*Math.min(1,Math.sin(pitch)+.14),
         ((d.air ? 2.93 : 2.55) * h) / w,
       ) / zoom
     Object.assign(camera, {
@@ -122,6 +141,17 @@ export function inspect(host, d) {
       zoom = T.MathUtils.clamp(zoom + Number(b.dataset.zoom), 0.65, 1.8)
       draw()
     }
+  for(const b of host.closest('dialog').querySelectorAll('[data-camera]')){
+    b.onclick=()=>{
+      spin=false
+      const key=b.dataset.camera
+      angle=key==='top'?0:key==='side'?Math.PI/2:.61
+      pitch=key==='top'?1.555:key==='side'?.12:.54
+      zoom=1
+      controls()
+      draw()
+    }
+  }
   const observer = new ResizeObserver(() => {
     if (live()) draw()
     else observer.disconnect()
