@@ -23,9 +23,10 @@ let html = read('index.html', 'utf8')
     /<script type="module"[^>]*><\/script>/,
     () => '<script>' + script + '</script>',
   )
-  .replace(/(?:\.\/)?assets\/[a-z-]+\.(webp|svg|woff2)(?:\?v=[0-9]+)?/g, (path, ext) => {
+  .replace(/(?:\.\/)?assets\/[a-z-]+\.(webp|svg|woff2|png)(?:\?v=[0-9]+)?/g, (path, ext) => {
     const type = {
       webp: 'image/webp',
+      png: "image/png",
       svg: 'image/svg+xml',
       woff2: 'font/woff2',
     }[ext]

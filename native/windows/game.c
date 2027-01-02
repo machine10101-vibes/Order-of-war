@@ -16,6 +16,7 @@ extern W* lstrcatW(W*,const W*);
 extern int lstrlenW(const W*);
 extern const char gameData[];
 static W dir[512];
+#include "update.h"
 
 static void fail(void) {
   MessageBoxW(0,L"Cannot open Order of War. Check local storage and the default web browser.",L"Order of War 3030",16);
@@ -25,6 +26,7 @@ void start(void){
   if(SHGetFolderPathW(0,0x1c,0,0,dir)!=0 || lstrlenW(dir)>221){fail();return;}
   lstrcatW(dir,L"\\OrderOfWar3030");
   CreateDirectoryW(dir,0);
+  if(update()){ExitProcess(0);return;}
   lstrcatW(dir,L"\\game.html");
   Handle f=CreateFileW(dir,0x40000000u,0,0,2,128,0);
   if(f==(Handle)-1){fail();return;}
