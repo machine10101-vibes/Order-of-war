@@ -3,17 +3,28 @@ from pathlib import Path
 import ctypes as C,subprocess as sp, os,re,struct
 os.chdir(Path(__file__).resolve().parents[1])
 run=lambda *args:sp.run(args,check=True)
-data=Path('work/game.html').read_bytes()
-run('gcc','-S','-Os','-m64','-mabi=ms','-mno-red-zone','-fshort-wchar','-fno-asynchronous-unwind-tables','-fno-builtin','-fno-stack-protector','-ffreestanding','-DGAME_SIZE='+str(len(data)),'windows/game.c','-o','work/game.s')
+data=Path('work/windows.html').read_bytes()
+import json
+version=json.loads(Path('../package.json').read_text())['version']
+major,minor,patch=map(int,version.split('.'))
+code=major*10000+minor*100+patch
+Path('dist').mkdir(exist_ok=True)
+modulus=bytes.fromhex(sp.check_output(['openssl','rsa','-pubin','-in','release.pub','-noout','-modulus'],text=True).strip().split('=')[1])
+assert len(modulus)==384
+key=struct.pack('<6I',0x31415352,len(modulus)*8,3,len(modulus),0,0)+bytes([1,0,1])+modulus
+Path('work/public.h').write_text('static const unsigned char publicKey[]={'+','.join(map(str,key))+'};')
+run('gcc','-DBUILD_CODE='+str(code),'-fno-jump-tables' ,'-S','-Os','-m64','-mabi=ms','-mno-red-zone','-fshort-wchar','-fno-asynchronous-unwind-tables','-fno-builtin','-fno-stack-protector','-ffreestanding','-DGAME_SIZE='+str(len(data)),'windows/game.c','-o','work/game.s')
 assembly=[]
 for l in Path('work/game.s').read_text().splitlines():
  line=l.strip()
  if line.startswith(('.type','.size','.ident','.file','.local')):continue
  if line.startswith('.section') and 'rodata' in line:l='.section .rdata,"dr"'
  if line.startswith('.section') and 'GNU-stack' in line:continue
- if line.startswith('.comm'):l='.bss\n.p2align 5\ndir:\n.zero 1024'
+ if line.startswith('.comm'):
+  symbol,size,align=line.split()[1].split(',')
+  l=f'.bss\n.balign {align}\n{symbol}:\n.zero {size}'
  assembly.append(l.replace('@PLT',''))
-assembly.extend(['.section .rdata,"dr"','gameData:','.incbin "work/game.html"'])
+assembly.extend(['.section .rdata,"dr"','gameData:','.incbin "work/windows.html"'])
 asm=('\n'.join(assembly)+'\n').encode()
 Path('work/win.s').write_bytes(asm)
 llvm=C.CDLL(os.environ.get('LLVM_LIB','libLLVM-19.so'))
@@ -31,15 +42,21 @@ tm=fn('CreateTargetMachine',P,P,S,S,S,N,N,N)(target,triple,b'generic',b'',2,0,0)
 assert fn('TargetMachineEmitToFile',N,P,P,S,N,P)(tm,m,b'work/order.obj',1,C.byref(err))==0,err.value
 lld=os.environ.get('LLD','lld')
 libs=[]
-for name,funcs in [('kernel32','CloseHandle CreateDirectoryW CreateFileW WriteFile ExitProcess lstrcatW lstrlenW'),('shell32','SHGetFolderPathW ShellExecuteW'),('user32','MessageBoxW')]:
+for name,funcs in [('kernel32','CloseHandle CreateDirectoryW CreateFileW WriteFile ExitProcess lstrcatW lstrlenW lstrcpyW ReadFile GetFileSize MoveFileExW VirtualAlloc'),
+ ('winhttp','WinHttpOpen WinHttpSetTimeouts WinHttpConnect WinHttpOpenRequest WinHttpSendRequest WinHttpReceiveResponse WinHttpQueryHeaders WinHttpReadData WinHttpCloseHandle'),
+ ('bcrypt','BCryptOpenAlgorithmProvider BCryptCloseAlgorithmProvider BCryptHash BCryptImportKeyPair BCryptDestroyKey BCryptVerifySignature'),('shell32','SHGetFolderPathW ShellExecuteW'),('user32','MessageBoxW')]:
  path='work/'+name
  Path(path+'.def').write_text('LIBRARY '+name+'.dll\nEXPORTS\n'+'\n'.join(funcs.split())+'\n')
  run(lld,'-flavor','link','/dll','/noentry','/machine:x64','/def:'+path+'.def','/out:'+path+'.dll','/implib:'+path+'.lib')
  libs.append(path+'.lib')
-# Explorer uses a PNG icon group built from the game's existing vector mark.
-icon=Path('work/icon.png').read_bytes()
 def res(t,id,data):
  return struct.pack('<IIHHHHIHHII',len(data),32,65535,t,65535,id,0,0x1030 if t else 0,1033 if t else 0,0,0)+data+bytes((-len(data))%4)
-group=struct.pack('<HHHBBBBHHIH',0,1,1,0,0,0,0,1,32,len(icon),1)
-Path('work/icon.res').write_bytes(res(0,0,b'')+res(3,1,icon)+res(14,1,group))
-run(lld,'-flavor','link','/subsystem:windows','/entry:start','/machine:x64','/dynamicbase','/nxcompat','/nodefaultlib','/out:dist/Order-of-War-0.14.0.exe','work/order.obj','work/icon.res',*libs)
+sizes=[16,20,24,32,40,48,64,96,128,256]
+group=struct.pack('<HHH',0,1,len(sizes))
+resources=res(0,0,b'')
+for i,n in enumerate(sizes,1):
+ icon=Path(f'work/icons/{n}.png').read_bytes()
+ group+=struct.pack('<BBBBHHIH',n%256,n%256,0,0,1,32,len(icon),i)
+ resources+=res(3,i,icon)
+Path('work/icon.res').write_bytes(resources+res(14,1,group))
+run(lld,'-flavor','link','/subsystem:windows','/entry:start','/machine:x64','/dynamicbase','/nxcompat','/nodefaultlib',f'/out:dist/Order-of-War-{version}.exe','work/order.obj','work/icon.res',*libs)

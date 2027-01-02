@@ -200,10 +200,20 @@ All 16 elevation fields now use a 412 × 412 surface mesh, a 2048 × 2048 sedime
 
 The web menu offers two self-contained downloads. The Android version uses the installed Android System WebView and needs Android 9 or later with a current WebView and WebGL 2. The portable Windows x64 launcher extracts the bundled game into the current user's local application data folder and opens it with the default HTML browser. Neither edition needs a game server. Checkpoints are local to each device and browser profile.
 
-### Packaging
+## Commander emblem and automatic updates · 0.15.0
 
-Run `npm install`, then `mkdir -p native/work` and `node portable.mjs native/work/game.html`. The offline game omits the two web download links.
+Install 0.15.0 once from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
 
-- For the Android package, regenerate the payload with `node portable.mjs native/work/game.html --android` to include compatibility code for older System WebViews. Android builds use JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS in the build environment. Run `bash native/android/build.sh`. Keep the original signing key private and reuse it for updates.
-- Windows cross-builds use Linux x64, GCC, LLVM 19, LLD with COFF support and Python 3. Render assets/mark.svg as a 256 × 256 PNG at native/work/icon.png. Run `python3 native/windows/build.py`. The EXE is not Authenticode signed.
-- Copy the APK and EXE from native/dist into downloads. Version the download links in index.html with each release. Run `node pages.mjs /tmp/oow-pages` and overlay the resulting HTML, hashed module and CSS on the repository root in the Pages deployment. Keep the assets and downloads directories. The bundled module prevents older cached dependencies from mixing with new releases.
+- Android downloads a newer signed APK into private storage in the background. At the next cold launch it verifies the release signature, file digest, package identity, version and Android signing certificate before using the bundled game. Android can ask for permission to install updates or display a system confirmation. Declining still lets the verified game run. The WebView stays offline on the original save origin.
+- Windows 10/11 x64 checks at launch, downloads a newer verified copy into the user's local OrderOfWar3030 directory and opens it. The original EXE remains a launcher. If the update host is unavailable, it opens the verified cache or bundled game. Windows uses the default browser and requires WebGL 2. The portable EXE has a signed release record and has no Authenticode certificate.
+- Both clients trust the public key in native/release.pub. The 432-byte OOW1 record has four little-endian 32-bit fields (magic, platform 1 or 2, build code, byte count), a 32-byte SHA-256 digest, and a 384-byte RSA PKCS#1 v1.5 SHA-256 signature over the first 48 bytes. Only newer platform-specific builds up to 64 MiB qualify.
+
+### Packaging and publishing
+
+1. Bump package.json and the menu download paths and version in index.html. Set the Android manifest version name, version code (major × 10000 + minor × 100 + patch) and build.sh output name. Keep minor and patch below 100.
+2. Run `npm install` and `bash native/icons.sh` with ImageMagick. The transparent source is assets/commander.png. Keep the monochrome launcher vector aligned when replacing the artwork.
+3. Run `node portable.mjs native/work/game.html --android` and `node portable.mjs native/work/windows.html`. The portable payloads omit the web download links.
+4. Build Android with JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS for the original app signing key and run `bash native/android/build.sh`.
+5. Run `python3 native/windows/build.py` on Linux x64 with GCC, OpenSSL, LLVM 19 and LLD with COFF support. The build embeds ten PNG icon sizes.
+6. Copy the final APK and EXE from native/dist to downloads. Set ORDER_RELEASE_KEY to the path of the matching private RSA key outside the repository, run `node native/release.mjs`, then `node native/release.mjs --verify` and `npm test`. Back up both private keys securely. Never commit private keys or passwords. New keys alone cannot update previous installations.
+7. Publish both downloads, SHA256SUMS.txt, assets and updates/*.oow together with the game. Run `node pages.mjs /tmp/oow-pages` and overlay the resulting HTML, hashed module and CSS on the repository root in the Pages deployment. Preserve the host and repository path used by installed clients.
