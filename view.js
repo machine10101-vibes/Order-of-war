@@ -1,3 +1,4 @@
+import {paintSignals} from './signals.js'
 import {paintCover,inCover} from './tactics.js'
 import { vision, drawLanes } from './flight.js'
 import { Field } from './field.js'
@@ -330,6 +331,18 @@ export class View {
       }
       c.restore()
     }
+    for(const p of game.signals){
+      const [x,y]=this.project(p)
+      const col=p.contested?'#ffa475':p.owner===0?gold:p.owner===1?red:'#ffa1f0'
+      ring(c,x,y,p.radius*s,col,1.65,true)
+      c.save()
+      c.fillStyle=col
+      c.textAlign='center'
+      c.font='bold 13px Raj'
+      const state=p.contested?'CONTESTED':p.owner===0?'LINKED':p.owner===1?'HOSTILE':p.progress?Math.floor(p.progress*25)+'%':'UPLINK'
+      c.fillText(state,x,y-7*s-5)
+      c.restore()
+    }
     for(const p of game.map.cover){
       const [x,y]=this.project(p)
       c.setLineDash([5,4]);ring(c,x,y,p.radius*s,'#83eaa5',1.4,true);c.setLineDash([])
@@ -373,7 +386,7 @@ export class View {
       for (const u of game.teams[0].army) {
         if (!u.d.b) continue
         const range =
-          u.d.range || { 3: 11, 15: vision(u), 16: 17, 17: 15, 18: 22 }[u.d.i]
+          game.reach(u) || { 3: 11, 15: vision(u), 16: 17, 17: 15, 18: 22 }[u.d.i]
         if (!range) continue
         const color = is(u, 13) ? '#b997ff' : u.d.dmg ? '#ffb547' : '#5cdbf7'
         c.setLineDash([8, 5])
@@ -593,7 +606,7 @@ export class View {
       if (sel) {
         ring(c, x, y, r * 1.48, col, 2)
         if (d.range && selection.length === 1)
-          ring(c, x, y, s * d.range, '#ffe5a345')
+          ring(c, x, y, s * game.reach(u), '#ffe5a345')
         let start = [x, y]
         for (const o of u.rally
           ? [u.rally, ...(u.waypoints || [])]
@@ -849,6 +862,7 @@ export class View {
     paintStations(map, game.stations)
     paintHeat(map, game.map.vents)
     paintCover(map,game.map.cover)
+    paintSignals(map,game.signals)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

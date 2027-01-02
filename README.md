@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.7.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.8.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -129,3 +129,13 @@ In **New skirmish**, use **Change map**. The preview and minimap draw from the s
 - Drills now snap to available deposits within 7 m. Shells, bombs, flak and mortar fire now lead moving units. The AI attempts to replace lost production buildings and sends scouts to capture relays.
 
 The tests in `operations.test.js` check resource placement, skirmish outcomes on every map, scan timing, capture and recapture, repeated orders, target leading, AI rebuilding and attack move. The idle-player simulations test reachability. They are not a competitive balance benchmark.
+
+## Signal operations · 0.8.0
+
+- Open a model in **Faction intel** to compare its role across the four factions. Reset, Side and Top set fixed inspection angles. In **Skirmish setup**, open **Mission briefing** for the local approach and faction ability.
+- Press **U** or open **Command**. Bastion's Iron curtain reduces damage by 25% for 18 s. Vesper's Redline rush adds 22% mobility and 35% firing rate for 15 s. Aether's Deep spectrum extends vision by 16 m and weapon and interception reach by 4 m for 20 s. Mire's Hive surge adds 40% production speed and restores 1% health per second to completed assets for 18 s.
+- Command starts full and recharges at 1 point/s after use. Occupy either pink uplink with a ground unit for four uninterrupted seconds within 8 m. Each linked tower adds 1.5 points/s. A contest or departure breaks the link. These objectives do not count toward Control victory.
+- Tactics now includes mobile firing priorities, optional auto-retreat at 30% health (rearms above 65%), and field service for engineers and repair units. Service searches within 55 m. A move or Stop ends the assignment.
+- Redesigned equipment on walkers, aircraft, ground vehicles and structures, with shared components and distinct final geometry. Bastion airframes gain 12% HP and Aether units gain 6 m of sight. Four mobile names changed to avoid duplication with structures. Parallax became Astrolabe, Ripper became Shredder, Scythe became Reaver, and Carapace became Shellback.
+- Corrected stale construction blockers and builders, repeated cancellation refunds, overlong column spacing, sweep visibility under scans and resource rates in the HUD. The economy forecast remains a projection of requested demand.
+- Run `node --test signals.test.js` for the release checks, including distinct names and model positions across 224 assets.

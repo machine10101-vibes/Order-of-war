@@ -1,3 +1,4 @@
+import {signals,paintSignals} from './signals.js'
 import {coverSites,paintCover} from './tactics.js'
 import { airspace, drawLanes } from './flight.js'
 import { theatre, paintTrail, paintCaches } from './routes.js'
@@ -404,13 +405,23 @@ export const maps = plans.map(
         v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
       )
     }
+    const towers=signals(id)
+    // Level each platform and grade the approaches on the same grid used for line of sight.
+    for(const p of towers){
+      const y=height(p.x,p.z)
+      for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
+        const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
+        const j=(p.z+z+14)*209+p.x+x+14
+        grid[j]=y+(grid[j]-y)*a*a*(3-2*a)
+      }
+    }
     const palette = themes[biome]
     return {
       id,
       name,
       biome,
       hint,
-      sky: airspace(id),cover,
+      sky: airspace(id),cover,signals:towers,
       veins,
       relays,
       height,
@@ -468,6 +479,7 @@ export function preview(canvas, m) {
   ctx.scale(4 / 3, 4 / 3)
   drawLanes(ctx, m.sky)
   paintCover(ctx,m.cover)
+  paintSignals(ctx,m.signals)
   for (const p of m.veins) {
     ctx.fillStyle = '#82f9ff'
     ctx.strokeStyle = '#182735'

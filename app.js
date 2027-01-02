@@ -1,3 +1,4 @@
+import {protocols} from './signals.js'
 import {inCover} from './tactics.js'
 import { vision, systems } from './flight.js'
 import { doctrines } from './architecture.js'
@@ -164,7 +165,9 @@ function manual() {
 <h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>
 <h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. Both cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
 <h3 class="gold">19 &nbsp; Faction systems</h3><p>Manage a completed structure to install its faction system once for 120 metal and 250 energy. The upgrade lasts until the structure is destroyed or recycled.</p>
-<h3 class="gold">20 &nbsp; Ground operations</h3><p>Choose Tactics for Grid, Line or Column formation destinations. Brace stops ground combat units and reduces incoming damage by 20%; move, patrol or Stop releases the stance. Engineers can sweep visible wrecks within 75 m. Open Sites (O) to locate green cover emplacements: mobile ground units inside their 7 m radius take 15% less damage. Toggle urgent funding in a queue or in Production priorities to direct scarce resources.</p>`,
+<h3 class="gold">20 &nbsp; Ground operations</h3><p>Choose Tactics for Grid, Line or Column formation destinations. Brace stops ground combat units and reduces incoming damage by 20%; move, patrol or Stop releases the stance. Engineers can sweep visible wrecks within 75 m. Open Sites (O) to locate green cover emplacements: mobile ground units inside their 7 m radius take 15% less damage. Toggle urgent funding in a queue or in Production priorities to direct scarce resources.</p>
+<h3 class="gold">21 &nbsp; Faction command</h3><p>Open Command (U) to activate your faction ability at 100 charge. Hold a pink uplink with ground troops for four uncontested seconds to increase recharge from 1 to 2.5 per second, or 4 with both towers held. Recharge resumes after the ability ends. Enemy AI can use the same system.</p>
+<h3 class="gold">22 &nbsp; Squad automation</h3><p>Open Tactics to choose a target priority, enable auto-retreat at 30% health, or send engineers and repair units to seek damaged allies. Auto-retreat triggers once and rearms after recovery above 65%. A move or Stop order ends field service. Auto-retreat stays enabled until switched off.</p>`,
     true,
     back,
   )
@@ -207,7 +210,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -231,7 +234,7 @@ function mapPicker() {
           ' ' +
           m.vents[0].name +
           ' ' +
-          m.sky.name+' '+m.cover[0].name
+          m.sky.name+' '+m.cover[0].name+' '+m.signals[0].name
         )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
@@ -277,6 +280,7 @@ function setup() {
     'Skirmish setup',
     cards() +
       `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span><span class="laneLabel">${theatre.sky.name} · +35% airspeed</span><span class="coverLabel">${theatre.cover[0].name} · −15% ground damage</span></div><b>Change map ${svg('right')}</b></button></div>
+ <button id="briefing"><b>${protocols[choice].name}</b><span>${protocols[choice].detail}</span><strong>Mission briefing ↗</strong></button>
  <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>3</b> relays</div></div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
@@ -288,6 +292,7 @@ function setup() {
   )
   panel.classList.add('setup')
   preview($('changeMap').querySelector('canvas'), maps[mapId])
+  $('briefing').onclick=briefing
   $('changeMap').onclick = mapPicker
   $('tour').onclick = () => openViewer(books[choice].core, setup)
   pick(setup)
@@ -314,8 +319,8 @@ async function openViewer(d, back) {
   show(
     d.name,
     `<div class="showroom" style="--accent:${factions[f].color}">
- <section><div id="studio">Loading model…</div><div class="modelBar"><button id="spinModel">Rotate</button><button data-zoom="-.15" aria-label="Zoom out">−</button><button data-zoom=".15" aria-label="Zoom in">+</button><small>Drag to orbit</small></div></section>
- <section><small>${factions[f].name} / ${d.role}</small><h3>${d.b ? doctrines[f].label : lines[d.line] + ' / ' + d.gun}</h3><strong>${d.b ? d.trait : factions[f].bonus}</strong><p>${d.b ? d.info + ' · ' + systems[f].join(' — ') : d.speed.toFixed(1) + ' m/s · ' + d.time + ' s training · ' + (d.reload ? (d.dmg / d.reload).toFixed(1) + ' DPS' : d.role)}</p>
+ <section><div id="studio">Loading model…</div><div class="modelBar"><button id="spinModel">Rotate</button><button data-zoom="-.15" aria-label="Zoom out">−</button><button data-zoom=".15" aria-label="Zoom in">+</button><button data-camera="iso">Reset</button><button data-camera="side">Side</button><button data-camera="top">Top</button></div></section>
+ <section><small>${factions[f].name} / ${d.role}</small><h3>${d.b ? doctrines[f].label : lines[d.line] + ' / ' + d.gun}</h3><strong>${d.trait}</strong><p>${d.b ? d.info + ' · ' + systems[f].join(' — ') : d.speed.toFixed(1) + ' m/s · ' + d.time + ' s training · ' + (d.reload ? (d.dmg / d.reload).toFixed(1) + ' DPS' : d.role)}</p>
  <div class="specs">${[
    ['Health', d.hp],
    ['Sight', d.vision + ' m'],
@@ -326,12 +331,13 @@ async function openViewer(d, back) {
  ]
    .map(([n, k]) => `<div><small>${n}</small><b>${k}</b></div>`)
    .join('')}</div>
- <div class="modelBar"><button id="prevDesign">‹ Prev</button><small>${i + 1} / ${all.length}</small><button id="nextDesign">Next ›</button></div>
+ <button id="compareDesign">Compare factions ↗</button><div class="modelBar"><button id="prevDesign">‹ Prev</button><small>${i + 1} / ${all.length}</small><button id="nextDesign">Next ›</button></div>
  </section></div><div id="designs">${factions.map((v, j) => `<button data-brand="${j}" style="--accent:${v.color}" class="${j === f ? 'active' : ''}">${v.name}</button>`).join('')}</div>`,
     false,
     back,
   )
   panel.classList.add('designPanel')
+  $('compareDesign').onclick=()=>compareAssets(d,back)
   $('prevDesign').onclick = () =>
     openViewer(all[(i + all.length - 1) % all.length], back)
   $('nextDesign').onclick = () => openViewer(all[(i + 1) % all.length], back)
@@ -397,6 +403,76 @@ function retire(u) {
     } else manage(u)
   }
 }
+function compareAssets(d,back){
+  const peers=books.map(book=>d.b?(book.buildings[d.i]??book.core):book.units[d.i])
+  const fields=[
+    ['Hull',a=>a.hp],['Sight',a=>a.vision,' m'],['Range',a=>a.range,' m'],
+    ['DPS',a=>a.reload?a.dmg/a.reload:0],['Speed',a=>a.speed,' m/s'],
+    ['Metal',a=>a.m,'',true],['Energy',a=>a.e,'',true],
+    ['Base time',a=>a.time,' s',true],
+  ].filter(([,read])=>peers.some(a=>read(a)))
+  show('Compare factions',`<div class="compareRole"><b>${d.role}</b><span>Highlighted values lead this comparison</span></div>
+    <div class="compareGrid">${peers.map(a=>{
+      const f=factions[a.f]
+      return `<section class="compareCard" style="--accent:${f.color}">
+        <small>${f.name}</small><h3>${a.name}</h3>
+        ${a.i===20&&a.b?'<div class="coreSwatch">'+f.style+'</div>':thumb(a)}
+        ${fields.map(([label,read,suffix='',low])=>{
+          const v=read(a),values=peers.map(read),best=(low?Math.min:Math.max)(...values)
+          return `<div class="compareStat"><span>${label}</span><b class="${v===best&&Math.min(...values)!==Math.max(...values)?'leads':''}">${v?+v.toFixed(2)+suffix:'—'}</b></div>`
+        }).join('')}
+        <p>${a.trait}</p><button data-inspect="${a.f}">Inspect 3D</button></section>`
+    }).join('')}</div><small>Base times exclude production boosts. DPS shows direct damage per second.</small>`,false,()=>openViewer(d,back))
+  for(const b of panel.querySelectorAll('[data-inspect]'))b.onclick=()=>openViewer(peers[+b.dataset.inspect],back)
+}
+function briefing(){
+  const m=maps[mapId],p=m.signals[0],f=factions[choice],ability=protocols[choice]
+  show('Mission briefing',`<div class="missionGrid" style="--accent:${f.color}"><canvas id="briefChart"></canvas>
+    <section><small>${m.biome} / ${mode==='control'?'Relay control':'Nexus destruction'}</small>
+    <h3>${m.name}</h3><p>${m.hint}</p>
+    <div class="briefItem"><b>${p.name} · 2 uplinks</b><p>${p.tip} Hold an uplink for four seconds with an uncontested ground unit to accelerate command recharge.</p></div>
+    <div class="briefItem"><b>${f.name} / ${ability.name}</b><p>${ability.detail} Lasts ${ability.duration} seconds.</p></div>
+    <div class="briefItem"><b>${m.route.name}</b><p>${m.route.tip} Ground units on marked roads gain 28% speed.</p></div>
+    <div class="commands"><button id="briefMap">Change map</button><button class="primary" id="briefBack">Back to setup</button></div></section></div>`,false,setup)
+  preview($('briefChart'),m)
+  $('briefMap').onclick=mapPicker
+  $('briefBack').onclick=setup
+}
+function protocolBoard(){
+  const s=game.teams[0],ability=protocols[s.f],f=factions[s.f]
+  const remaining=Math.ceil(s.until-game.clock),rate=1+1.5*s.uplinks
+  const ready=remaining<=0&&s.charge>=100
+  dashboard('Faction command',`<section class="ability" style="--accent:${f.color}">
+    <small>${f.name} / ${ability.duration} s</small><h3>${ability.name}</h3>
+    <p>${ability.detail}</p>
+    <div class="chargeLine"><b>${remaining>0?'Active · '+remaining+'s':ready?'Ready':Math.ceil((100-s.charge)/rate)+'s until ready'}</b><span>${Math.floor(s.charge)} / 100</span></div>
+    <progress value="${s.charge}" max="100"></progress>
+    <button id="activate" class="primary" ${ready?'':'disabled'}>Activate ${ability.name}</button>
+    </section><div class="uplinkHeading"><b>Signal uplinks</b><small>${s.uplinks}/2 held · +${rate}/s while recharging</small></div>
+    <p>Keep a ground unit within 8 m for four seconds. Each uncontested uplink adds 1.5 charge per second. Leaving or contesting the zone breaks the link.</p>
+    <div class="objectiveList">${game.signals.map((p,i)=>`<button data-link="${i}"><i style="background:#ef9be6"></i><span><b>${p.name} ${i+1}</b><small>${signalStatus(p)}</small></span><strong>${p.x}, ${p.z} ↗</strong></button>`).join('')}</div>`)
+  $('activate').onclick=()=>{
+    if(game.activate(0)){
+      panel.close()
+      hud()
+      notice(ability.name+' active · '+ability.duration+'s')
+      sound(410,.23,.045,850)
+    }
+  }
+  for(const b of panel.querySelectorAll('[data-link]'))b.onclick=()=>{
+    const p=game.signals[+b.dataset.link]
+    panel.close()
+    $('play').classList.remove('enlarged')
+    view.moveto(p.x,p.z)
+  }
+}
+function signalStatus(p){
+  if(p.contested)return 'Contested'
+  if(p.owner!==null)return p.owner?'Enemy uplink':'Linked'
+  if(p.progress)return (p.claim?'Enemy':'Friendly')+' · '+Math.floor(p.progress*25)+'%'
+  return 'Neutral uplink'
+}
+
 function tacticalBoard(){
  const list=selection.filter(u=>!u.d.b&&u.hp>0),s=game.teams[0],ground=list.filter(u=>!u.d.air&&u.d.dmg),workers=list.filter(u=>u.d.gun==='build')
  const form=s.formation||'Grid'
@@ -404,7 +480,23 @@ function tacticalBoard(){
  <section class="tacticsGrid">${['Grid','Line','Column'].map((n,i)=>`<button data-formation="${n}" class="${form===n?'on':''}"><span class="formationDiagram shape${i}">${'<i></i>'.repeat(6)}</span><b>${n}</b><small>${['Compact advance','Wide firing front','Narrow passage'][i]}</small></button>`).join('')}</section>
  <div class="wingRow"><span><b>Brace</b><small>Hold position with 20% less incoming damage. Movement orders release the stance.</small></span><button id="brace" ${ground.length?'':'disabled'}>${ground.length&&ground.every(v=>v.braced)?'Release':'Brace'}</button></div>
  <div class="wingRow"><span><b>Salvage sweep</b><small>Engineers seek visible wrecks within 75 m and recover metal. A movement order or Stop cancels it.</small></span><button id="sweep" ${workers.length?'':'disabled'}>Sweep</button></div>
+ <div class="wingRow"><span><b>Target priority</b><small>Applies to armed units. Direct attack orders take precedence.</small></span>
+ <select id="focusMode" aria-label="Target priority" ${list.some(u=>u.d.dmg)?'':'disabled'}><option value="-1" disabled>Mixed priorities</option>${priorities.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></div>
+ <div class="wingRow"><span><b>Auto-retreat</b><small>Fall back to repairs at 30% health. Rearms above 65%.</small></span><button id="fallback">${list.every(u=>u.fallback)?'Enabled':'Enable'}</button></div>
+ ${list.some(u=>['repair','build'].includes(u.d.gun))?`<div class="wingRow"><span><b>Field service</b><small>Repair units seek damaged allies within 55 m. Move or Stop ends the assignment.</small></span><button id="service">${list.filter(v=>['repair','build'].includes(v.d.gun)).every(v=>v.service)?'End service':'Start service'}</button></div>`:''}
  <small>Green cover sites reduce incoming ground-unit damage by another 15%.</small>`)
+ const armed=list.filter(u=>u.d.dmg)
+ $('focusMode').value=armed.length&&armed.every(v=>v.priority===armed[0].priority)?armed[0].priority:-1
+ $('focusMode').onchange=()=>{game.mobilePolicy(armed,'focus',+$('focusMode').value);hud()}
+ $('fallback').classList.toggle('on',list.every(v=>v.fallback))
+ $('fallback').onclick=()=>{game.mobilePolicy(list,'fallback',!list.every(v=>v.fallback));tacticalBoard();hud()}
+ if($('service'))$('service').onclick=()=>{
+   const active=list.filter(v=>['repair','build'].includes(v.d.gun)).every(v=>v.service)
+   game.mobilePolicy(list,'service',!active)
+   panel.close()
+   notice(active?'Field service stopped':'Field service active')
+   hud()
+ }
  for(const b of panel.querySelectorAll('[data-formation]'))b.onclick=()=>{game.setFormation(0,b.dataset.formation);tacticalBoard();hud()}
  $('brace').onclick=()=>{game.brace(ground,!ground.every(v=>v.braced));panel.close();hud();notice(ground.every(v=>v.braced)?'Braced in position':'Brace released')}
  $('sweep').onclick=()=>{game.salvage(workers);panel.close();choose(workers);notice('Salvage sweep active')}
@@ -412,6 +504,7 @@ function tacticalBoard(){
 function objectiveBoard(){
  const m=game.map
  const rows=[
+  ...game.signals.map((p,i)=>({p,name:p.name+' '+(i+1),sub:signalStatus(p),color:'#ffa1f0'})),
   ...game.relays.map((p,i)=>({p,name:'Relay '+(i+1),sub:p.owner===null?'Neutral':p.owner===0?'Friendly':'Hostile',color:p.owner===0?'#ffcf71':p.owner===1?'#ff8476':'#c6d5db'})),
   ...m.cover.map((p,i)=>({p,name:p.name+' '+(i+1),sub:'Ground cover · −15% damage',color:'#92ecac'})),
   ...game.stations.map((p,i)=>({p,name:p.landmark+' '+(i+1),sub:p.type+' station',color:'#cfa8ff'})),
@@ -724,7 +817,7 @@ async function start() {
   $('top').innerHTML =
     `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
   $('toolsField').innerHTML =
-    `<button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Defense and support coverage (C)">Grid</button><button id="sites" title="Battlefield objectives (O)">Sites</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
+    `<button id="protocol" title="Faction command (U)" style="--accent:${factions[choice].color}">Command</button><button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Defense and support coverage (C)">Grid</button><button id="sites" title="Battlefield objectives (O)">Sites</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
   for (const id of ['metal', 'energy', 'count']) {
     const el = $(id).parentElement
     el.tabIndex = 0
@@ -741,6 +834,7 @@ async function start() {
     }
   }
   $('facilities').onclick = () => directory()
+  $('protocol').onclick=protocolBoard
   $('sites').onclick=objectiveBoard
   $('coverage').onclick = () => {
     view.coverage = !view.coverage
@@ -924,8 +1018,8 @@ function hud() {
     const rate = Math.round(d || 0)
     return `<small>${label} <em>/ ${max}</em></small><div>${Math.floor(n)} <small class="${rate < 0 ? 'red' : 'gain'}">${rate >= 0 ? '+' : ''}${rate}/s</small></div><i style="--pct:${Math.min(100, (100 * n) / max)}%"></i>`
   }
-  $('metal').innerHTML = meter(s.m, s.dm ?? s.mi, s.cap, 'Metal')
-  $('energy').innerHTML = meter(s.e, s.de ?? s.ei, s.cap * 2, 'Energy')
+  $('metal').innerHTML = meter(s.m, s.actualM ?? s.mi, s.cap, 'Metal')
+  $('energy').innerHTML = meter(s.e, s.actualE ?? s.ei, s.cap * 2, 'Energy')
   if (game.mode !== 'control')
     $('held').textContent = 'Relays ' + s.owned + '/3'
   if (game.mode === 'control')
@@ -939,6 +1033,10 @@ function hud() {
       ' / 90 s &nbsp; <span id="held">Relays ' +
       s.owned +
       '/3</span>'
+  const active=s.until>game.clock
+  $('protocol').textContent=active?protocols[s.f].name+' '+Math.ceil(s.until-game.clock)+'s':'Command '+Math.floor(s.charge)+'%'
+  $('protocol').style.setProperty('--charge',(active?100*(s.until-game.clock)/protocols[s.f].duration:s.charge)+'%')
+  $('protocol').classList.toggle('active',active)
   const wait = Math.ceil(s.strikeAt - game.clock)
   $('strike').textContent =
     wait > 0
@@ -1219,7 +1317,7 @@ function hud() {
     $('stop').onclick = () => {
       for (const a of selection) {
         a.orders = []
-        a.braced=a.salvage=false
+        a.braced=a.salvage=a.service=false
         a.rally = null
         a.waypoints = []
       }
@@ -1332,8 +1430,8 @@ function hud() {
         ' · +' +
         u.rank * 10 +
         '% damage · ' +
-        Math.round(d.range) +
-        ' m reach'+(u.braced?' · Braced':'')+(u.salvage?' · Salvage sweep':'')+(inCover(game.map,u)?' · In cover':'')
+        Math.round(game.reach(u)) +
+        ' m reach'+(u.braced?' · Braced':'')+(u.salvage?' · Salvage sweep':'')+(u.service?' · Field service':'')+(u.fallback?' · Auto-retreat':'')+(inCover(game.map,u)?' · In cover':'')
   }
   if (u && d?.b && !u.site && !factory(u) && !is(u, 20) && !place) {
     const hint = $('orders').querySelector('.hint')
@@ -1537,6 +1635,7 @@ window.onkeydown = (e) => {
   if (!e.repeat && e.code === 'KeyP') $('plan').click()
   if (!e.repeat && e.code === 'KeyM') $('expand').click()
   if (!e.repeat && e.code === 'KeyB') $('facilities').click()
+  if(!e.repeat&&e.code==='KeyU')protocolBoard()
   if(!e.repeat&&e.code==='KeyO')objectiveBoard()
   if (!e.repeat && e.code === 'KeyC') $('coverage').click()
   if (e.code === 'KeyF') $('attack')?.click()

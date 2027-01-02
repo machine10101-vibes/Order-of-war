@@ -738,7 +738,7 @@ progress {
 }
 .thumb {
   display: block;
-  background-image: url(assets/atlas.webp?v=070);
+  background-image: url(assets/atlas.webp?v=080);
   background-size: 1100% 2000%;
   width: 49px;
   height: 49px;
@@ -2408,3 +2408,70 @@ td .thumb {
 .intelSearch{display:flex;align-items:center;gap:8px;margin:9px 0}
 .intelSearch input{flex:1;min-width:0;padding:9px;background:#101a22;color:#edf6ff;border:1px solid #445560;font:inherit}
 @media(max-width:600px){.formationDiagram{transform:scale(.85)}.tacticsGrid b{font-size:15px}.objectiveList button,.fundRow{font-size:14px;padding:6px}.fundRow .thumb{width:35px;height:35px}.fundRow button{font-size:13px}}
+
+/* Signal operations */
+#briefing,.compareRole,.chargeLine,.uplinkHeading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+#briefing {
+  width:100%;padding:11px 16px;background:linear-gradient(105deg,#332133,#151a23 72%);
+  border:1px solid #805776;margin:0 0 12px;letter-spacing:0;text-transform:none;
+  white-space:normal;text-align:left;font:16px Raj
+}
+#briefing b,.briefItem:first-of-type b{color:#ffadee}
+#briefing strong {color:var(--gold);margin-left:auto}
+#briefing b,#briefing strong{flex-shrink:0}
+#briefing:hover,#briefing:focus-visible{border-color:#ffc5f0}
+.missionGrid{display:grid;grid-template-columns:1fr 1.12fr;align-items:center;gap:26px}
+.missionGrid canvas{width:100%;image-rendering:auto;border:1px solid #748594}
+.missionGrid h3,.ability h3{font:34px Barlow;letter-spacing:1px;text-transform:uppercase;margin:6px 0}
+.missionGrid p,.ability p,.compareCard p{margin:5px 0 9px;line-height:1.35}
+.briefItem{border-top:1px solid #40505b;padding:11px 0 4px}
+.briefItem b,.ability h3,.compareCard h3{color:var(--accent)}
+.compareRole {margin-bottom:18px;color:#adc0cb}
+.compareRole b{font:23px Barlow;text-transform:uppercase;color:white}
+.compareGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.compareCard{padding:16px;border-top:3px solid var(--accent);background:linear-gradient(#202e38,#0e151c);display:flex;flex-direction:column}
+.compareCard h3{font:25px Barlow;letter-spacing:.6px;text-transform:uppercase;margin:6px 0 0}
+.compareCard .thumb,.coreSwatch {height:clamp(80px,16dvh,156px);width:clamp(80px,16dvh,156px);max-width:100%;margin:2px auto 9px}
+.coreSwatch{display:grid;place-items:center;color:var(--accent);font:22px Barlow;text-align:center}
+.compareStat {display:flex;justify-content:space-between;gap:5px;padding:6px 0;border-bottom:1px solid #354452;font:15px Raj;font-variant-numeric:tabular-nums}
+.compareStat span{color:#acbcc9}
+.compareStat .leads{color:#81edaa}
+.compareCard p {font:15px Raj;line-height:1.35;text-transform:none;margin:13px 0 16px}
+.compareCard button{margin-top:auto;justify-content:center;font-size:15px;border-color:var(--accent);color:var(--accent)}
+#compareDesign{width:100%;font-size:16px;justify-content:center;margin:13px 0 0;color:var(--accent);border-color:var(--accent)}
+#toolsField #protocol{position:relative;color:var(--accent);border-color:var(--accent);white-space:nowrap}
+#protocol::after{content:"";height:3px;bottom:0;left:0;background:var(--accent);width:var(--charge,100%);position:absolute}
+#toolsField #protocol.active{background:#23313e}
+.ability{padding:19px;background:linear-gradient(110deg,#27333f,#10181f);border-left:3px solid var(--accent)}
+.ability progress{accent-color:var(--accent);width:100%;height:12px;margin:6px 0 13px}
+.ability button{width:100%;justify-content:center;font-size:18px}
+.uplinkHeading{margin:20px 0 5px;color:#ffadee}
+#focusMode{max-width:45%}
+.legend{flex-wrap:wrap;gap:6px 16px}
+#toolsField{max-width:min(100%,calc(100vw - 20px));overflow-x:auto;scrollbar-width:thin}
+#toolsField button{flex-shrink:0}
+#toolsField::-webkit-scrollbar{height:3px}
+#toolsField::-webkit-scrollbar-thumb{background:#637584}
+@media(max-width:960px){
+ .compareGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .compareCard{padding:10px}
+ .missionGrid{gap:15px}
+ .missionGrid h3,.ability h3{font-size:27px}
+ #toolsField button{padding:5px 7px}
+ .compareCard .thumb {width:92px;height:92px}
+}
+@media(max-width:640px){
+ .missionGrid{grid-template-columns:1fr}
+ .missionGrid canvas{width:min(65vw,285px);margin:auto}
+ .compareStat{font-size:13px}
+ .compareCard h3{font-size:20px}
+ .compareCard button,.compareCard p{font-size:13px}
+ .compareGrid{gap:7px}
+ .compareRole span{font-size:13px}
+ #briefing{padding:8px 10px;gap:5px;font-size:14px;flex-wrap:wrap}
+ #briefing span{order:3;width:100%}
+ .ability{padding:12px}
+ #toolsField button{padding:4px 6px}
+}
