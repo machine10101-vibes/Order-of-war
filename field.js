@@ -135,7 +135,7 @@ export class Field {
     }
     this.fixed = [this.blocks.count, this.light.count]
   }
-  update(game) {
+  update(game, intel=true) {
     const { blocks, light, debris, marks } = this
     if (!this.fixed || this.map !== game.map) {
       this.map = game.map
@@ -143,122 +143,126 @@ export class Field {
     }
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
-    drawGates(this,game)
-    drawRecon(this,game)
-    // Segmented rearming platform with direction lights and paired loading arms.
-    for(const p of game.pads){
-      const {x,z}=p,y=game.map.height(x,z)
-      const tint=p.contested?0xff9460:(colors[p.team]??0x51fbe3)
-      this.part(marks,0x1b2630,x,y+.09,z,3.11,6,3.11)
-      this.part(marks,0x475763,x,y+.22,z,2.44,3,2.44)
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6
-        this.part(light,i<12*p.loading?0xffffff:tint,x+Math.sin(a)*2.69,y+.25,z+Math.cos(a)*2.69,1.08,.11,.14,a)
-      }
-      for(let j=-1;j<=1;j++)this.part(light,tint,x+j*.65,y+.31,z,.32,.062,2.44)
-      for(const a of [-1,1]){
-        const X=x+a*3.3
-        this.part(blocks,0x20262d,X,y+.9,z,.92,2.24,2.43)
-        this.part(blocks,0x82939b,X,y+2,z,.97,.31,2.52)
-        for(let j=-1;j<=1;j++){
-          const Y=y+2.41+.22*Math.sin(game.clock*3+j)
-          this.part(blocks,0x303b44,X,Y,z+j*.75,.54,.86,.53)
-          this.part(light,tint,X,Y+.43,z+j*.75,.48,.12,.47)
+    const show=intel || game.mode!=='nexus'
+    if(!show)blocks.count=light.count=0
+    if(show){
+      drawGates(this,game)
+      drawRecon(this,game)
+      // Segmented rearming platform with direction lights and paired loading arms.
+      for(const p of game.pads){
+        const {x,z}=p,y=game.map.height(x,z)
+        const tint=p.contested?0xff9460:(colors[p.team]??0x51fbe3)
+        this.part(marks,0x1b2630,x,y+.09,z,3.11,6,3.11)
+        this.part(marks,0x475763,x,y+.22,z,2.44,3,2.44)
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6
+          this.part(light,i<12*p.loading?0xffffff:tint,x+Math.sin(a)*2.69,y+.25,z+Math.cos(a)*2.69,1.08,.11,.14,a)
+        }
+        for(let j=-1;j<=1;j++)this.part(light,tint,x+j*.65,y+.31,z,.32,.062,2.44)
+        for(const a of [-1,1]){
+          const X=x+a*3.3
+          this.part(blocks,0x20262d,X,y+.9,z,.92,2.24,2.43)
+          this.part(blocks,0x82939b,X,y+2,z,.97,.31,2.52)
+          for(let j=-1;j<=1;j++){
+            const Y=y+2.41+.22*Math.sin(game.clock*3+j)
+            this.part(blocks,0x303b44,X,Y,z+j*.75,.54,.86,.53)
+            this.part(light,tint,X,Y+.43,z+j*.75,.48,.12,.47)
+          }
         }
       }
-    }
-    // Signal arrays use a rotating upper cage and fixed, terrain-anchored feet.
-    for(const p of game.signals) {
-      const {x,z,arms}=p,y=game.map.height(x,z)
-      const lightColor=p.contested?0xff8f54:(colors[p.owner]??0xfa91ea)
-      this.part(marks,0x232733,x,y+.09,z,2.8,5,2.8)
-      this.part(blocks,0x303341,x,y+2.24,z,.56,4.4,.56)
-      this.part(light,lightColor,x,y+4.9,z,.7,.7,.7,game.clock,.7854)
-      for(let j=0;j<arms;j++){
-        const a=j*2*Math.PI/arms,b=a+game.clock*.52
-        const X=x+Math.sin(a)*1.83,Z=z+Math.cos(a)*1.83
-        this.part(blocks,0x505768,X,y+1.12,Z,.74,2.18,.75,a)
-        this.part(light,lightColor,X,y+2.25,Z,.6,.16,.58,a)
-        this.part(blocks,0x9ba8b3,x+Math.sin(b)*1.34,y+3.57,z+Math.cos(b)*1.34,.48,1.81,.4,b,.29)
-        this.part(light,lightColor,x+Math.sin(b)*1.34,y+4.47,z+Math.cos(b)*1.34,.43,.12,.45,b)
-        this.part(blocks,0x6c7c8c,x+Math.sin(b)*.76,y+2.91,z+Math.cos(b)*.76,.21,.23,1.54,b)
+      // Signal arrays use a rotating upper cage and fixed, terrain-anchored feet.
+      for(const p of game.signals) {
+        const {x,z,arms}=p,y=game.map.height(x,z)
+        const lightColor=p.contested?0xff8f54:(colors[p.owner]??0xfa91ea)
+        this.part(marks,0x232733,x,y+.09,z,2.8,5,2.8)
+        this.part(blocks,0x303341,x,y+2.24,z,.56,4.4,.56)
+        this.part(light,lightColor,x,y+4.9,z,.7,.7,.7,game.clock,.7854)
+        for(let j=0;j<arms;j++){
+          const a=j*2*Math.PI/arms,b=a+game.clock*.52
+          const X=x+Math.sin(a)*1.83,Z=z+Math.cos(a)*1.83
+          this.part(blocks,0x505768,X,y+1.12,Z,.74,2.18,.75,a)
+          this.part(light,lightColor,X,y+2.25,Z,.6,.16,.58,a)
+          this.part(blocks,0x9ba8b3,x+Math.sin(b)*1.34,y+3.57,z+Math.cos(b)*1.34,.48,1.81,.4,b,.29)
+          this.part(light,lightColor,x+Math.sin(b)*1.34,y+4.47,z+Math.cos(b)*1.34,.43,.12,.45,b)
+          this.part(blocks,0x6c7c8c,x+Math.sin(b)*.76,y+2.91,z+Math.cos(b)*.76,.21,.23,1.54,b)
+        }
       }
-    }
-    // Signal crowns rotate around each relay. Ownership changes the indicator color.
-    tower(this,game)
-    for (const p of game.relays) {
-      if(p===game.relays[0])continue
-      const { x, z } = p,
-        y = this.map.height(x, z)
-      const tint = colors[p.owner]??0x98ebff
-      for (let j = 0; j < 12; j++) {
-        const a = (j * Math.PI) / 6,
-          dx = Math.sin(a),
-          dz = Math.cos(a)
-        this.part(
-          blocks,
-          0x455364,
-          x + dx * 2.3,
-          y + 0.3,
-          z + dz * 2.3,
-          1.1,
-          0.48,
-          0.6,
-          a,
-        )
+      // Signal crowns rotate around each relay. Ownership changes the indicator color.
+      tower(this,game)
+      for (const p of game.relays) {
+        if(p===game.relays[0])continue
+        const { x, z } = p,
+          y = this.map.height(x, z)
+        const tint = colors[p.owner]??0x98ebff
+        for (let j = 0; j < 12; j++) {
+          const a = (j * Math.PI) / 6,
+            dx = Math.sin(a),
+            dz = Math.cos(a)
+          this.part(
+            blocks,
+            0x455364,
+            x + dx * 2.3,
+            y + 0.3,
+            z + dz * 2.3,
+            1.1,
+            0.48,
+            0.6,
+            a,
+          )
+          this.part(
+            light,
+            tint,
+            x + dx * 2.32,
+            y + 0.56,
+            z + dz * 2.32,
+            0.83,
+            0.06,
+            0.17,
+            a,
+          )
+          this.part(
+            blocks,
+            0x202934,
+            x + dx * 1.2,
+            y + 2.7,
+            z + dz * 1.2,
+            0.57,
+            0.27,
+            0.4,
+            a,
+          )
+          this.part(
+            light,
+            tint,
+            x + dx * 1.2,
+            y + 2.88,
+            z + dz * 1.2,
+            0.51,
+            0.08,
+            0.26,
+            a,
+          )
+          if (j % 3 === 0) {
+            const b = a + game.clock * 0.85,
+              X = x + Math.sin(b) * 1.63,
+              Z = z + Math.cos(b) * 1.63
+            this.part(blocks, 0x8d99a8, X, y + 3.24, Z, 0.45, 1.6, 0.34, b, 0.34)
+            this.part(light, tint, X, y + 4.06, Z, 0.38, 0.14, 0.35, b)
+          }
+        }
         this.part(
           light,
           tint,
-          x + dx * 2.32,
-          y + 0.56,
-          z + dz * 2.32,
-          0.83,
-          0.06,
-          0.17,
-          a,
+          x,
+          y + 4.8 + 0.2 * Math.sin(game.clock * 2),
+          z,
+          0.9,
+          0.9,
+          0.9,
+          game.clock,
+          0.785,
         )
-        this.part(
-          blocks,
-          0x202934,
-          x + dx * 1.2,
-          y + 2.7,
-          z + dz * 1.2,
-          0.57,
-          0.27,
-          0.4,
-          a,
-        )
-        this.part(
-          light,
-          tint,
-          x + dx * 1.2,
-          y + 2.88,
-          z + dz * 1.2,
-          0.51,
-          0.08,
-          0.26,
-          a,
-        )
-        if (j % 3 === 0) {
-          const b = a + game.clock * 0.85,
-            X = x + Math.sin(b) * 1.63,
-            Z = z + Math.cos(b) * 1.63
-          this.part(blocks, 0x8d99a8, X, y + 3.24, Z, 0.45, 1.6, 0.34, b, 0.34)
-          this.part(light, tint, X, y + 4.06, Z, 0.38, 0.14, 0.35, b)
-        }
       }
-      this.part(
-        light,
-        tint,
-        x,
-        y + 4.8 + 0.2 * Math.sin(game.clock * 2),
-        z,
-        0.9,
-        0.9,
-        0.9,
-        game.clock,
-        0.785,
-      )
     }
     // Basalt fumaroles remain visible through the fog, just like ore sites.
     for (const p of game.map.vents) {
@@ -342,7 +346,7 @@ export class Field {
           )
       }
     }
-    for (const p of game.stations) {
+    if(show)for (const p of game.stations) {
       const { x, z, type } = p,
         y = this.map.height(x, z)
       const tint = colors[p.owner]??0xd790ff

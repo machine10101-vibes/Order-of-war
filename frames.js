@@ -34,7 +34,7 @@ export function frame(g,t){
   const shots=g.shots.filter(q=>visible(q.u)&&visible(q.v)).map(q=>({...q,u:q.u.id,v:q.v.id}))
   return {op:'frame',clock:g.clock,mode:g.mode,map:g.map.id,level:g.level,slots:ids.map(i=>g.slots[i]),
     teams,units,shots,relays:sites(g.relays),stations:sites(g.stations),pads:sites(g.pads),signals:sites(g.signals),
-    posts:sites(g.posts),caches:g.caches.map(c=>({...c,by:local(c.by)})),
+    stoneHP:g.outcrops.map(v=>Math.ceil(v.hp)),posts:sites(g.posts),caches:g.caches.map(c=>({...c,by:local(c.by)})),
     strikes:g.strikes.map(p=>({...p,t:local(p.t)})),scrap:g.scrap.filter(obs),fx:g.fx.filter(obs),
     end:g.teams[t].out&&g.end===null?-1:local(g.end),reason:g.teams[t].out?'Nexus destroyed':g.reason}
 }
@@ -85,6 +85,7 @@ export function applyFrame(g,f){
     for(const p of f.strikes)if(p.t&&!g.strikes.some(q=>q.x===p.x&&q.z===p.z))g.alert('Incoming strike',p,true)
   }
   for(const key of ['clock','end','reason','strikes','scrap','fx','posts','signals','stations','pads','caches','relays'])g[key]=f[key]
+  g.outcrops=(f.stoneHP||[]).map((hp,i)=>({...g.map.outcrops[i],hp}))
   g.shots=f.shots.map(q=>({...q,u:next.get(q.u),v:next.get(q.v)})).filter(q=>q.u&&q.v)
   g.alerts=(g.alerts||[]).filter(a=>a.until>g.clock)
   remember(g)

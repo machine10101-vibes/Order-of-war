@@ -131,6 +131,19 @@ export function expand(src){
     lanes.push([point(56,304),point(46,191+bend),point(125+bend,100),point(215,58),point(304,56)])
   }
   m.sky={name:src.sky.name,lanes,contains:p=>lanes.some(line=>line.some((v,i)=>i>0&&segmentDistance(p,line[i-1],v)<=6))}
+  // Rotationally matched breakable seams. Keep deposits, objective footprints,
+  // deployment areas and supply routes open for all four spawn choices.
+  m.outcrops=[]
+  const reserved=[...bases,...m.veins,...m.vents,...m.pads,...m.gates,...m.posts,
+    ...m.signals,...m.stations,...m.relays,...m.cover,...m.clearings,...caches]
+  for(let j=0;j<100&&m.outcrops.length<32;j++){
+    const x=20+(j*47+id*13)%137,z=196+(j*31+id*17)%143
+    const group=orbit(x,z,{r:2.6+(j%3)*.42})
+    if(group.some(p=>reserved.some(v=>Math.hypot(v.x-p.x,v.z-p.z)<(bases.includes(v)?35:13))||
+      m.outcrops.some(v=>Math.hypot(v.x-p.x,v.z-p.z)<23)||
+      spurs.some(([a,b])=>segmentDistance(p,a,b)<9)))continue
+    m.outcrops.push(...group)
+  }
   let roadDistance
   m.route={...src.route,caches,points:[...trails[0],...trails[1].slice(0,-1).reverse()],spurs,
     offset:(x,z)=>(roadDistance??=roads(spurs))(x,z)}

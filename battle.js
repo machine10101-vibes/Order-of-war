@@ -8,6 +8,7 @@ import { segmentDistance, vision } from './flight.js'
 import { turn,positions } from './frontier.js'
 import { maps,frontiers } from './maps.js'
 import { books, oxygen, BIODOME } from './catalog.js'
+export const GRID = 2, BUILD_RADIUS = 32
 export const size = 180,
   clamp = (x, a = 0, b = size) => Math.min(b, Math.max(a, x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -76,6 +77,7 @@ export class Battle {
     this.shots = []
     this.fx = []
     this.scrap = []
+    this.outcrops = (this.map.outcrops||[]).map(p=>({...p,hp:120}))
     this.end = null
     this.nextWave = [135, 85, 52][level]
     this.brain = 4
@@ -548,6 +550,7 @@ export class Battle {
     }
     for (const q of this.strikes) {
       if (q.at > this.clock || this.teams[q.t].out) continue
+      this.fracture(q,10,120)
       this.effect('blast', { ...q, d: { r: 3.6 } }, 1.2)
       for (const u of this.all) {
         const r = dist(u, q)
@@ -595,7 +598,9 @@ export class Battle {
     return true
   }
   snap(d, p) {
-    if (!p || !d.b || ![5, 7].includes(d.i)) return p
+    if (!p || !d.b) return p
+    const grid={x:Math.round(p.x/GRID)*GRID,z:Math.round(p.z/GRID)*GRID}
+    if (![5,7].includes(d.i)) return grid
     const resources = d.i === 5 ? this.map.veins : this.map.vents
     const free = (v) =>
       !this.all.some(
@@ -604,12 +609,14 @@ export class Battle {
     return (
       nearest(resources, p, 7, free) ||
       nearest(resources, p, 5, () => true) ||
-      p
+      grid
     )
   }
   siteError(t, d, p) {
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Outside the battlefield'
+    if (Math.min(p.x,p.z,this.size-p.x,this.size-p.z)<0) return 'Outside the battlefield'
     p = this.snap(d,p)
+    if (this.outcrops.some(v=>v.hp>0 && dist(v,p)<v.r+d.r+.6)) return 'Clear rock with an engineer'
     if(this.posts.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the watchpost clear'
     if(this.map.gates.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the gate clear'
     if (!p || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < d.r + 1)
@@ -629,23 +636,21 @@ export class Battle {
 
     if (this.all.some((u) => u.hp > 0 && !u.d.air && dist(u, p) < u.d.r + d.r + 0.6))
       return 'Site obstructed'
-    if (this.forwardSite(t, d, p)) return ''
-    if (
-      !this.teams[t].army.some(
-        (u) =>
-          ready(u) && (is(u, 20) || u.d.gun === 'build') &&
-          dist(u, p) <= (is(u, 20) ? 32 : 19),
-      )
-    )
-      return 'Move an engineer closer'
+    if (!this.anchor(t,p)) return 'Build within '+BUILD_RADIUS+' m of a building'
     return ''
   }
-  forwardSite(t, d, p) {
-    return (
-      d.b &&
-      ((d.i >= 10 && d.i <= 14) || d.i === 19) &&
-      this.relays.some((r) => r.owner === t && dist(r, p) <= 14)
-    )
+  anchor(t,p) {
+    return nearest(this.all,p,BUILD_RADIUS,u=>u.t===t && u.d.b && ready(u))
+  }
+  fracture(p,radius,damage) {
+    for(const v of this.outcrops){
+      if(v.hp<=0 || dist(p,v)>radius+v.r)continue
+      v.hp=v.hp<=damage+1e-7?0:v.hp-damage
+      if(!v.hp){
+        this.effect('blast',{...v,d:{r:v.r*.58}})
+        this.scrap.push({x:v.x,z:v.z,m:60,r:1.3,age:0})
+      }
+    }
   }
   fortify(u) {
     if (
@@ -1121,6 +1126,7 @@ export class Battle {
       plasma: 3,
       shell: 2.5,
     }[q.g]
+    if(area && !q.v.d.air)this.fracture(q,area,q.u.d.dmg)
     for (const v of area ? this.all : [q.v]) {
       if (
         v.t === q.u.t ||
@@ -1301,6 +1307,7 @@ export class Battle {
         remaining -= healed
         u.repairing = a
       }
+      if (d.gun === 'build' && !u.silent) this.fracture(u,5,24*dt)
       if (d.gun === 'build')
         for (const w of this.scrap)
           if (w.m && dist(w, u) < 9) {
@@ -1383,7 +1390,7 @@ export class Battle {
       (u.burnUntil > this.clock ? 1.6 : 1) *
       (d.air && this.map.sky.contains(u) ? 1.35 : 1) *
       (s.fields.some((v) => ready(v) && dist(u, v) <= 12) ? 1.18 : 1)
-    move(u, dest, this.all, dt * speed, this.map.height, this.map.route,this.size)
+    move(u, dest, this.all, dt * speed, this.map.height, this.map.route,this.size,this.outcrops)
     u.vx = (u.x - x) / dt
     u.vz = (u.z - z) / dt
     u.moved = this.clock
@@ -1415,7 +1422,7 @@ export class Battle {
   }
 }
 // Sweep alternative headings around foundations, then separate moving hulls.
-function move(u, p, list, dt, height, route,n) {
+function move(u, p, list, dt, height, route,n,rocks) {
   let a = Math.atan2(p.x - u.x, p.z - u.z)
   const air = u.d.air
   const grade = air
@@ -1431,6 +1438,11 @@ function move(u, p, list, dt, height, route,n) {
   const near = air
     ? []
     : list.filter((v) => v.hp>0&&v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)
+  if(!air)for(const rock of rocks){
+    const contact=rock.r+u.d.r
+    if(rock.hp<=0||Math.abs(rock.x-u.x)>contact+speed+1||dist(u,rock)>contact+speed+1)continue
+    near.push({x:rock.x,z:rock.z,d:rock})
+  }
   for (let i = 0; i <= 16; i++) {
     const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.28
     const next = point(n,u.x + Math.sin(b) * speed, u.z + Math.cos(b) * speed)
@@ -1455,6 +1467,11 @@ function move(u, p, list, dt, height, route,n) {
         k = Math.max(0, (v.d.r + u.d.r) * 0.94 - r) / r
       x += (x - v.x) * k * 0.55
       z += (z - v.z) * k * 0.55
+    }
+    // Hull separation must not push a second unit into a seam.
+    if(near.some(v=>!v.d.b && Math.hypot(x-v.x,z-v.z)<Math.min(v.d.r+u.d.r,dist(u,v)))){
+      x=next.x
+      z=next.z
     }
     u.x = clamp(x, 1, n-1)
     u.z = clamp(z, 1, n-1)

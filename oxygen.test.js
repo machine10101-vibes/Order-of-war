@@ -59,7 +59,9 @@ test('All former dome sites allow construction and AI builds oxygen on every map
     const g=four(map.id)
     for(const p of map.clearings){
       const engineer=g.teams[0].army.find(v=>v.d.gun==='build')
-      Object.assign(engineer,{x:p.x+8,z:p.z})
+      Object.assign(engineer,{x:p.x-10,z:p.z})
+      assert.match(g.siteError(0,g.teams[0].book.structures[BIODOME],p),/32 m/)
+      g.add(0,g.teams[0].book.buildings[19],p.x+12,p.z)
       assert.equal(g.siteError(0,g.teams[0].book.structures[BIODOME],p),'',map.name)
     }
     const a=four(map.id)

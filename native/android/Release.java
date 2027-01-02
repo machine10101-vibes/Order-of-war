@@ -27,7 +27,20 @@ final class Release {
         if(code<=0||code>99999999||size<1||size>64*1024*1024) throw new IOException("Invalid update");
         digest=Arrays.copyOfRange(header,16,48);
     }
-    String filename(){return "Order-of-War-"+code/10000+"."+code/100%100+"."+code%100+".apk";}
+    String version(){return code/10000+"."+code/100%100+"."+code%100;}
+    String filename(){return "Order-of-War-"+version()+".apk";}
+    static void download(InputStream in,OutputStream out,int size,java.util.function.IntConsumer progress) throws IOException {
+        byte[] buf=new byte[32768];
+        int total=0,last=-1;
+        for(int n;(n=in.read(buf))!=-1;){
+            if(n>size-total)throw new IOException("Update too large");
+            out.write(buf,0,n);
+            total+=n;
+            int percent=(int)(100L*total/size);
+            if(percent!=last){progress.accept(percent);last=percent;}
+        }
+        if(total!=size)throw new EOFException("Incomplete download");
+    }
     boolean valid(File file) throws Exception {
         if(file.length()!=size)return false;
         MessageDigest sha=MessageDigest.getInstance("SHA-256");

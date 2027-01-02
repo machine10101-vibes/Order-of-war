@@ -192,6 +192,11 @@ export function weather(mesh,phase,climate,tile,regional=false){
       #include <color_fragment>
       vec2 st=samplePoint.xz+samplePoint.y*vec2(.41,.78);
       vec4 flake=texture2D(detailTile,st*.27);
+      vec4 ribs=texture2D(detailTile,vec2(samplePoint.x+.63*samplePoint.z,samplePoint.y)*vec2(.54,.078));
+      float sunward=smoothstep(.14,.82,ribs.g+.22*(flake.r-.5));
+      float vein=1.-smoothstep(.025,.112,ribs.b);
+      diffuseColor.rgb*=mix(vec3(.64,.69,.66),vec3(1.21,1.16,.98),sunward);
+      diffuseColor.rgb*=1.-.19*vein;
       float frost=smoothstep(.35,.81,flake.g+.16*flake.r);
       diffuseColor.rgb*=.69+.61*flake.g+.27*(flake.a-.5);
       ${regional?`

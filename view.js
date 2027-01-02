@@ -11,7 +11,7 @@ import { Field } from './field.js'
 import { paintCaches } from './routes.js'
 import * as T from './assets/three.js'
 import { model } from './models.js'
-import { clamp, is, dist } from './battle.js'
+import { clamp, is, dist, GRID } from './battle.js'
 import { factions } from './catalog.js'
 const tilt = 0.768,
   side = Math.sqrt(1 - tilt * tilt),
@@ -187,6 +187,34 @@ export class View {
     }
     return id
   }
+  buildGrid(game, focus) {
+    // A local patch follows the actual height field. Grid intersections are
+    // legal snap coordinates. Fade out the edges instead of outlining a box.
+    const step=GRID
+    const x=Math.round(focus.x/step)*step,z=Math.round(focus.z/step)*step
+    const [cx,cy]=this.project({x,z}),radius=this.s*step*10
+    c.save()
+    const ink=c.createRadialGradient(cx,cy,0,cx,cy,radius)
+    ink.addColorStop(0,'#cbf8ff99')
+    ink.addColorStop(.64,'#b9efff4f')
+    ink.addColorStop(1,'#a0dbe500')
+    c.strokeStyle=ink
+    c.lineWidth=1
+    c.beginPath()
+    for(const axis of [0,1])for(let i=-12;i<=12;i++){
+      let start=true
+      for(let j=-12;j<=12;j++){
+        const a=x+(axis?i:j)*step,b=z+(axis?j:i)*step
+        if(a<0||b<0||a>game.size||b>game.size)continue
+        const v=this.project({x:a,z:b})
+        if(start)c.moveTo(...v)
+        else c.lineTo(...v)
+        start=false
+      }
+    }
+    c.stroke()
+    c.restore()
+  }
   render(game, selection, place, pointer, drag, targeting = false) {
     const { s, w, h } = this
     const { veins } = this.map
@@ -272,6 +300,9 @@ export class View {
     }
     // One cached translucent blueprint. Its geometry is shared with the finished model.
     if (this.ghost) this.ghost.visible = false
+    const cursor=place && (pointer?this.point(...pointer):{x:this.x,z:this.z})
+    const site=place && game.snap(place,cursor)
+    const error=place && game.siteError(0,place,cursor)
     if (place && pointer) {
       if (this.ghost?.asset !== place) {
         if (this.ghost) this.scene.remove(this.ghost)
@@ -291,14 +322,17 @@ export class View {
         }
         this.scene.add(g)
       }
-      const p = game.snap(place, this.point(...pointer))
+      const p = site
       this.previewMaterial.color.set(
-        game.siteError(0, place, p) ? 0xff4c47 : 0x59ffd1,
+        error ? 0xff4c47 : 0x59ffd1,
       )
       this.ghost.position.set(p.x, this.map.height(p.x, p.z) + 0.05, p.z)
       this.ghost.visible = true
     }
-    this.field.update(game)
+    this.land.updateField(game)
+    this.land.pylons.visible=this.land.pad.visible=this.coverage || game.mode!=='nexus'
+    this.land.landmarks.visible=!this.land.pad.visible
+    this.field.update(game, !!this.coverage)
     this.land.detailAt(s*this.renderer.getPixelRatio())
     this.land.floor.material.userData.phase.value=game.clock
     this.renderer.render(this.scene, this.camera)
@@ -321,10 +355,17 @@ export class View {
     const left = w / 2 - this.x * s,
       top = h / 2 - this.z * s * tilt
     c.globalAlpha = 0.66
-    c.drawImage(this.fog, left, top, s * this.map.size, s * this.map.size * tilt)
+    const fw=s*this.map.size,fh=fw*tilt
+    // Continue the fog across the scenery skirt to avoid a bright square rim.
+    c.fillStyle='#090e15'
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.rect(left,top,fw,fh)
+    c.fill('evenodd')
+    c.drawImage(this.fog,left,top,fw,fh)
     c.globalAlpha = 1
-    c.strokeStyle = '#ffc46488'
-    c.strokeRect(left, top, s * this.map.size, s * this.map.size * tilt)
+    if(place)this.buildGrid(game,site)
+    const intel=this.coverage && !place
     if (active) {
       const a = this.project(pulse)
       ring(c, ...a, s * 32, blue, 1.5, true)
@@ -342,7 +383,7 @@ export class View {
     c.save()
     c.textAlign='center'
     c.font='bold 13px Raj'
-    for(const p of memory){
+    if(intel)for(const p of memory){
       const [x,y]=this.project(p)
       c.strokeStyle='#ffbb82'
       c.setLineDash([4,3]);c.strokeRect(x-8,y-8,16,16);c.setLineDash([])
@@ -350,7 +391,7 @@ export class View {
       c.fillText('? '+Math.ceil(game.clock-p.time)+'s',x,y-12)
     }
     const beacon=game.teams[0].beacon
-    for(const p of [...game.posts,...(beacon?[beacon]:[])]){
+    if(intel||beacon)for(const p of [...(intel?game.posts:[]),...(beacon?[beacon]:[])]){
       const [x,y]=this.project(p)
       const color=p.contested?'#f48763':p.owner===0?gold:p.owner!=null?teamColor[p.owner]:'#61ffe7'
       if(this.coverage&&(p.owner===0||p===beacon))ring(c,x,y,p.range*s,color,1.3,true)
@@ -363,7 +404,7 @@ export class View {
       c.fillStyle=color;c.fillText(status,x,y+7*s+14)
     }
     c.restore()
-    const showSky = this.coverage || selection.some((u) => u.d.air || is(u, 3))
+    const showSky = intel
     if (showSky) {
       c.save()
       c.lineCap = 'round'
@@ -382,7 +423,7 @@ export class View {
       }
       c.restore()
     }
-    for(const p of game.map.gates){
+    if(intel)for(const p of game.map.gates){
       const [x,y]=this.project(p)
       const wait=Math.ceil((game.teams[0].jumpReady||0)-game.clock)
       c.save()
@@ -397,7 +438,7 @@ export class View {
       }
       c.restore()
     }
-    for(const p of game.pads){
+    if(intel)for(const p of game.pads){
       const [x,y]=this.project(p)
       const col=p.contested?'#ffac68':p.team===0?gold:p.team!=null?teamColor[p.team]:'#68ffea'
       c.save()
@@ -414,7 +455,7 @@ export class View {
       }
       c.restore()
     }
-    for(const p of game.signals){
+    if(intel)for(const p of game.signals){
       const [x,y]=this.project(p)
       const col=p.contested?'#ffa475':p.owner===0?gold:p.owner!=null?teamColor[p.owner]:'#ffa1f0'
       ring(c,x,y,p.radius*s,col,1.65,true)
@@ -426,12 +467,12 @@ export class View {
       c.fillText(state,x,y-7*s-5)
       c.restore()
     }
-    for(const p of game.map.cover){
+    if(intel)for(const p of game.map.cover){
       const [x,y]=this.project(p)
       c.setLineDash([5,4]);ring(c,x,y,p.radius*s,'#83eaa5',1.4,true);c.setLineDash([])
       if(this.span<65||this.coverage){c.fillStyle='#b7f9ce';c.font='bold 13px Raj';c.textAlign='center';c.fillText('COVER · −15%',x,y-p.radius*s*.77-5)}
     }
-    for (const p of game.map.vents) {
+    if(intel || place?.i===7)for (const p of game.map.vents) {
       if (game.all.some((u) => u.visible && is(u, 7) && dist(p, u) < 3))
         continue
       const [x, y] = this.project(p)
@@ -465,7 +506,7 @@ export class View {
         c.fillText('VENT  +' + p.output + ' E/s', x, y - s * 4.3 - 6)
       }
     }
-    if (this.coverage) {
+    if (intel) {
       for (const u of game.teams[0].army) {
         if (!u.d.b) continue
         const range =
@@ -477,7 +518,7 @@ export class View {
         c.setLineDash([])
       }
     }
-    for (const p of game.stations) {
+    if(intel)for (const p of game.stations) {
       const [x, y] = this.project(p)
       const col = p.contested
         ? '#ff9955'
@@ -502,13 +543,7 @@ export class View {
       c.fillStyle = col
       c.fillText(tag, x, y - s * 4 - 9)
     }
-    for (const r of game.relays) {
-      if (
-        place &&
-        r.owner === 0 &&
-        ((place.i >= 10 && place.i <= 14) || place.i === 19)
-      )
-        ring(c, ...this.project(r), s * 14, gold, 1.7, true)
+    if(intel)for (const r of game.relays) {
       const col = r.owner === null ? '#f5f9ff' : teamColor[r.owner]
       const [x, y] = this.project(r)
       if(r===game.relays[0]){
@@ -549,7 +584,7 @@ export class View {
         c.fillText(game.map.crown.bonus,x,y+6.6*s+13)
       }
     }
-    for (const p of veins) {
+    if(intel || place?.i===5)for (const p of veins) {
       if (game.all.some((u) => u.visible && is(u, 5) && dist(u, p) < 3))
         continue
       const [x, y] = this.project(p)
@@ -562,7 +597,7 @@ export class View {
           '#31caef',
         )
     }
-    for (const crate of game.caches) {
+    if(intel)for (const crate of game.caches) {
       if (crate.taken) continue
       const [x, y] = this.project(crate)
       ring(c, x, y, 4 * s, '#75ffad', 1.5, true)
@@ -574,6 +609,15 @@ export class View {
         c.textAlign = 'center'
         c.fillText(crate.m==null?'SUPPLY':Math.ceil(crate.m)+'M '+Math.ceil(crate.e)+'E', x, y - 3 * s - 6)
       }
+    }
+    for(const v of game.outcrops){
+      if(!v.hp||(!intel && v.hp===120)||!seesPoint(game,0,v))continue
+      const [x,y]=this.project(v,v.r+1)
+      c.fillStyle='#131c21'
+      c.fillRect(x-19,y,38,4)
+      c.fillStyle='#d3b384'
+      c.fillRect(x-18,y+1,36*v.hp/120,2)
+      if(intel){c.textAlign='center';c.font='bold 13px Raj';c.fillText('ROCK · 60 M',x,y-4)}
     }
     for (const p of game.scrap) {
       if (
@@ -622,7 +666,7 @@ export class View {
           )
         }
       }
-      if ((is(u, 17) || d.gun === 'shield') && !u.site) {
+      if ((intel || selection.includes(u)) && (is(u, 17) || d.gun === 'shield') && !u.site) {
         const [x, y] = this.project(u),
           r = (d.b ? 15 : 9) * s
         ring(c, x, y, r, '#7dcaff', 1.4, true)
@@ -711,7 +755,7 @@ export class View {
       }
       if (sel) {
         ring(c, x, y, r * 1.48, col, 2)
-        if (d.range && selection.length === 1)
+        if (d.range && selection.length === 1 && (intel || !d.b))
           ring(c, x, y, s * game.reach(u), '#ffe5a345')
         let start = [x, y]
         for (const o of u.deployLoop?.length ? u.deployLoop : u.rally
@@ -736,10 +780,8 @@ export class View {
           start = end
         }
       }
-      if (place && (is(u, 20) || d.gun === 'build') && !u.t)
-        ring(c, x, y, s * (is(u, 20) ? 32 : 19), gold, 1, true)
       const Y = y - r * (d.b ? 1.8 : 2.2) - 5
-      if (u.linked) {
+      if (u.linked && (sel || intel)) {
         c.save()
         c.setLineDash([s * 0.4, s * 0.18])
         ring(c, x, y, r * 1.28, factions[d.f].color, 2)
@@ -749,11 +791,11 @@ export class View {
           if (d.f === 2) ring(c, x, y, s * vision(u), blue, 1.7)
         }
       }
-      if(u.braced||inCover(game.map,u)){
+      if((sel||intel) && (u.braced||inCover(game.map,u))){
        ring(c,x,y,r*1.3,'#98f5b2',2)
        if(u.braced){c.fillStyle='#98f5b2';c.fillRect(x-r*.6,Y-7,r*1.2,3)}
       }
-      if (u.fortified) {
+      if (u.fortified && (sel || intel)) {
         ring(c, x, y, r * 1.6, '#67ffdc', 2)
         c.fillStyle = '#62ecc9'
         c.fillRect(x - 10, Y - 9, 20, 4)
@@ -794,7 +836,7 @@ export class View {
         c.fillStyle = u.site ? blue : u.t ? teamColor[u.t] : '#91d76c'
         c.fillRect(x - width / 2, Y, width * (u.site?.p ?? u.hp / d.hp), 4)
       }
-      if ((is(u, 20) || is(u, 0)) && this.span < 77) {
+      if (intel && (is(u, 20) || is(u, 0)) && this.span < 77) {
         c.font = '14px Raj'
         c.textAlign = 'center'
         const labelY = y + r * 1.22 + 10
@@ -820,8 +862,9 @@ export class View {
       )
     }
     if (place && pointer) {
-      const p = game.snap(place, this.point(...pointer)),
-        err = game.siteError(0, place, p)
+      const p=site,err=error
+      const anchor=game.anchor(0,p)
+      if(anchor && !err)line(this.project(anchor),this.project(p),'#7dffca9c',1.5)
       const spot = this.project(p)
       ring(c, ...spot, place.r * s, err ? red : '#68ff9d', 3, true)
       const label =
@@ -832,13 +875,12 @@ export class View {
             : '+7 M/s'
           : place.i === 7 && game.map.vents.includes(p)
             ? 'HEAT LOCK  +' + (64 + p.output) + ' E/s'
-            : game.forwardSite(0, place, p)
-              ? 'RELAY LINK'
-              : 'SITE CLEAR')
+            : 'SITE CLEAR · '+Math.ceil(dist(anchor,p))+' m')
       c.font = '15px Raj'
       c.textAlign = 'center'
       c.fillStyle = '#101519ef'
-      c.fillRect(spot[0] - 83, spot[1] - place.r * s - 29, 166, 22)
+      const width=c.measureText(label).width+18
+      c.fillRect(spot[0] - width/2, spot[1] - place.r * s - 29, width, 22)
       c.fillStyle = err ? red : blue
       c.fillText(label, spot[0], spot[1] - place.r * s - 13)
       if (place.range) ring(c, ...spot, place.range * s, '#fff7')

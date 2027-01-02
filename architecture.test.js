@@ -57,7 +57,7 @@ test('Both players can complete geothermal stacks and earn the advertised bonus 
           (v) => dist(v, p) > 14,
         ),
       )
-      g.add(t, s.book.units[0], p.x + 9, p.z)
+      g.add(t, s.book.buildings[19], p.x + 9, p.z)
       g.refresh()
       assert.match(g.siteError(t, s.book.buildings[6], p), /vent/)
       const u = g.build(t, s.book.buildings[7], { x: p.x, z: p.z + 6 })
@@ -70,18 +70,17 @@ test('Both players can complete geothermal stacks and earn the advertised bonus 
     }
   }
 })
-test('Forward defense requires a friendly relay and accepts only defensive roles', () => {
-  const g = fresh(),
-    r = g.relays[0],
-    p = { x: 97, z: 84 },
-    b = books[0].buildings
-  assert.ok(g.siteError(0, b[10], p))
-  r.owner = 0
-  for (let i = 0; i < 21; i++)
-    assert.equal(!g.siteError(0, b[i], p), i === 19 || (i >= 10 && i <= 14))
-  assert.ok(g.siteError(0, b[10], { x: 109, z: 90 }))
-  r.owner = 1
-  assert.ok(g.siteError(0, b[10], p))
+test('A relay or engineer alone cannot bypass the completed building requirement', () => {
+  const g=fresh(),p={x:97,z:84},b=books[0].buildings
+  g.relays[0].owner=0
+  g.add(0,books[0].units[0],108,84)
+  g.add(1,b[19],108,88)
+  g.refresh()
+  for(const d of b)assert.match(g.siteError(0,d,p),/32 m/)
+  const anchor=g.add(0,b[19],110,84)
+  for(const d of b)assert.equal(g.siteError(0,d,p),'')
+  anchor.hp=0
+  assert.match(g.siteError(0,b[10],p),/32 m/)
 })
 test('One-time fortification charges the owner and mitigates a quarter of damage', () => {
   const g = fresh(),
