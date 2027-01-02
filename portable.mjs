@@ -14,18 +14,19 @@ const licenses = ['three', 'rajdhani', 'barlow-condensed']
   .map((n) => read('assets/' + n + '-LICENSE.txt', 'utf8'))
   .join('\n')
 let html = read('index.html', 'utf8')
+  .replace(/<script type="importmap"[^>]*>[\s\S]*?<\/script>/, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(
     /<script type="module"[^>]*><\/script>/,
     () => '<script>' + script + '</script>',
   )
-  .replace(/(?:\.\/)?assets\/[a-z-]+\.(webp|svg|woff2)/g, (path, ext) => {
+  .replace(/(?:\.\/)?assets\/[a-z-]+\.(webp|svg|woff2)(?:\?v=[0-9]+)?/g, (path, ext) => {
     const type = {
       webp: 'image/webp',
       svg: 'image/svg+xml',
       woff2: 'font/woff2',
     }[ext]
-    return 'data:' + type + ';base64,' + read(path).toString('base64')
+    return 'data:' + type + ';base64,' + read(path.split('?')[0]).toString('base64')
   })
   .replace(
     '</body>',
