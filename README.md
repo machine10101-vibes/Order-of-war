@@ -204,6 +204,6 @@ The web menu offers two self-contained downloads. The Android version uses the i
 
 Run `npm install`, then `mkdir -p native/work` and `node portable.mjs native/work/game.html`. The offline game omits the two web download links.
 
-- Android builds use JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS in the build environment. Run `bash native/android/build.sh`. Keep the original signing key private and reuse it for updates.
+- For the Android package, regenerate the payload with `node portable.mjs native/work/game.html --android` to include compatibility code for older System WebViews. Android builds use JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS in the build environment. Run `bash native/android/build.sh`. Keep the original signing key private and reuse it for updates.
 - Windows cross-builds use Linux x64, GCC, LLVM 19, LLD with COFF support and Python 3. Render assets/mark.svg as a 256 × 256 PNG at native/work/icon.png. Run `python3 native/windows/build.py`. The EXE is not Authenticode signed.
 - Copy the APK and EXE from native/dist into downloads. Version the download links in index.html with each release. Run `node pages.mjs /tmp/oow-pages` and overlay the resulting HTML, hashed module and CSS on the repository root in the Pages deployment. Keep the assets and downloads directories. The bundled module prevents older cached dependencies from mixing with new releases.
