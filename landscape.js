@@ -1,10 +1,13 @@
+import {daylight} from './daylight.js'
+import {strata} from './geology.js'
+import {specimen,grow,regions,weather} from './wilderness.js'
 import {needles,pine} from './foliage.js'
 import {contactMap} from './regolith.js'
 import * as T from './assets/three.js'
 import { pigment } from './maps.js'
 import {groundMaterial} from './sediment.js'
 import {crag,grass,oreShard,scatter,stoneFinish,formation,understory,habitats} from './outcrops.js'
-// Reuse the terrain buffers across rematches. No GPU allocation for a map change.
+// Reuse shared materials across rematches. Dispose map-specific buffers on reset.
 export class Landscape {
   constructor(scene, tex) {
     const floor = new T.PlaneGeometry(206, 206, 412, 412)
@@ -24,6 +27,7 @@ export class Landscape {
         1,
       ),
     )
+    floor.setAttribute('course',new T.BufferAttribute(new Float32Array(floor.attributes.position.count*3),3))
     this.contacts=contactMap()
     const mat = groundMaterial(tex,this.contacts.tex)
     this.scene=scene
@@ -48,13 +52,18 @@ export class Landscape {
       scene.add(mesh)
       return mesh
     }
+    this.specimens=instances(new T.BufferGeometry(),1)
+    this.specimens.material.vertexColors=true
+    this.specimens.material.side=T.DoubleSide
+    this.specimens.material.roughness=.78
+    this.rockCap={value:new T.Color()}
     this.rocks = instances(crag(), 1700)
     this.scree = instances(new T.IcosahedronGeometry(1), 4200)
     this.scree.castShadow = false
-    stoneFinish(this.rocks,mat.bumpMap)
-    stoneFinish(this.scree,mat.bumpMap)
+    stoneFinish(this.rocks,mat.bumpMap,this.rockCap)
+    stoneFinish(this.scree,mat.bumpMap,this.rockCap)
     this.ridges = instances(crag(true), 2200)
-    stoneFinish(this.ridges,mat.bumpMap)
+    stoneFinish(this.ridges,mat.bumpMap,this.rockCap)
     this.farPine=pine(12)
     this.trees = instances(pine(), 1600)
     this.trees.material.map=needles()
@@ -63,21 +72,42 @@ export class Landscape {
     this.ore = instances(
       oreShard(),
       240,
-      0x00445b,
+      0x00506a,
     )
-    this.ore.material.roughness=.25
+    this.ore.material.roughness=.18
+    this.ore.material.onBeforeCompile=s=>{
+      s.uniforms.oreClock=mat.userData.phase
+      s.vertexShader='varying vec3 facet;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n facet=position;')
+      s.fragmentShader='uniform float oreClock; varying vec3 facet;\n'+s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          float top=smoothstep(-.17,.48,facet.y);
+          float seam=sin(facet.y*38.+facet.x*9.+facet.z*14.);
+          float spark=smoothstep(.84,.998,sin(4.7*facet.y+facet.x+oreClock*.93));
+          totalEmissiveRadiance*=.3+top;
+          totalEmissiveRadiance+=vec3(.12,.61,.85)*top*(.38+.10*seam+.57*spark);
+        `)
+    }
     this.pylons = instances(new T.CylinderGeometry(0.84, 1, 1, 8), 50)
     this.pad = instances(new T.CylinderGeometry(1, 1, 1, 24), 5)
     this.forms={Desert:formation(0)}
     this.columns=instances(this.forms.Desert,1)
-    stoneFinish(this.columns,mat.bumpMap)
+    stoneFinish(this.columns,mat.bumpMap,this.rockCap)
     this.brush=instances(understory(),1)
+    this.wind={value:new T.Vector4()}
+    for(const mesh of [this.trees,this.tufts,this.brush,this.specimens])
+      weather(mesh,mat.userData.phase,this.wind,mat.bumpMap,mesh===this.specimens)
     floor.setAttribute("moisture",new T.BufferAttribute(new Float32Array(floor.attributes.position.count),1))
   }
   set(m) {
     this.floor.material.userData.setClimate(m)
     this.floor.visible=m.size===180
     this.map=m
+    this.rockCap.value.set(regions[m.id][2])
+    this.trees.material.color.set(m.biome==='Tundra'?0xdff6ff:0xffffff)
+    const angle=strata[m.id][5]
+    this.wind.value.set(Math.cos(angle),Math.sin(angle),['Desert','Forest'].includes(m.biome)?1:0,m.biome==='Tundra'?1:0)
     this.detail=null
     for(const mesh of this.clusters){this.scene.remove(mesh);mesh.dispose()}
     this.clusters=[]
@@ -87,13 +117,17 @@ export class Landscape {
       this.forms[m.biome]??=formation(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome))
       this.columns.geometry=this.forms[m.biome]
     }
+    this.specimens.geometry.dispose()
+    this.farSpecimen?.dispose()
     if(m.size===360){
+      this.specimens.geometry=specimen(m.id)
+      this.farSpecimen=specimen(m.id,true)
       // Half-metre terrain samples, culled in 64 m patches. Shared edge samples
       // and analytical normals avoid seams along the streaming boundaries.
       for(let z=-12;z<360;z+=64)for(let x=-12;x<360;x+=64){
         const g=new T.PlaneGeometry(64,64,128,128).rotateX(-Math.PI/2).translate(x+32,0,z+32)
         const n=g.attributes.position.count
-        for(const [key,k] of [['color',3],['road',1],['moisture',1]])g.setAttribute(key,new T.BufferAttribute(new Float32Array(n*k),k))
+        for(const [key,k] of [['color',3],['road',1],['moisture',1],['course',3]])g.setAttribute(key,new T.BufferAttribute(new Float32Array(n*k),k))
         const mesh=new T.Mesh(g,this.floor.material)
         mesh.receiveShadow=true;this.scene.add(mesh);this.tiles.push(mesh)
         this.paint(g,m)
@@ -109,6 +143,7 @@ export class Landscape {
     this.detail=level
     for(const mesh of this.clusters){
       const source=mesh.userData.source
+      if(source===this.specimens)mesh.geometry=level===2?this.specimens.geometry:this.farSpecimen
       if(source===this.trees)mesh.geometry=level===2?this.trees.geometry:this.farPine
       if(source===this.tufts||source===this.scree||source===this.brush)mesh.visible=level>0
     }
@@ -116,6 +151,12 @@ export class Landscape {
   paint(geom,m){
     const
       { position, color } = geom.attributes
+    // Project the nearest road segment into a continuous 4 m repeating
+    // joint pattern. Fade both markings where two segment projections meet.
+    const courses=m.size===360?m.route.spurs.map(([a,b])=>{
+      const len=Math.hypot(b.x-a.x,b.z-a.z)
+      return {x:a.x,z:a.z,dx:(b.x-a.x)/len,dz:(b.z-a.z)/len,len}
+    }):[]
     const col = new T.Color()
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i),
@@ -127,7 +168,20 @@ export class Landscape {
         const inv=1/Math.sqrt(1+a*a+b*b)
         geom.attributes.normal.setXYZ(i,a*inv,inv,b*inv)
       }
-      geom.attributes.road.setX(i, Math.min(6, m.route.offset(x, z)))
+      const road=Math.min(6,m.route.offset(x,z))
+      geom.attributes.road.setX(i,road)
+      if(road<4.5&&courses.length){
+        let best=64,second=64,along=0,lateral=0
+        for(const path of courses){
+          const u=x-path.x,v=z-path.z
+          const t=Math.max(0,Math.min(path.len,u*path.dx+v*path.dz))
+          const distance=(u-t*path.dx)**2+(v-t*path.dz)**2
+          if(distance<best){second=best;best=distance;along=t;lateral=u*path.dz-v*path.dx}
+          else second=Math.min(second,distance)
+        }
+        const strength=Math.min(1,(second-best)*.24)
+        geom.attributes.course.setXYZ(i,Math.sin(along*Math.PI*.5)*strength,Math.cos(along*Math.PI*.5)*strength,lateral)
+      }
       const [r, g, b] = pigment(m, x, z)
       col.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace)
       color.setXYZ(i, col.r, col.g, col.b)
@@ -144,24 +198,41 @@ export class Landscape {
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const obj = new T.Object3D()
     const groups=new Map()
+    // A coarse occupancy grid prevents palms and broadleaves sprouting from
+    // boulders without testing every plant against every existing instance.
+    const obstacles=new Uint8Array(360*360)
+    const [sunX,sunZ]=daylight[m.id]
     const {clear,stamp}=this.contacts
     clear()
-    for(const p of m.veins)stamp(p.x,p.z,2.24,198)
-    for(const p of [...m.relays,...m.stations,...m.gates,...m.pads])stamp(p.x,p.z,3.9,186)
+    for(const p of m.veins)stamp(p.x,p.z,2.24,198,true)
+    for(const p of [...m.relays,...m.stations,...m.pads,...m.posts,...m.signals,...m.route.caches,...m.vents])
+      stamp(p.x,p.z,5.5,174,true)
+    for(const p of m.gates)stamp(p.x,p.z,6.7,184,true)
+    for(const p of m.cover)for(let j=-2;j<=2;j++)
+      stamp(p.x+Math.cos(p.angle)*j*2.14-Math.sin(p.angle)*5.9,p.z-Math.sin(p.angle)*j*2.14-Math.cos(p.angle)*5.9,2.1,168,true)
     const put = (mesh, x, y, z, w, h, l, paint, angle = 0, lean = 0) => {
       if(mesh!==this.pylons&&mesh!==this.ore&&mesh!==this.pad){
-        const tree=mesh===this.trees,herb=mesh===this.tufts||mesh===this.brush
+        const tree=mesh===this.trees||mesh===this.specimens,herb=mesh===this.tufts||mesh===this.brush
         // Clearance includes the canopy and rock lean, not just the centre.
         const reach=tree?w*.52:herb?w*.7:Math.max(w,l)*1.38+Math.abs(lean)*h
         if(m.clearings?.some(p=>(x-p.x)**2+(z-p.z)**2<(6.1+reach)**2))return
         if(m.size===360&&(tree||herb)&&m.biome==='Forest'&&
           (m.moisture(x,z)>.61||m.height(x,z)<-1.09))return
+        if(m.size===360&&(mesh===this.rocks||mesh===this.columns||mesh===this.ridges)){
+          const r=Math.max(w,l)+.64
+          for(let a=Math.max(0,Math.floor(x-r));a<=x+r&&a<360;a++)
+            for(let b=Math.max(0,Math.floor(z-r));b<=z+r&&b<360;b++)obstacles[b*360+a]=1
+        }
+        // Small gravel should settle below the water surface. Leave the
+        // larger shoreline boulders and all interactive deposits intact.
+        if(mesh===this.scree&&m.size===360&&(m.biome==='Forest'||m.biome==='Salt')&&
+          (m.moisture(x,z)>.61||m.height(x,z)<-1.24))return
         const radius=tree?w*.52:herb?w*.69:(w+l)*1.14
         stamp(x,z,radius,herb?133:236)
-        if(h>.65)stamp(x+h*.56,z+h*.33,radius*.86,190)
+        if(h>.65)stamp(x-h*sunX/168,z-h*sunZ/168,radius*.86,172)
       }
       if(m.size===360&&mesh!==this.ore&&mesh!==this.pad&&mesh!==this.pylons){
-        const cell=mesh===this.trees||mesh===this.ridges||mesh===this.tufts||mesh===this.scree?48:96
+        const cell=mesh===this.specimens||mesh===this.trees||mesh===this.ridges||mesh===this.tufts||mesh===this.scree?48:96
         const key=mesh.id+':'+Math.floor((x+12)/cell)+':'+Math.floor((z+12)/cell)
         if(!groups.has(key))groups.set(key,{mesh,parts:[]})
         groups.get(key).parts.push([x,y,z,w,h,l,paint.clone(),angle,lean])
@@ -174,11 +245,12 @@ export class Landscape {
       mesh.setMatrixAt(mesh.count, obj.matrix)
       mesh.setColorAt(mesh.count++, paint)
     }
-    const layers = [this.rocks, this.scree, this.ridges, this.trees, this.tufts, this.ore, this.pylons, this.pad,this.columns,this.brush]
+    const layers = [this.rocks, this.scree, this.ridges, this.trees, this.tufts, this.ore, this.pylons, this.pad,this.columns,this.brush,this.specimens]
     for (const layer of layers) layer.count = 0
     scatter(m, this, put, rand)
     if(m.size===360){
       habitats(m,this,put,rand)
+      grow(m,this.specimens,put,obstacles)
       for(const {mesh,parts} of groups.values()){
         const chunk=new T.InstancedMesh(mesh.geometry,mesh.material,parts.length)
         chunk.userData.source=mesh
@@ -195,17 +267,17 @@ export class Landscape {
     }
     for (const v of m.veins)
       for (let i = 0; i < 9; i++) {
-        const a = i * 2.4,
-          r = 0.38 * Math.sqrt(i),
-          h = i === 0 ? 2.2 : 0.72 + rand() * 0.97
+        const a = i * 2.4 + v.x*.23 + v.z*.41,
+          r = 0.425 * Math.sqrt(i),
+          h = i === 0 ? 2.57 : 0.69 + rand() * 1.32
         put(
           this.ore,
           v.x + r * Math.cos(a),
-          m.height(v.x, v.z) + h * 0.36,
+          m.height(v.x + r * Math.cos(a), v.z + r * Math.sin(a)) + h * 0.36,
           v.z + r * Math.sin(a),
-          0.76,
+          0.89,
           h,
-          0.72,
+          0.84,
           col.set(i % 2 ? 0x3acadc : 0xa1faff),
           a,
           0.24 + rand() * 0.35,
