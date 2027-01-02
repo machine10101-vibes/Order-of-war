@@ -2,11 +2,11 @@ import * as T from './assets/three.js'
 
 // One shared 2K sheet. The upper three rows carry interchangeable plates.
 // The last row holds individual stencils in roster order.
-function sheet() {
+function sheet(structure) {
   const el=document.createElement('canvas')
   el.width=el.height=2048
   const g=el.getContext('2d')
-  let seed=34001
+  let seed=structure?71023:34001
   const rnd=()=> (seed=seed*16807%2147483647)/2147483647
   const rect=(c,...args)=>{g.fillStyle=c;g.fillRect(...args)}
   const line=(c,w,...p)=>{
@@ -73,19 +73,22 @@ function sheet() {
     for(let ch=i;ch<i+3;ch++)finish.data[ch]+=v
   }
   g.putImageData(finish,0,0)
-  for(let j=0;j<140;j++){
+  // The lower strip carries one ID per structure. IDs stay legible on the
+  // service hatch even when a vehicle and its factory share a faction.
+  const per=structure?21:35
+  for(let j=0;j<4*per;j++){
     const x=j%16*128,y=1536+Math.floor(j/16)*56
     rect('#151a22',x,y,128,56);rect('#ddd',x+5,y+5,5,46)
     g.font='bold 43px sans-serif';g.fillStyle='white'
-    g.fillText('BVAM'[Math.floor(j/35)]+'-'+String(j%35+1).padStart(2,'0'),x+15,y+43,106)
+    g.fillText('BVAM'[Math.floor(j/per)]+(structure?' / ':'-')+String(j%per+1).padStart(2,'0'),x+15,y+43,106)
   }
   return tex
 }
-let metal
-export function foundry(){
- if(metal)return metal
- const map=sheet()
- metal=new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,bumpScale:.0019,roughness:.47,metalness:.26})
+const metals=new Map()
+export function foundry(structure=false){
+ if(metals.has(structure))return metals.get(structure)
+ const map=sheet(structure)
+ const metal=new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,bumpScale:.0019,roughness:.47,metalness:.26})
  metal.onBeforeCompile=s=>{
    s.vertexShader='attribute vec4 finish; varying vec4 vFinish;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;')
    s.fragmentShader='varying vec4 vFinish;\n'+s.fragmentShader
@@ -119,6 +122,7 @@ export function foundry(){
      #include <opaque_fragment>
    `)
  }
+ metals.set(structure,metal)
  return metal
 }
 
@@ -136,6 +140,6 @@ export function finishPart(a,k,type,j,id,w,h,l,kind,uv,finish){
    const span=full?.924:.235
    uv.push((slot%4+.5+u*span)/4,1-(Math.floor(slot/4)+.5-v*span)/4)
  }
- const edge=type===0?1-Math.pow(Math.max(x,y,z),7):0
+ const edge=type===0||type===5?1-Math.pow(Math.max(x,y,z),7):0
  finish.push(edge,kind===1?1:0,[.32,.08,.16,.76,.56,.16][kind],[.5,.21,.65,.34,.17,.6][kind])
 }

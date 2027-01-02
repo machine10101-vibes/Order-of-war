@@ -189,8 +189,8 @@ function manual() {
   )
 }
 function thumb(v) {
-  const i = v.f * 55 + (v.b ? 35 : 0) + v.i
-  return `<i class="thumb" style="background-position:${(i % 11) * 10}% ${(Math.floor(i / 11) * 100) / 19}%"></i>`
+  const i = v.f * 56 + (v.b ? 35 : 0) + v.i
+  return `<i class="thumb" style="background-position:${(i % 11) * 10}% ${(Math.floor(i / 11) * 100) / 20}%"></i>`
 }
 function cards() {
   return (
@@ -396,7 +396,7 @@ function directory(filter = 'All') {
   dashboard(
     'Base directory',
     `<div class="modelBar">${['All', 'Damaged', 'Building', 'Defense'].map((v) => `<button data-filter="${v}" class="${filter === v ? 'on' : ''}">${v}</button>`).join('')}</div>
- <section class="network">${list.map((u) => `<button data-structure="${u.id}">${u.d.i === 20 ? svg('home') : thumb(u.d)}<div><b>${u.d.name}</b><small>${u.d.role} ${u.site ? ' · Building' : u.fortified ? ' · Fortified' : ''}</small><i style="--fill:${(100 * u.hp) / u.d.hp}%"></i></div><strong>${Math.ceil((u.hp / u.d.hp) * 100)}% ↗</strong></button>`).join('') || '<p>No matching structures</p>'}</section><p>Choose a structure to center the camera and open its controls.</p>`,
+ <section class="network">${list.map((u) => `<button data-structure="${u.id}">${thumb(u.d)}<div><b>${u.d.name}</b><small>${u.d.role} ${u.site ? ' · Building' : u.fortified ? ' · Fortified' : ''}</small><i style="--fill:${(100 * u.hp) / u.d.hp}%"></i></div><strong>${Math.ceil((u.hp / u.d.hp) * 100)}% ↗</strong></button>`).join('') || '<p>No matching structures</p>'}</section><p>Choose a structure to center the camera and open its controls.</p>`,
   )
   for (const b of panel.querySelectorAll('[data-filter]'))
     b.onclick = () => directory(b.dataset.filter)
@@ -439,7 +439,7 @@ function compareAssets(d,back){
       const f=factions[a.f]
       return `<section class="compareCard" style="--accent:${f.color}">
         <small>${f.name}</small><h3>${a.name}</h3>
-        ${a.i===20&&a.b?'<div class="coreSwatch">'+f.style+'</div>':thumb(a)}
+        ${thumb(a)}
         ${fields.map(([label,read,suffix='',low])=>{
           const v=read(a),values=peers.map(read),best=(low?Math.min:Math.max)(...values)
           return `<div class="compareStat"><span>${label}</span><b class="${v===best&&Math.min(...values)!==Math.max(...values)?'leads':''}">${v?+v.toFixed(2)+suffix:'—'}</b></div>`
@@ -935,7 +935,7 @@ function manage(u) {
     vent = game.map.vents.find((p) => dist(u, p) < 3)
   dashboard(
     d.name,
-    `<div class="specHead">${d.i === 20 ? svg('home') : thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
+    `<div class="specHead">${thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
  <p>${vision(u)} m sight ${d.range ? ' · ' + Number(d.range.toFixed(1)) + ' m range' : ''} ${is(u, 7) ? ' · +' + (64 + (vent?.output || 0)) + ' E/s' : ''}${is(u, 8) ? ' · +' + (u.conversion ?? 0).toFixed(1) + ' M/s' : ''}</p>
  <div class="patchRow"><div><b>Integrity · ${Math.ceil(u.hp/d.hp*100)}%</b><progress max="${d.hp}" value="${u.hp}"></progress><small>75 M · 180 E / 60 s recharge</small></div><button id="patch" ${wait>0||!repair||!canPay?'disabled':''}>${wait>0?'Ready in '+wait+' s':!repair?'Full health':!canPay?'Low resources':'Repair +'+repair+' HP'}</button></div>
  <div class="wingRow system" style="--accent:${factions[d.f].color}"><span><b>${systems[d.f][0]}</b><small>${systems[d.f][1]}</small></span><button id="link" ${u.linked ? 'disabled' : ''}>${u.linked ? 'Installed' : 'Install · 120 M / 250 E'}</button></div>

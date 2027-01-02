@@ -192,8 +192,8 @@ export class View {
         continue
       }
       // Swap only the buffers on zoom. Keep the same object and joint transforms.
-      const close=!d.b && this.pref.quality>1 && s*d.r>(m?.fine?17:21)
-      if(m && !d.b && m.fine!==close){
+      const close=this.pref.quality>1 && s*d.r>(d.b?(m?.fine?33:41):(m?.fine?17:21))
+      if(m && m.fine!==close){
         const next=model(d,close)
         m.children.forEach((part,j)=>part.geometry=next.children[j].geometry)
         m.fine=close

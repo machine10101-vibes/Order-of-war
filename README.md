@@ -37,7 +37,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 
 - `catalog.js` defines faction traits, equipment and price curves. `battle.js` runs combat, local steering, scouting, salvage, resource flow and AI on a 50 ms step.
 - `models.js`, `surfaces.js` and `view.js` build and render the battlefield. `app.js` handles touch, keyboard, HUD, menu and audio.
-- The HUD sprite sheet has 11 columns and 20 rows. Each faction uses 35 units and 20 buildings, in catalog order. Starting cores have no build button.
+- The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
 Version 0.12.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
@@ -181,3 +181,8 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 ## Unit refit
 
 All four factions share the original role chassis. Updated geometry uses the existing animation pivots. The new assemblies include separate vehicle running gear, walker pistons, aircraft compressors and faction-specific protection. A shared 2,048 px procedural surface sheet adds unit ID plates, fasteners and paint wear. Detailed parts use a second cached geometry set on close zoom at high quality. Tactical zoom and performance mode use lighter geometry with the same material. The intel viewer always uses the detailed set. Stats and save format are unchanged.
+
+
+## Building refit
+
+The 84 facilities use the faction and site parameters in `architecture.js` and the model kit in `facility.js`. The 2,048 px surface sheet has a separate strip of 84 ID plates. All structures have cached close and tactical geometry. Keep the base and rotating assemblies in the same order at both levels, since the battlefield swaps their buffers on zoom. The five defensive mounts turn independently. The radar, drill and accelerator use a separate rotor. Use New skirmish to inspect the Nexus and switch factions, or select a building in Faction intel for a closer view. Existing balance values, costs, footprints and saved skirmishes are unchanged.
