@@ -40,7 +40,18 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.6.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.7.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+
+## Ground operations · 0.7.0
+
+- Select a ground squad and open **Tactics** to choose Grid, Line or Column for subsequent order destinations. This is a formation of destinations, not synchronized pathfinding. Brace stops ground combat units and reduces incoming damage by 20%. Move, patrol or Stop releases the stance. Engineers can start a salvage sweep, automatically recovering visible wrecks within 75 m until ordered to stop or move.
+- Each custom map and Khepri Basin has two mirrored cover sites, marked green in the world and map previews. Ground mobile units in the 7 m radius receive 15% less damage, which stacks multiplicatively with brace and existing defenses. The emplacement models mark the zones. They are traversable terrain decorations. **Sites** (O) opens a list of relay, cover, station and geothermal locations.
+- Search in Faction intel by unit name, role or weapon within the selected category.
+- Open **Production priorities** from the metal/energy budget or the factory network. Urgent projects receive resources first, with remaining income split proportionally among regular jobs. Individual factory and construction queues have a Normal funding / Urgent toggle. Per-job timing estimates use their actual resource allocation.
+- Ground movement clamps to nearby destinations and ignores destroyed obstacles. Motion samples clear after stopping, target pursuit updates toward the last visible location, and destroyed production jobs cannot consume resources or spawn units.
+- Rebuilt 80 light, armored and siege ground vehicles with distinct faction equipment and role geometry. Existing walkers and flight models are preserved. All 84 buildings retain their authored architecture, faction traits and optional systems, with new perimeter utility modules and encoded role lights.
+
+Run `node --test tactics.test.js` for the new command and battlefield coverage.
 
 ## Flight operations · 0.6.0
 

@@ -1,3 +1,4 @@
+import {inCover} from './tactics.js'
 import { segmentDistance, vision } from './flight.js'
 import { maps } from './maps.js'
 import { books } from './catalog.js'
@@ -304,6 +305,24 @@ export class Battle {
     const route = wing[0].t ? [...path].reverse() : path
     for (const [i, p] of route.entries()) this.order(wing, p, null, i > 0)
   }
+  brace(list,enabled){
+    const ground=list.filter(u=>ready(u)&&!u.d.b&&!u.d.air&&u.d.dmg)
+    for(const u of ground){u.braced=enabled;if(enabled){u.orders=[];u.vx=u.vz=0}}
+    return ground.length
+  }
+  salvage(list){
+    const engineers=list.filter(u=>ready(u)&&u.d.gun==='build'&&!u.d.b)
+    for(const u of engineers){u.salvage=true;u.orders=[];u.braced=false}
+    return engineers.length
+  }
+  setFormation(t,formation){
+    if(!['Grid','Line','Column'].includes(formation))return false
+    this.teams[t].formation=formation;return true
+  }
+  setFunding(u,priority){
+    if(!u||u.hp<=0||!this.all.includes(u)||!(u.site||factory(u)))return false
+    u.funding=!!priority;return true
+  }
   retreat(list) {
     const runs = new Map()
     for (const u of list) {
@@ -536,7 +555,7 @@ export class Battle {
       e = 0
     for (const u of this.all) {
       if (
-        u.t !== t ||
+        u.t !== t || u.hp<=0 ||
         u.hold ||
         (!u.site && (!u.queue.length || s.count >= 100))
       )
@@ -561,15 +580,25 @@ export class Battle {
     }
     s.m += s.mi * dt
     s.e += s.ei * dt
-    const rate = clamp(Math.min(s.m / (m || 0.001), s.e / (e || 0.001)), 0, 1)
-    s.m = clamp(s.m - m * rate, 0, s.cap)
-    s.e = clamp(s.e - e * rate, 0, s.cap * 2)
-    s.rate = rate
+    // Fund urgent jobs first. Unused income passes to regular jobs in the same tick.
+    let spentM=0,spentE=0
+    for(const urgent of [true,false]){
+      const tier=jobs.filter(j=>!!j.u.funding===urgent)
+      const tm=tier.reduce((x,j)=>x+j.amount*j.job.d.m,0),te=tier.reduce((x,j)=>x+j.amount*j.job.d.e,0)
+      const rate=clamp(Math.min(tm?s.m/tm:1,te?s.e/te:1),0,1)
+      for(const j of tier)j.job.rate=rate
+      s.m=Math.max(0,s.m-tm*rate);s.e=Math.max(0,s.e-te*rate)
+      spentM+=tm*rate;spentE+=te*rate
+    }
+    s.m=Math.min(s.cap,s.m);s.e=Math.min(s.cap*2,s.e)
+    s.rate=m?spentM/m:e?spentE/e:1
+    s.actualM=s.mi-spentM/dt;s.actualE=s.ei-spentE/dt
     s.dm = s.mi - m / dt
     s.de = s.ei - e / dt
     for (const { u, job, amount } of jobs) {
+      const rate=job.rate??1
       job.p += rate * amount
-      if (u.site) u.hp += u.d.hp * 0.9 * amount * rate
+      if (u.site) u.hp = Math.min(u.d.hp,u.hp+u.d.hp * 0.9 * amount * rate)
       if (job.p < 0.999999) continue
       if (u.site) {
         u.site = null
@@ -614,7 +643,7 @@ export class Battle {
       p.z - (mobile[0]?.z || 0),
     )
     let n = mobile.length,
-      w = Math.ceil(Math.sqrt(n)),
+      w = this.teams[mobile[0]?.t]?.formation==='Column'?Math.min(2,n||1):this.teams[mobile[0]?.t]?.formation==='Line'?Math.min(n||1,Math.floor(150/spacing)):Math.ceil(Math.sqrt(n)),
       i = 0
     // Translate the whole grid inside the map instead of stacking clamped destinations.
     const halfWidth = ((w - 1) * spacing) / 2
@@ -638,6 +667,7 @@ export class Battle {
         continue
       }
       if (u.d.b) continue
+      u.braced=false;u.salvage=false
       const row = Math.floor(i / w),
         cols = Math.min(w, n - row * w)
       const across = ((i % w) - (cols - 1) / 2) * spacing
@@ -840,7 +870,7 @@ export class Battle {
     )
     v.hp -=
       amount *
-      (v.fortified ? 0.75 : 1) *
+      (v.fortified ? 0.75 : 1) * (v.braced?.8:1)*(inCover(this.map,v)?.85:1)*
       (v.linked && v.d.f === 0 && v.hp <= v.d.hp * 0.5 ? 0.8 : 1) *
       (guard ? 0.7 : 1) *
       (this.benefit(v, 'Bastion') ? 0.8 : 1)
@@ -908,6 +938,8 @@ export class Battle {
     const d = u.d,
       s = this.teams[u.t]
     u.cool -= dt
+    // Reset stale movement samples each tick when no displacement occurs.
+    if(u.moved<this.clock-dt-.00001 || !u.orders.length){u.vx=u.vz=0;u.moved=-Infinity}
     if (is(u, 20) && d.f === 3 && this.clock - (u.hurt ?? 0) >= 10)
       u.hp = Math.min(d.hp, u.hp + 3 * dt)
     if (u.linked && d.f === 3 && this.clock - (u.hurt ?? 0) >= 6)
@@ -951,6 +983,10 @@ export class Battle {
             this.effect('salvage', w)
           }
     }
+    if(u.salvage){
+      const wreck=nearest(this.scrap,u,75,w=>w.m>0&&s.m<s.cap-1&&s.army.some(v=>ready(v)&&dist(v,w)<=vision(v)))
+      u.orders=wreck&&dist(u,wreck)>=8?[{x:wreck.x,z:wreck.z,sweep:true}]:[]
+    }
     let o = u.orders[0],
       p = o?.target
     while (p && p.hp <= 0) {
@@ -958,6 +994,7 @@ export class Battle {
       o = u.orders[0]
       p = o?.target
     }
+    if(p?.seen){o.x=p.x;o.z=p.z}
     if (o?.escort) {
       const leader = o.escort
       if (!ready(leader)) {
@@ -990,9 +1027,10 @@ export class Battle {
         if (!o || (p ? v === p : o.attack || u.t === 1)) return
       }
     }
-    if (!o || !d.speed) return
+    if (!o || !d.speed || u.braced){u.vx=u.vz=0;u.moved=-Infinity;return}
     const dest = p && p.seen ? p : o
     if (dist(u, dest) < (p && dest === p ? p.d.r + u.d.r + 0.3 : 1.1)) {
+      u.vx=u.vz=0;u.moved=-Infinity
       if (o.escort) return
       const done = u.orders.shift()
       if (done?.loop) u.orders.push(done)
@@ -1026,7 +1064,7 @@ export class Battle {
       this.brain = this.clock + [18, 8, 4][this.level]
       this.think()
     }
-    for (const u of this.all) if (ready(u)) this.act(u, dt)
+    for (const u of this.all) if (ready(u)) {const x=u.x,z=u.z;this.act(u,dt);if(u.x===x&&u.z===z){u.vx=u.vz=0;u.moved=-Infinity}}
     this.updateShots(dt)
     this.all = this.all.filter((v) => v.hp > 0)
     this.fx = this.fx.filter((f) => (f.life -= dt) > 0)
@@ -1041,7 +1079,7 @@ function move(u, p, list, dt, height, route) {
     ? 0
     : height(u.x + Math.sin(a), u.z + Math.cos(a)) - height(u.x, u.z)
   const speed = Math.min(
-    air ? dist(u, p) : Infinity,
+    dist(u,p),
     u.d.speed *
       dt *
       (!air && route.offset(u.x, u.z) < 3.4 ? 1.28 : 1) *
@@ -1049,7 +1087,7 @@ function move(u, p, list, dt, height, route) {
   )
   const near = air
     ? []
-    : list.filter((v) => v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)
+    : list.filter((v) => v.hp>0&&v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)
   for (let i = 0; i <= 16; i++) {
     const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.28
     const next = point(u.x + Math.sin(b) * speed, u.z + Math.cos(b) * speed)
@@ -1063,7 +1101,7 @@ function move(u, p, list, dt, height, route) {
       z = next.z
     for (const v of list) {
       if (
-        v === u ||
+        v === u || v.hp<=0 ||
         v.d.b ||
         !!air !== !!v.d.air ||
         Math.abs(v.x - x) > 5 ||

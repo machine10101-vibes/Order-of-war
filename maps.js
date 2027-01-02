@@ -1,3 +1,4 @@
+import {coverSites,paintCover} from './tactics.js'
 import { airspace, drawLanes } from './flight.js'
 import { theatre, paintTrail, paintCaches } from './routes.js'
 // Coordinates are in battlefield metres. Paired landmarks rotate 180° around the center.
@@ -342,6 +343,7 @@ export const maps = plans.map(
       .flatMap(pair)
       .concat(pair([81, 87]))
     const relays = [{ x: 90, z: 90 }, ...pair(flank)]
+    const cover=coverSites(id,relays[1],[...relays,...stations,...vents,...veins,...route.caches])
     // Precompute elevation once. The renderer, LOS, path cost and map previews sample the same grid.
     const grid = new Float32Array(209 * 209)
     for (let z = -14; z <= 194; z++)
@@ -408,7 +410,7 @@ export const maps = plans.map(
       name,
       biome,
       hint,
-      sky: airspace(id),
+      sky: airspace(id),cover,
       veins,
       relays,
       height,
@@ -465,6 +467,7 @@ export function preview(canvas, m) {
   ctx.fillRect(0, 0, 240, 240)
   ctx.scale(4 / 3, 4 / 3)
   drawLanes(ctx, m.sky)
+  paintCover(ctx,m.cover)
   for (const p of m.veins) {
     ctx.fillStyle = '#82f9ff'
     ctx.strokeStyle = '#182735'
