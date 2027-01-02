@@ -1,0 +1,13 @@
+/* Preserve sizing on older System WebViews that ignore min(), clamp() or inset. */
+@supports not (width:clamp(1px,2vw,3px)){
+  :root {--edge:4vw}
+  main,#world,#sparks,#overlay {top:0;bottom:0;left:0;right:0}
+  #menu {width:45vw}
+  #options button {height:10vh;min-height:33px;font-size:16px;margin-bottom:6px}
+  #options {width:62%;min-width:220px}
+  h1{margin-bottom:4vh}
+  h1 span{font:20px Raj}
+  dialog,dialog.reconPanel,dialog.setup {width:95vw;padding:14px}
+  #tools button+button {margin-left:8px}
+  #menu:has(#continueBattle) #options button {height:9vh}
+}
