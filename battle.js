@@ -11,6 +11,7 @@ import { books, oxygen, BIODOME } from './catalog.js'
 export const size = 180,
   clamp = (x, a = 0, b = size) => Math.min(b, Math.max(a, x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const maxTargetRadius = Math.max(...books.flatMap(b=>[...b.units,...b.structures].map(d=>d.r)))
 const ready = (u) => u.hp > 0 && !u.site
 export const factory = (u) => u.d.b && u.d.i < 5
 export const is = (u, i) => u.d.b && u.d.i === i
@@ -546,7 +547,7 @@ export class Battle {
       }
     }
     for (const q of this.strikes) {
-      if (q.at > this.clock) continue
+      if (q.at > this.clock || this.teams[q.t].out) continue
       this.effect('blast', { ...q, d: { r: 3.6 } }, 1.2)
       for (const u of this.all) {
         const r = dist(u, q)
@@ -558,9 +559,10 @@ export class Battle {
   }
   strikeError(t, p) {
     const s = this.teams[t]
+    if (this.end !== null || !s || s.out) return 'Battle over'
     if (s.strikeAt > this.clock) return 'Strike recharging'
     if (s.e < 800) return 'Requires 800 energy'
-    if (!p || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < 0)
+    if (!p || ![p.x,p.z].every(Number.isFinite) || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < 0)
       return 'Outside battlefield'
     if (
       !this.scanned(t, p) &&
@@ -1354,7 +1356,7 @@ export class Battle {
         v = nearest(
           this.all,
           u,
-          range + 4.5,
+          range + maxTargetRadius,
           (a) => valid(a) && dist(u, a) <= range + a.d.r,
         )
       if (v) {
