@@ -1,3 +1,4 @@
+import {reliefChart} from './daylight.js'
 import {strata,relief,weatheredPeak,incision} from './geology.js'
 import {posts,paintPosts} from "./recon.js"
 import {gateways,paintGates} from "./gates.js"
@@ -332,89 +333,98 @@ export const maps = plans.map(
       .concat(pair([81, 87]))
     const relays = [{ x: 90, z: 90 }, ...pair(flank)]
     const cover=coverSites(id,relays[1],[...relays,...stations,...vents,...veins,...route.caches])
-    // Precompute elevation once. The renderer, LOS, path cost and map previews sample the same grid.
-    const grid = new Float32Array(209 * 209)
-    for (let z = -14; z <= 194; z++)
-      for (let x = -14; x <= 194; x++) {
-        let y = contour?.(x - 90, z - 90) || 0
-        const cut = contour ? incision(id,x-90,z-90,y) : 0
-        for (const fn of profile) y += fn(x, z) + fn(180 - x, 180 - z)
-        const apron = Math.min(
-          1,
-          Math.max(
-            0,
-            (Math.min(
-              Math.hypot(x - 32, z - 148),
-              Math.hypot(x - 148, z - 32),
-            ) -
-              22) /
-              19,
-          ),
-        )
-        const shoulder = Math.min(1, Math.max(0, (route.offset(x,z)-3.5)/5))
-        const padDistance = Math.min(Math.hypot(x-32,z-148),Math.hypot(x-148,z-32))
-        const grade = Math.min(1, Math.max(0,(padDistance-12)/10))
-        const detail = .17*sin((x-90)*1.47)*sin((z-90)*1.31)+.11*cos((x+z-180)*1.69)
-        grid[(z + 14) * 209 + x + 14] = grade*grade*(3-2*grade)*(
-          (cut+detail)*apron*shoulder*shoulder*(3-2*shoulder) +
-          relief(id,x-90,z-90,y)*apron*shoulder*shoulder*(3-2*shoulder) +
-          y * apron * (0.68 + 0.32 * Math.min(1, route.offset(x, z) / 7)) +
-          0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
-          0.32 * sin((x + z) * 0.11))
-      }
-    // Smooth the approaches and cut level pads into the local terrain.
-    for (const p of stations) {
-      const h = grid[(p.z + 14) * 209 + p.x + 14]
-      for (let dz = -16; dz <= 16; dz++)
-        for (let dx = -16; dx <= 16; dx++) {
-          const i = (p.z + dz + 14) * 209 + p.x + dx + 14
-          const t = Math.max(0, Math.min(1, (Math.hypot(dx, dz) - 5) / 11))
-          grid[i] = h + (grid[i] - h) * t * t * (3 - 2 * t)
-        }
-    }
-    // Cut twin craters with a solid floor for geothermal extraction.
-    for (const p of vents) {
-      const floor = grid[(p.z + 14) * 209 + p.x + 14] - 0.55
-      for (let dz = -9; dz <= 9; dz++)
-        for (let dx = -9; dx <= 9; dx++) {
-          const i = (p.z + dz + 14) * 209 + p.x + dx + 14,
-            d = Math.hypot(dx, dz)
-          const blend = Math.min(1, Math.max(0, (d - 3) / 6))
-          grid[i] =
-            floor +
-            (grid[i] - floor) * blend +
-            Math.max(0, 1 - Math.abs(d - 5) / 1.8) * 0.42
-        }
-    }
-    function height(x, z) {
-      x = Math.max(0, Math.min(207.99, x + 14))
-      z = Math.max(0, Math.min(207.99, z + 14))
-      const a = x | 0,
-        b = z | 0,
-        i = b * 209 + a,
-        u = x - a,
-        v = z - b
-      return (
-        (1 - v) * (grid[i] * (1 - u) + grid[i + 1] * u) +
-        v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
-      )
-    }
     const towers=signals(id),pads=depots(id),gates=gateways(id),lookouts=posts(id)
-    // Level each platform and grade the approaches on the same grid used for line of sight.
-    for(const p of [...towers,...pads,...gates,...lookouts]){
-      const y=height(p.x,p.z)
-      for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
-        const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
-        const j=(p.z+z+14)*209+p.x+x+14
-        grid[j]=y+(grid[j]-y)*a*a*(3-2*a)
-      }
-    }
     const hub=crown(id)
-    const target=height(90,90)+hub.rise
-    for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
-      const k=(104+z)*209+104+x
-      const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-5)/8))
-      grid[k]=target+(grid[k]-target)*a*a*(3-2*a)
+    // Room entry and reconnect need the map list before any terrain. Build
+    // only the requested grid and share its sampler with every consumer.
+    let sampleGrid
+    function height(x,z){
+      sampleGrid ??= bake()
+      return sampleGrid(x,z)
+    }
+    function bake(){
+      const grid = new Float32Array(209 * 209)
+      for (let z = -14; z <= 194; z++)
+        for (let x = -14; x <= 194; x++) {
+          let y = contour?.(x - 90, z - 90) || 0
+          const cut = contour ? incision(id,x-90,z-90,y) : 0
+          for (const fn of profile) y += fn(x, z) + fn(180 - x, 180 - z)
+          const apron = Math.min(
+            1,
+            Math.max(
+              0,
+              (Math.min(
+                Math.hypot(x - 32, z - 148),
+                Math.hypot(x - 148, z - 32),
+              ) -
+                22) /
+                19,
+            ),
+          )
+          const shoulder = Math.min(1, Math.max(0, (route.offset(x,z)-3.5)/5))
+          const padDistance = Math.min(Math.hypot(x-32,z-148),Math.hypot(x-148,z-32))
+          const grade = Math.min(1, Math.max(0,(padDistance-12)/10))
+          const detail = .17*sin((x-90)*1.47)*sin((z-90)*1.31)+.11*cos((x+z-180)*1.69)
+          grid[(z + 14) * 209 + x + 14] = grade*grade*(3-2*grade)*(
+            (cut+detail)*apron*shoulder*shoulder*(3-2*shoulder) +
+            relief(id,x-90,z-90,y)*apron*shoulder*shoulder*(3-2*shoulder) +
+            y * apron * (0.68 + 0.32 * Math.min(1, route.offset(x, z) / 7)) +
+            0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
+            0.32 * sin((x + z) * 0.11))
+        }
+      // Smooth the approaches and cut level pads into the local terrain.
+      for (const p of stations) {
+        const h = grid[(p.z + 14) * 209 + p.x + 14]
+        for (let dz = -16; dz <= 16; dz++)
+          for (let dx = -16; dx <= 16; dx++) {
+            const i = (p.z + dz + 14) * 209 + p.x + dx + 14
+            const t = Math.max(0, Math.min(1, (Math.hypot(dx, dz) - 5) / 11))
+            grid[i] = h + (grid[i] - h) * t * t * (3 - 2 * t)
+          }
+      }
+      // Cut twin craters with a solid floor for geothermal extraction.
+      for (const p of vents) {
+        const floor = grid[(p.z + 14) * 209 + p.x + 14] - 0.55
+        for (let dz = -9; dz <= 9; dz++)
+          for (let dx = -9; dx <= 9; dx++) {
+            const i = (p.z + dz + 14) * 209 + p.x + dx + 14,
+              d = Math.hypot(dx, dz)
+            const blend = Math.min(1, Math.max(0, (d - 3) / 6))
+            grid[i] =
+              floor +
+              (grid[i] - floor) * blend +
+              Math.max(0, 1 - Math.abs(d - 5) / 1.8) * 0.42
+          }
+      }
+      function sample(x, z) {
+        x = Math.max(0, Math.min(207.99, x + 14))
+        z = Math.max(0, Math.min(207.99, z + 14))
+        const a = x | 0,
+          b = z | 0,
+          i = b * 209 + a,
+          u = x - a,
+          v = z - b
+        return (
+          (1 - v) * (grid[i] * (1 - u) + grid[i + 1] * u) +
+          v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
+        )
+      }
+      // Level each platform and grade the approaches on the same grid used for line of sight.
+      for(const p of [...towers,...pads,...gates,...lookouts]){
+        const y=sample(p.x,p.z)
+        for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
+          const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
+          const j=(p.z+z+14)*209+p.x+x+14
+          grid[j]=y+(grid[j]-y)*a*a*(3-2*a)
+        }
+      }
+      const target=sample(90,90)+hub.rise
+      for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
+        const k=(104+z)*209+104+x
+        const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-5)/8))
+        grid[k]=target+(grid[k]-target)*a*a*(3-2*a)
+      }
+      return sample
     }
     const palette = strata[id].slice(0,5)
     return {
@@ -456,17 +466,7 @@ export function chart(m) {
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d'),
     pixels = ctx.createImageData(n, n)
-  for (let i = 0; i < n * n; i++) {
-    const x = ((i % n) * m.size) / n,
-      z = (Math.floor(i / n) * m.size) / n
-    const h = m.height(x, z),
-      sun = 1 + (m.height(x + 1, z + 1) - h) * 0.5
-    const v =
-      (Math.floor(h * 0.8) !== Math.floor(m.height(x + 0.8, z + 0.8) * 0.8)
-        ? 0.85
-        : 1) * sun
-    pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
-  }
+  reliefChart(m,n,pixels.data,pigment)
   ctx.putImageData(pixels, 0, 0)
   ctx.scale(n / m.size, n / m.size)
   paintTrail(ctx, m)

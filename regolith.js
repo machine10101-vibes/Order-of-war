@@ -41,20 +41,21 @@ export function gravel(){
   return aggregate
 }
 
-// A single 4 MiB contact map covers the entire battlefield, including tile
+// A single 8 MiB contact map covers the entire battlefield, including tile
 // boundaries. This pass also grounds scenery when mobile shadows are off.
 export function contactMap(){
-  const n=2048,data=new Uint8Array(n*n)
-  const tex=new T.DataTexture(data,n,n,T.RedFormat)
+  const n=2048,data=new Uint8Array(n*n*2)
+  const tex=new T.DataTexture(data,n,n,T.RGFormat)
   tex.magFilter=tex.minFilter=T.LinearFilter
-  function stamp(x,z,r,strength){
+  function stamp(x,z,r,strength,foundation=false){
     const X=(x+16)*5-.5,Z=(z+16)*5-.5,R=Math.max(1.2,r*5)
     for(let b=Math.max(0,Math.floor(Z-R));b<=Z+R&&b<n;b++){
       for(let a=Math.max(0,Math.floor(X-R));a<=X+R&&a<n;a++){
         const d=((a-X)**2+(b-Z)**2)/(R*R)
         if(d>=1)continue
-        const i=a+n*b
+        const i=2*(a+n*b)
         data[i]=Math.max(data[i],strength*(1-d)**2)
+        if(foundation)data[i+1]=Math.max(data[i+1],Math.round(255*(1-d)))
       }
     }
   }

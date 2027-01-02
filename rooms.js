@@ -88,7 +88,8 @@ export function connect({show,exit,onStart,notice,onError,onHall,onOffer,onStatu
     if(closed||ws!==current)return
     const msg=JSON.parse(raw)
     if(msg.op==='hall'){
-      hall=msg;name=msg.name;attempt=0;clearTimeout(timeout)
+      hall=msg;name=msg.name
+      if(!token&&!request){attempt=0;clearTimeout(timeout)}
       if(!token&&!settingUp&&!request)onHall(msg)
       inviteList()
       return
@@ -97,6 +98,9 @@ export function connect({show,exit,onStart,notice,onError,onHall,onOffer,onStatu
     if(msg.op==='response'&&$('roomStatus'))$('roomStatus').textContent=msg.text
     if(msg.op==='withdrawn'&&$('inviteOffer')?.dataset.code===msg.code)$('inviteOffer').hidden=true
     if(msg.op==='issue'){
+      // A rejected resume never receives a ticket. Exit the frozen
+      // match and remove the expired seat instead of staying in the hall.
+      if(request?.op==='resume')return fail(msg.text)
       if(!token&&!request){
         if(msg.text.includes('busy'))queued=false
         if($('joinIssue'))$('joinIssue').textContent=msg.text

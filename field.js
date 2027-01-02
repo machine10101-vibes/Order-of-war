@@ -25,6 +25,21 @@ export class Field {
       return mesh
     }
     this.blocks = layer(new T.BoxGeometry(), 4608)
+    // Local box coordinates keep the edge bevel aligned with articulated
+    // components on gates, stations, sensors and moving gantries.
+    this.blocks.material.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 panelUV;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n panelUV=position;')
+      s.fragmentShader='varying vec3 panelUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 margin=.5-abs(panelUV);
+        float d=min(max(margin.x,margin.y),min(max(margin.x,margin.z),max(margin.z,margin.y)));
+        float bevel=1.-smoothstep(.011,.045,d);
+        float gasket=1.-smoothstep(.008,.026,abs(d-.08));
+        float fade=1.-smoothstep(.05,.18,fwidth(d));
+        diffuseColor.rgb=diffuseColor.rgb*(1.-.41*gasket*fade)+vec3(.105,.124,.145)*bevel*fade;
+      `)
+    }
     this.light = layer(new T.BoxGeometry(), 3000, true)
     this.debris = layer(new T.DodecahedronGeometry(), 1800)
     this.marks = layer(new T.CylinderGeometry(0.84, 1, 0.04, 17), 520)
@@ -83,15 +98,25 @@ export class Field {
         }
       }
     }
+    // Only place guide lights on the outside of a junction, never in the lane.
+    const sites=[...m.stations,...m.gates,...m.pads,...m.relays,...m.route.caches,...m.veins]
+    const used=[]
+    const tint={Tundra:0xffb352,Forest:0x89ecd8,Desert:0x81dffe,Volcanic:0xffb363,
+      Badlands:0x8cecff,Salt:0x7cbef3}[m.biome]
     for(const [a,b] of m.route.spurs){
       const len=dist(a,b),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len
-      for(let j=4;j<len-4;j+=5)for(const side of [-1,1]){
-        const x=a.x+j*dx+side*3.5*dz,z=a.z+j*dz-side*3.5*dx
+      for(let j=4;j<len-4;j+=8)for(const side of [-1,1]){
+        const x=a.x+j*dx+side*3.56*dz,z=a.z+j*dz-side*3.56*dx
+        if(m.route.offset(x,z)<3.38||sites.some(p=>(x-p.x)**2+(z-p.z)**2<25)||
+          used.some(p=>(x-p.x)**2+(z-p.z)**2<6.25))continue
+        used.push({x,z})
         const y=m.height(x,z),theta=Math.atan2(dx,dz)
-        this.part(this.blocks,0x202b32,x,y+.16,z,.4,.44,1.42,theta)
-        this.part(this.light,0x76ecda,x,y+.4,z,.23,.04,.94,theta)
+        this.part(this.blocks,0x252d35,x,y+.06,z,.42,.53,1.44,theta)
+        this.part(this.blocks,0x73818a,x,y+.32,z,.32,.16,1.17,theta)
+        this.part(this.light,tint,x,y+.413,z,.18,.045,.73,theta)
       }
     }
+    this.guides=used
     for(const p of m.cover){
       const a=p.angle
       for(let j=-2;j<=2;j++){
@@ -99,6 +124,11 @@ export class Field {
         const y=m.height(x,z)
         this.part(this.blocks,0x343b42,x,y+.22,z,2.02,.56,1.22,a)
         this.part(this.blocks,0x788b84,x,y+.64,z,1.88,.41,.61,a)
+        for(const k of [-1,1]){
+          const X=x+.74*k*Math.cos(a),Z=z-.74*k*Math.sin(a)
+          this.part(this.blocks,0x272e32,X,y+.49,Z,.28,1.13,1.04,a)
+          this.part(this.blocks,0xc89043,X,y+.975,Z,.31,.2,1.09,a)
+        }
         this.part(this.light,0x85efa0,x,y+.89,z,.55,.055,.10,a)
         this.part(this.blocks,0x4c5152,x,y+.1,z,2.13,.18,2.5,a)
       }
@@ -316,7 +346,14 @@ export class Field {
       const { x, z, type } = p,
         y = this.map.height(x, z)
       const tint = colors[p.owner]??0xd790ff
-      this.part(marks, 0x252e3a, x, y + 0.04, z, 4.3, 7, 4.3)
+      this.part(marks,0x141d27,x,y+.03,z,4.55,7,4.55)
+      this.part(marks,0x52616e,x,y+.144,z,3.63,2,3.63)
+      this.part(marks,0x252e3a,x,y+.176,z,2.89,1,2.89)
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4
+        this.part(blocks,0x81909b,x+Math.sin(a)*2.91,y+.217,z+Math.cos(a)*2.91,1.36,.14,.32,a)
+        this.part(light,tint,x+Math.sin(a)*2.93,y+.31,z+Math.cos(a)*2.93,.66,.055,.12,a)
+      }
       for (let i = 0; i < 16; i++) {
         const a = (i * Math.PI) / 8,
           dx = Math.sin(a),
@@ -371,7 +408,7 @@ export class Field {
           light,
           tint,
           x,
-          y + 0.23 + i * 0.02,
+          y + 0.29 + i * 0.02,
           z,
           3.6,
           0.08,
@@ -428,6 +465,10 @@ export class Field {
         this.part(blocks, 0x252c30, x + a * 1.12, y + 1.24, z, 0.47, 1.62, 2.83)
         this.part(light, 0x69ffa4, x + a * 1.12, y + 2.08, z, 0.22, 0.045, 1.93)
         this.part(light, 0x69ffa4, x, y + 1.26, z + a * 1.31, 1.51, 0.18, 0.07)
+      }
+      for(const a of [-1,1])for(const b of [-1,1]){
+        this.part(blocks,0x92a598,x+1.55*a,y+1.08,z+1.26*b,.28,1.62,.29)
+        this.part(blocks,0x303a3f,x+1.55*a,y+1.88,z+1.26*b,.37,.37,.38)
       }
       this.part(light, 0xaeffd7, x, y + 1.91, z, 0.31, 0.05, 1.4)
       this.part(light, 0xaeffd7, x, y + 1.92, z, 1.4, 0.05, 0.31)

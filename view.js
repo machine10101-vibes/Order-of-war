@@ -1,3 +1,4 @@
+import {daylight} from './daylight.js'
 import {colors as teamColor} from './frontier.js'
 import {seesPoint,sensors,tracks,paintPosts} from './recon.js'
 import {paintGates} from "./gates.js"
@@ -82,7 +83,7 @@ export class View {
     this.scene.add(
       sun,
       sun.target,
-      new T.HemisphereLight(0xfff7e5, 0x87848b, 1.23),
+      this.skyLight = new T.HemisphereLight(),
     )
     const tex = (this.tex = new T.TextureLoader().load('./assets/ground.webp'))
     tex.colorSpace = T.SRGBColorSpace
@@ -104,6 +105,13 @@ export class View {
       this.land.set(this.map)
       this.sun.color.set(this.map.palette[3])
       this.rim.color.set(this.map.palette[4])
+      const [x,z,direct,sky,bounce,fill,rim]=daylight[terrain.id]
+      this.sun.intensity=direct
+      this.skyLight.color.set(sky)
+      this.skyLight.groundColor.set(bounce)
+      this.skyLight.intensity=fill
+      this.rim.intensity=rim
+      this.rim.position.set(-x*.45,19,z*.69)
     }
     for (const m of this.models.values()) this.scene.remove(m)
     this.models.clear()
@@ -142,7 +150,8 @@ export class View {
     cam.position.set(this.x, 360 * tilt, this.z + 360 * side)
     cam.lookAt(this.x, 0, this.z)
     cam.updateProjectionMatrix()
-    this.sun.position.set(this.x - 91, 84, this.z - 51)
+    const [sunX,sunZ]=daylight[this.map.id]
+    this.sun.position.set(this.x+sunX,84,this.z+sunZ)
     this.sun.target.position.set(this.x, 0, this.z)
   }
   zoom(r) {
@@ -990,8 +999,6 @@ export class View {
       map.strokeStyle = p.danger ? red : gold
       map.stroke()
     }
-    map.strokeStyle = red
-    map.strokeRect(142, 26, 12, 12)
     map.strokeStyle = 'white'
     map.strokeRect(-left / s, -top / s / tilt, w / s, h / s / tilt)
   }

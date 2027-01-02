@@ -106,7 +106,7 @@ export function scatter(m,layers,put,rand){
 }
 
 // Project rock detail in world space so neighbouring fragments share bedding.
-export function stoneFinish(mesh,tile){
+export function stoneFinish(mesh,tile,cap){
   // Apply identical deformation in the colour and shadow passes.
   const warp=`
       float seed=dot(instanceMatrix[3].xz,vec2(.231,1.091));
@@ -120,11 +120,12 @@ export function stoneFinish(mesh,tile){
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+warp)
   }
   mesh.material.onBeforeCompile=s=>{
+    s.uniforms.rockCap=cap
     s.uniforms.mineralMap={value:tile}
     s.vertexShader='varying vec3 strataPosition;\n'+s.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n'+warp+' strataPosition=(instanceMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader='varying vec3 strataPosition; uniform sampler2D mineralMap;\n'+s.fragmentShader.replace(
+    s.fragmentShader='varying vec3 strataPosition; uniform sampler2D mineralMap; uniform vec3 rockCap;\n'+s.fragmentShader.replace(
       '#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=strataPosition.xz+strataPosition.y*vec2(.32,.82);
@@ -139,8 +140,12 @@ export function stoneFinish(mesh,tile){
       float top=abs(normalize(cross(dFdx(strataPosition),dFdy(strataPosition))).y);
       float patina=smoothstep(.3,.71,fissures.g+.22*flakes.r-.12);
       diffuseColor.rgb*=mix(vec3(.79,.78,.76),vec3(1.14,1.075,.94),patina);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.32,.27),.16*top);
-      diffuseColor.rgb*=max(.14,.73+.64*chips.g+.115*sin(6.28*band)-.29*joint-.31*flake-.59*crevice+.65*(flakes.g-.5)+.69*(grit.r-.5)+.28*(grit.a-.5));
+      float cap=smoothstep(.54,.94,top+.27*(patina-.5)+.31*(flakes.g-.5));
+      float frost=smoothstep(.61,.93,rockCap.b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,rockCap,cap*(.23+.49*frost));
+      diffuseColor.rgb+=rockCap*.13*joint*patina*(1.-top);
+      diffuseColor.rgb*=1.-.23*(1.-cap)*smoothstep(.25,.87,grit.g);
+      diffuseColor.rgb*=max(.14,.73+.64*chips.g+.115*sin(6.28*band)-.24*joint-.32*flake-.53*crevice+.65*(flakes.g-.5)+.69*(grit.r-.5)+.28*(grit.a-.5));
     `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       normal=normalize(normal+.28*vec3(grit.rg-.5,flakes.g-.5)+.17*vec3(chips.gr-.5,0.));
@@ -178,6 +183,17 @@ export function formation(kind){
 }
 export function understory(){
   return shape(tri=>{
+    // The taller seed stalks make clustered undergrowth readable between
+    // pines and palms. Draw them in the same instance as the leaf rosette.
+    for(let j=0;j<4;j++){
+      const a=j*2.4,x=.27*Math.cos(a),z=.27*Math.sin(a),h=.67+.12*j
+      tri([-.018,0,0],[.018,0,.04],[x,h,z],0xada752)
+      for(let k=0;k<4;k++){
+        const b=k*1.571+a
+        const petal=(r,v,t)=>[x+r*Math.cos(b)+v*Math.sin(b),h+t,z+r*Math.sin(b)-v*Math.cos(b)]
+        tri([x,h,z],petal(.133,.066,.042),petal(.135,-.062,.067),k%2?0xffb044:0xfff1ae)
+      }
+    }
     for(let i=0;i<17;i++){
       const a=i*2.4,c=Math.cos(a),s=Math.sin(a),h=.32+(i%5)*.13
       const leaf=(r,y,offset)=>[r*c-offset*s,y,r*s+offset*c]
@@ -218,8 +234,8 @@ export function habitats(m,l,put,rand){
     const exposure=Math.abs(m.height(x+1,z)-m.height(x-1,z))+Math.abs(m.height(x,z+1)-m.height(x,z-1))
     if((biome===3||biome===0||biome===5)&&exposure<1.3&&rand()<damp+.22){
       for(let j=0;j<9;j++){
-        const X=x+rand()*8-4,Z=z+rand()*8-4,r=.29+rand()**2*(biome===3?1.32:.73)
-        if(free(X,Z,r))put(l.brush,X,m.height(X,Z),Z,r,r,r,hue.set(biome===3?0x90b451:damp>.5?0x8d9950:0xba8745).multiplyScalar(.55+rand()*.65),rand()*6)
+        const X=x+rand()*8-4,Z=z+rand()*8-4,r=.39+rand()**2*(biome===3?1.39:1.04)
+        if(free(X,Z,r))put(l.brush,X,m.height(X,Z),Z,r,r,r,hue.set(biome===3?0xb3d575:damp>.5?0xa6b563:0xe1a955).multiplyScalar(.55+rand()*.65),rand()*6)
       }
     }
     if(h<1.6&&exposure<1.34&&rand()>.07)continue
@@ -239,7 +255,7 @@ export function habitats(m,l,put,rand){
 export function oreShard(){
   return shape(tri=>{
     const row=(i,y,r)=>[r*Math.cos(i*Math.PI/3)+.09*y,y,r*Math.sin(i*Math.PI/3)]
-    const rings=[[-.54,.45],[-.19,.438],[-.15,.36],[.12,.319],[.144,.323],[.352,.31]]
+    const rings=[[-.54,.56],[-.19,.484],[-.15,.36],[.12,.319],[.144,.323],[.352,.31]]
     for(let i=0;i<6;i++){
       const j=i+1
       for(let k=1;k<rings.length;k++){
@@ -247,6 +263,9 @@ export function oreShard(){
         const tint=[0,0x274059,0x469ba9,i%2?0x5a9eb1:0xb0faff,0xe1ffff,0x8bd5ee][k]
         tri(a,c,b,tint);tri(c,d,b,tint)
       }
+      const base=row(i,-.39,.61),peak=row(i,-.11,.47)
+      tri(base,peak,row(j,-.32,.62),i%2?0x3a5160:0x567381)
+      tri(peak,row(j,-.18,.48),row(j,-.32,.62),0x2d4a58)
       tri(row(i,.352,.31),[.132,.57,-.05],row(j,.352,.31),i%2?0xffffff:0xbaf5ff)
     }
   })
