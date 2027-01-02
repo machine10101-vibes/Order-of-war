@@ -12,7 +12,7 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b)
 const unit=(g,i,x=83,z=83,t=0)=>g.add(t,g.teams[t].book.units[i],x,z)
 const building=(g,i,x=83,z=83,t=0)=>g.add(t,g.teams[t].book.buildings[i],x,z)
 
-test('All 224 assets have distinct names, faction traits and finite, different geometry',async()=>{
+test('All 228 assets have distinct names, faction traits and finite, different geometry',async()=>{
   // Geometry is independent of texture pixels. Supply a minimal canvas for the shared material.
   const ctx={createImageData:()=>({data:new Uint8Array(512*512*4)}),putImageData(){},strokeRect(){},fillRect(){}}
   globalThis.document={createElement:()=>({getContext:()=>ctx})}
@@ -30,8 +30,8 @@ test('All 224 assets have distinct names, faction traits and finite, different g
       names.add(d.name)
       hashes.add(hash.digest('hex'))
     }
-    assert.equal(names.size,224)
-    assert.equal(hashes.size,224)
+    assert.equal(names.size,228)
+    assert.equal(hashes.size,228)
   }finally{delete globalThis.document}
 })
 test('All 32 signal arrays are balanced, level and separated from other objectives',()=>{

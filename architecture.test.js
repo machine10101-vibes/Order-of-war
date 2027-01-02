@@ -5,16 +5,16 @@ import { books } from './catalog.js'
 import { maps } from './maps.js'
 import { blueprint } from './architecture.js'
 const fresh = (id = 0) => new Battle(0, 1, 1, 42, id)
-test('80 unique buildable designs, four cores, and applied faction statistics', () => {
+test('84 unique buildable designs, four cores, and applied faction statistics', () => {
   const all = books.flatMap((b) => [...b.buildings, b.core])
-  assert.equal(all.length, 84)
-  assert.equal(new Set(all.map((v) => v.name)).size, 84)
+  assert.equal(all.length, 88)
+  assert.equal(new Set(all.map((v) => v.name)).size, 88)
   const unique = all.map((d) => {
     const b = blueprint(d.f, d.i)
     return [b.style, b.bays, b.height, b.radius].join('/')
   })
-  assert.equal(new Set(unique).size, 84)
-  for (let i = 0; i < 20; i++) {
+  assert.equal(new Set(unique).size, 88)
+  for (let i = 0; i < 21; i++) {
     const [b, v, a, m] = books.map((book) => book.buildings[i])
     assert.equal(b.hp, Math.round(v.hp * 1.15))
     assert.ok(Math.abs(v.time - b.time * 0.85) < 0.006)
@@ -77,7 +77,7 @@ test('Forward defense requires a friendly relay and accepts only defensive roles
     b = books[0].buildings
   assert.ok(g.siteError(0, b[10], p))
   r.owner = 0
-  for (let i = 0; i < 20; i++)
+  for (let i = 0; i < 21; i++)
     assert.equal(!g.siteError(0, b[i], p), i === 19 || (i >= 10 && i <= 14))
   assert.ok(g.siteError(0, b[10], { x: 109, z: 90 }))
   r.owner = 1

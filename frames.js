@@ -35,7 +35,7 @@ export function frame(g,t){
     strikes:g.strikes.map(p=>({...p,t:local(p.t)})),scrap:g.scrap.filter(obs),fx:g.fx.filter(obs),
     end:g.teams[t].out&&g.end===null?-1:local(g.end),reason:g.teams[t].out?'Nexus destroyed':g.reason}
 }
-const catalog=(book,i,b)=>b?(i===20?book.core:book.buildings[i]):book.units[i]
+const catalog=(book,i,b)=>b?book.structures[i]:book.units[i]
 export function clientGame(data,send){
   const g=Object.assign(Object.create(Battle.prototype),{network:true,map:frontiers[data.map],size:360,
     level:data.level,mode:data.mode,slots:data.slots,alerts:[],teams:data.teams.map(s=>({book:books[s.f]})),contacts:{},all:[],id:100000})

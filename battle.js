@@ -7,7 +7,7 @@ import {inCover} from './tactics.js'
 import { segmentDistance, vision } from './flight.js'
 import { turn,positions } from './frontier.js'
 import { maps,frontiers } from './maps.js'
-import { books } from './catalog.js'
+import { books, oxygen, BIODOME } from './catalog.js'
 export const size = 180,
   clamp = (x, a = 0, b = size) => Math.min(b, Math.max(a, x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -87,6 +87,7 @@ export class Battle {
       book: books[f],
       reloads:0, reserve:0,
       charge:100, until:0, uplinks:0, uses:0,
+      o: oxygen.start,
       m: 950,
       e: 1450,
       mi: 12,
@@ -218,11 +219,18 @@ export class Battle {
     }
     return count
   }
+  oxygenSupply(s){
+    const count=s.army.filter(u=>ready(u)&&is(u,BIODOME)).length
+    s.oi=count*oxygen.output
+    s.oCap=oxygen.capacity+count*oxygen.perDome
+    s.o=Math.min(s.o,s.oCap)
+  }
   refresh() {
     for (let t = 0; t < this.teams.length; t++) {
       const s = this.teams[t]
       s.army = this.all.filter((u) => u.t === t && ready(u))
       for(const u of s.army)u.spectrum=s.f===2&&s.until>this.clock
+      this.oxygenSupply(s)
       s.count = s.army.filter((u) => !u.d.b).length
       s.shields = s.army.filter((u) => is(u, 17) || u.d.gun === 'shield')
       s.fields = s.army.filter((u) => u.linked && u.d.f === 1)
@@ -600,7 +608,6 @@ export class Battle {
   siteError(t, d, p) {
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Outside the battlefield'
     p = this.snap(d,p)
-    if(this.map.domes?.some(v=>dist(v,p)<v.radius+d.r))return 'Keep the biodome clear'
     if(this.posts.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the watchpost clear'
     if(this.map.gates.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the gate clear'
     if (!p || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < d.r + 1)
@@ -680,7 +687,7 @@ export class Battle {
     u.priority = (u.priority + 1) % 3
   }
   build(t, d, p) {
-    if (!d.b || d.f !== this.teams[t].f || d.i >= 20 || this.siteError(t, d, p))
+    if (!this.teams[t].book.buildings.includes(d) || this.siteError(t, d, p))
       return
     p = this.snap(d, p)
     const u = this.add(t, d, p.x, p.z)
@@ -712,13 +719,14 @@ export class Battle {
     const s = this.teams[u.t]
     s.m = Math.min(s.cap, s.m + job.p * job.d.m)
     s.e = Math.min(s.cap * 2, s.e + job.p * job.d.e)
+    if(job.d.o)s.o=Math.min(s.oCap,s.o+job.p*job.d.o)
     if (u.site) {u.hp=0;this.all = this.all.filter((v) => v !== u)}
     else u.queue.splice(i, 1)
   }
   produce(t, dt) {
     const s = this.teams[t],
       jobs = []
-    let m = 0,
+    let m = 0, o = 0,
       e = 0
     for (const u of this.all) {
       if (
@@ -743,21 +751,39 @@ export class Battle {
       const amount = Math.min(1 - job.p, (dt * boost) / d.time)
       m += d.m * amount
       e += d.e * amount
+      o += (d.o||0) * amount
       job.speed = boost
       jobs.push({ u, job, amount })
     }
     s.m += s.mi * dt
     s.e += s.ei * dt
+    s.o += s.oi * dt
     // Fund urgent jobs first. Unused income passes to regular jobs in the same tick.
-    let spentM=0,spentE=0
+    let spentM=0,spentE=0,spentO=0
+    s.oxygenLimited=false
     for(const urgent of [true,false]){
       const tier=jobs.filter(j=>!!j.u.funding===urgent)
-      const tm=tier.reduce((x,j)=>x+j.amount*j.job.d.m,0),te=tier.reduce((x,j)=>x+j.amount*j.job.d.e,0)
+      // Limit only unit work by available oxygen. Construction, especially
+      // replacement domes, can proceed even with an empty oxygen tank.
+      const need=tier.reduce((sum,j)=>sum+j.amount*(j.job.d.o||0),0)
+      const share=need?Math.min(1,s.o/need):1
+      if(share<.999999)s.oxygenLimited=true
+      let tm=0,te=0
+      for(const {job,amount} of tier){
+        const work=amount*(job.d.o?share:1)
+        tm+=job.d.m*work
+        te+=job.d.e*work
+      }
       const rate=clamp(Math.min(tm?s.m/tm:1,te?(s.e-s.reserve)/te:1),0,1)
-      for(const j of tier)j.job.rate=rate
+      for(const {job} of tier)job.rate=rate*(job.d.o?share:1)
+      const used=need*share*rate
+      s.o=Math.max(0,s.o-used)
       s.m=Math.max(0,s.m-tm*rate);s.e=Math.max(0,s.e-te*rate)
-      spentM+=tm*rate;spentE+=te*rate
+      spentM+=tm*rate;spentE+=te*rate;spentO+=used
     }
+    s.o=Math.min(s.oCap,s.o)
+    s.actualO=s.oi-spentO/dt
+    s.netO=s.oi-o/dt
     s.m=Math.min(s.cap,s.m);s.e=Math.min(s.cap*2,s.e)
     s.rate=m?spentM/m:e?spentE/e:1
     s.actualM=s.mi-spentM/dt;s.actualE=s.ei-spentE/dt
@@ -771,6 +797,7 @@ export class Battle {
       if (u.site) {
         u.site = null
         s.built++
+        if(is(u,BIODOME))this.refresh()
         continue
       }
       if (s.count >= 100) continue
@@ -882,11 +909,13 @@ export class Battle {
     }
     const plan = [
       [10, 139, 46],
+      [BIODOME, 166, 47],
       [2, 158, 31],
       [6, 160, 39],
       [1, 142, 21],
       [5, 129, 23],
       [3, 148, 11],
+      [BIODOME, 128, 18],
       [7, 166, 24],
       [4, 123, 34],
       [13, 145, 43],
@@ -914,7 +943,7 @@ export class Battle {
         for (let j = 0; j < 13; j++) {
           const radius = j ? 6 + Math.floor(j / 6) * 2 : 0
           if (
-            this.build(t, s.book.buildings[i], {
+            this.build(t, s.book.structures[i], {
               x: x + radius * Math.cos(j * 2.4),
               z: z + radius * Math.sin(j * 2.4),
             })
@@ -1144,6 +1173,7 @@ export class Battle {
     if (v.hp <= 0) {
       this.effect('blast', v, 1.1)
       this.teams[attacker].kills++
+      if(is(v,BIODOME)&&!v.site)this.refresh()
       if(is(v,9)&&!v.site){
         this.refresh()
         const s=this.teams[v.t]
@@ -1399,8 +1429,6 @@ function move(u, p, list, dt, height, route,n) {
   const near = air
     ? []
     : list.filter((v) => v.hp>0&&v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)
-  if(!air&&route.domes)for(const v of route.domes)
-    if(dist(u,v)<v.radius+u.d.r+speed+1)near.push({x:v.x,z:v.z,d:{r:v.radius}})
   for (let i = 0; i <= 16; i++) {
     const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.28
     const next = point(n,u.x + Math.sin(b) * speed, u.z + Math.cos(b) * speed)

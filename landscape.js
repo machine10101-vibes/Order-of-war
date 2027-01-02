@@ -1,6 +1,5 @@
 import {needles,pine} from './foliage.js'
 import {contactMap} from './regolith.js'
-import {biodomes} from './biodome.js'
 import * as T from './assets/three.js'
 import { pigment } from './maps.js'
 import {groundMaterial} from './sediment.js'
@@ -28,7 +27,6 @@ export class Landscape {
     this.contacts=contactMap()
     const mat = groundMaterial(tex,this.contacts.tex)
     this.scene=scene
-    this.setDomes=biodomes(scene)
     this.tiles=[]
     this.clusters=[]
     this.floor = new T.Mesh(floor, mat)
@@ -102,7 +100,6 @@ export class Landscape {
       }
     }else this.paint(this.floor.geometry,m)
     this.populate(m)
-    this.setDomes(m)
   }
   // Switch only when the pixel footprint crosses a detail threshold.
   // At strategic zoom each tuft is subpixel. Keep all ore and objective meshes.
@@ -149,7 +146,6 @@ export class Landscape {
     const groups=new Map()
     const {clear,stamp}=this.contacts
     clear()
-    for(const p of m.domes||[]){stamp(p.x,p.z,9.4,255);stamp(p.x+2.35,p.z+1.94,6.75,252)}
     for(const p of m.veins)stamp(p.x,p.z,2.24,198)
     for(const p of [...m.relays,...m.stations,...m.gates,...m.pads])stamp(p.x,p.z,3.9,186)
     const put = (mesh, x, y, z, w, h, l, paint, angle = 0, lean = 0) => {
@@ -157,7 +153,7 @@ export class Landscape {
         const tree=mesh===this.trees,herb=mesh===this.tufts||mesh===this.brush
         // Clearance includes the canopy and rock lean, not just the centre.
         const reach=tree?w*.52:herb?w*.7:Math.max(w,l)*1.38+Math.abs(lean)*h
-        if(m.domes?.some(p=>(x-p.x)**2+(z-p.z)**2<(6.1+reach)**2))return
+        if(m.clearings?.some(p=>(x-p.x)**2+(z-p.z)**2<(6.1+reach)**2))return
         if(m.size===360&&(tree||herb)&&m.biome==='Forest'&&
           (m.moisture(x,z)>.61||m.height(x,z)<-1.09))return
         const radius=tree?w*.52:herb?w*.69:(w+l)*1.14

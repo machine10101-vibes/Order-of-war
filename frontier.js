@@ -95,7 +95,7 @@ function watershed(src,m){
       grid[i]=mix(h,grid[i],t);humidity[i]*=t
     }
   }
-  for(const p of [...m.stations,...m.posts,...m.gates,...m.pads,...m.signals,...m.domes,...m.relays.slice(1)])grade(p,5)
+  for(const p of [...m.stations,...m.posts,...m.gates,...m.pads,...m.signals,...m.clearings,...m.relays.slice(1)])grade(p,5)
   for(const v of m.vents)grade(v,3,-.84)
   grade(m.crown,6,m.crown.rise)
   return {grid,humidity}
@@ -109,7 +109,8 @@ export function expand(src){
   // Each player has the same walk to a drill, vent, supply pod and forward station.
   m.veins=[[40,298],[67,321],[89,283],[51,210],[139,216],[111,169]].flatMap(p=>orbit(...p))
   const shift=Math.round(bend*.44),cross=Math.round(7*Math.sin(id*1.89))
-  m.domes=orbit(122+cross,203-shift,{radius:5.4})
+  // Keep the original terrain grading and seeded scatter sequence. Clearings are open ground.
+  m.clearings=orbit(122+cross,203-shift)
   m.vents=orbit(27+cross,268+shift,src.vents[0])
   m.pads=orbit(91-shift,310-cross,src.pads[0])
   m.gates=orbit(35-shift,236+cross,src.gates[0])
@@ -130,7 +131,7 @@ export function expand(src){
     lanes.push([point(56,304),point(46,191+bend),point(125+bend,100),point(215,58),point(304,56)])
   }
   m.sky={name:src.sky.name,lanes,contains:p=>lanes.some(line=>line.some((v,i)=>i>0&&segmentDistance(p,line[i-1],v)<=6))}
-  m.route={...src.route,domes:m.domes,caches,points:[...trails[0],...trails[1].slice(0,-1).reverse()],spurs,offset:roads(spurs)}
+  m.route={...src.route,caches,points:[...trails[0],...trails[1].slice(0,-1).reverse()],spurs,offset:roads(spurs)}
   let data
   m.height=(x,z)=>sample((data??=watershed(src,m)).grid,x,z)
   m.moisture=(x,z)=>sample((data??=watershed(src,m)).humidity,x,z)/255

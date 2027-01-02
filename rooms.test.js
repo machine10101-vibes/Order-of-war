@@ -100,7 +100,7 @@ test('AI fill is opt-in and leaves joined human players in control',async t=>{
 test('public queue counts each player once, removes dropouts, then launches four humans automatically',async t=>{
   const client=await start(t)
   const enter=async name=>{
-    const ws=await client({op:'hello',name,zip:true})
+    const ws=await client({op:'hello',oxygen:true,name,zip:true})
     await ws.read('hall')
     return ws
   }
@@ -138,7 +138,7 @@ test('public queue counts each player once, removes dropouts, then launches four
 })
 test('custom invitations support accepting, declining and withdrawing without leaking private codes to others',async t=>{
   const client=await start(t)
-  const enter=name=>client({op:'hello',name})
+  const enter=name=>client({op:'hello',oxygen:true,name})
   const a=await enter('North'),b=await enter('South'),c=await enter('West'),d=await enter('East')
   const all=await a.read('hall',m=>m.players.length===4)
   const id=name=>all.players.find(p=>p.name===name).id
@@ -166,4 +166,14 @@ test('custom invitations support accepting, declining and withdrawing without le
   assert.equal((await e.read('invitation')).code,other.code)
   c.send({op:'leave'})
   assert.equal((await e.read('withdrawn')).code,other.code)
+})
+
+test('older clients get an update prompt before taking an online seat', async t=>{
+  const client=await start(t)
+  const old=await client({op:'hello',name:'Legacy'})
+  assert.match((await old.read('issue')).text,/update your app/)
+  old.send(settings)
+  assert.match((await old.read('issue')).text,/0.18.0/)
+  const fresh=await client({op:'hello',name:'Current',oxygen:true})
+  assert.equal((await fresh.read('hall')).online,1)
 })

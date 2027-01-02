@@ -509,7 +509,6 @@ export function preview(canvas, m,count=m.starts.length,first=0,order=positions(
   paintCrown(ctx,m.crown)
   paintGates(ctx,m.gates)
   paintPosts(ctx,m.posts)
-  for(const p of m.domes||[]){ctx.beginPath();ctx.arc(p.x,p.z,4.8,0,Math.PI*2);ctx.fillStyle="#275341";ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle="#b0f4c6";ctx.stroke()}
   for(const [slot,{x,z}] of m.starts.entries()){
     const team=order.indexOf(slot)
     ctx.fillStyle=team<0?'#29323a':teams[team]

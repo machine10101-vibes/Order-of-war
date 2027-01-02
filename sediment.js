@@ -57,18 +57,15 @@ export function groundMaterial(tex,contacts){
     vertexColors:true,map:tex,bumpMap:sediment(),bumpScale:.084,roughness:1
   })
   const world={value:180}
-  const domes=Array.from({length:4},()=>new T.Vector2())
   const time=mat.userData.phase={value:0}
   const climate=new T.Vector4()
   mat.userData.setClimate=m=>{
     world.value=m.size
-    domes.forEach((v,i)=>v.set(m.domes?.[i]?.x??-500,m.domes?.[i]?.z??-500))
     const wind=strata[m.id][5]
     climate.set(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome),
       Math.cos(wind),Math.sin(wind),m.id)
   }
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.domes={value:domes}
     shader.uniforms.contacts={value:contacts}
     shader.uniforms.gravelMap={value:gravel()}
     shader.uniforms.phase=time
@@ -77,7 +74,7 @@ export function groundMaterial(tex,contacts){
     shader.vertexShader='attribute float road; attribute float moisture; varying float drainage; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n drainage=moisture; groundInfo=vec3(road,position.y,normal.y);')
-    shader.fragmentShader='uniform vec2 domes[4]; uniform sampler2D contacts, gravelMap; uniform float phase, extent; uniform vec4 climate; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D contacts, gravelMap; uniform float phase, extent; uniform vec4 climate; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',surface)
       .replace('#include <color_fragment>','')
       .replace('#include <normal_fragment_maps>',`
@@ -120,10 +117,7 @@ const surface=`
   float ledge=sin(h*7.+5.*bed.g+grain.g*3.)+.58*sin(h*19.+bed.g*5.);
   float layer=.83+.082*ledge+.19*scatter;
   float road=1.-smoothstep(2.86,3.72,groundInfo.x+scatter*.71);
-  float domeRange=500.;
-  for(int i=0;i<4;i++)domeRange=min(domeRange,distance(worldXZ,domes[i]));
-  float perimeter=1.-smoothstep(5.57,7.14,domeRange+scatter*.64);
-  float habitat=smoothstep(3.35,5.88,groundInfo.x)*(1.-perimeter);
+  float habitat=smoothstep(3.35,5.88,groundInfo.x);
   float basin=drainage*habitat;
   float contour=basin+.112*scatter+.037*(grit.g-.5);
   float pool=1.-smoothstep(-1.94,-.77,h+scatter*.79);
@@ -198,13 +192,6 @@ const surface=`
   }
   soil*=max(.28,1.+(.63*scatter+.23*(grit.g-.5)+.18*dust
     +.38*(gritLight-.46)+rubble*(relief+.64*silt)-.28*seam*face)*(1.-liquid*.94));
-  if(perimeter>0.){
-    float line=1.-smoothstep(.02,.067,abs(domeRange-5.5));
-    float joint=1.-smoothstep(.0,.027,abs(sin(domeRange*7.)));
-    vec3 gritBed=mix(vec3(.121,.12,.11),base,.22)*max(.31,.91+relief+.62*silt-.42*joint);
-    soil=mix(soil,gritBed+.27*line,perimeter);
-    wet*=1.-perimeter;
-  }
   // Each starting apron is graded into the ground. Tile joints and painted
   // chevrons sit below the playable structures and fade into local sediment.
   vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;

@@ -12,7 +12,7 @@ import {inCover} from './tactics.js'
 import { vision, systems } from './flight.js'
 import { doctrines } from './architecture.js'
 import { frontiers as maps, preview, benefits } from './maps.js'
-import { books, factions, lines, groups } from './catalog.js'
+import { books, factions, lines, groups, BIODOME, oxygen } from './catalog.js'
 import { Battle, dist, is, factory, clamp } from './battle.js'
 const $ = (id) => document.getElementById(id)
 const paths = {
@@ -156,7 +156,7 @@ function manual() {
   show(
     'Field manual',
     `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves across sixteen battlefields. Choose one of four starting zones. Protect your gold Nexus and eliminate all rival cores. Create an online room to share a code with up to three others. Enable AI fill to occupy unused seats at launch.</p>
- <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure and place it inside a gold build radius. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Costs drain as work progresses. During shortages, urgent jobs are funded first.</p>
+ <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure and place it inside a gold build radius. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Every unit consumes oxygen during training. Select Resources → Biodome to produce ${oxygen.output} O₂/s and store an extra ${oxygen.perDome} O₂. If your starting ${oxygen.start} O₂ runs out, units wait and construction continues. Costs drain as work progresses. During shortages, urgent jobs are funded first.</p>
  <h3 class="gold">03 &nbsp; Raise an army</h3><p>Select your Assembly bay to train light units. Construct other factories for armor, walkers, aircraft and siege weapons. Tap a queued unit to cancel it and refund spent resources. Set a factory rally point on the terrain. Each side supports 100 mobile units.</p>
  <h3 class="gold">04 &nbsp; Give orders</h3><p>Tap a unit or drag a selection box. On touch screens, use Box first. Tap ground to move or tap a visible enemy to focus fire. Right-click also issues orders. Hold Shift to queue waypoints. Army selects all armed units. Stop clears orders. Units automatically fire at nearby enemies.</p>
  <h3 class="gold">05 &nbsp; Read the battlefield</h3><p>Pan with WASD, middle drag, one-finger drag or the minimap. Zoom with the wheel or pinch. Space returns to base. Escape cancels placement or pauses. High ridges block direct fire. Use artillery over ridges, flak against aircraft and missile guards against rockets. Radar extends vision through the fog.</p>
@@ -169,7 +169,7 @@ function manual() {
  <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own at least three of five relays for 90 cumulative seconds to win. Losing the majority pauses your timer. The last remaining Nexus wins in any mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>
 <h3 class="gold">13 &nbsp; Field stations</h3><p>Hold the purple hexagon with ground units. Enemies inside the 11 m ring disable the station. Repair restores 10 HP/s, Arsenal increases firing rate by 20% and Bastion reduces incoming damage by 20%. Only mobile ground units in the ring benefit. Stations do not count as relays.</p>
 <h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
-<h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
+<h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal, energy or oxygen for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
 <h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Grid (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
 <h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>
 <h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. The cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
@@ -193,6 +193,7 @@ function manual() {
   )
 }
 function thumb(v) {
+  if(v.b&&v.i===BIODOME)return `<i class="thumb habitat" style="background-position:${v.f*100/3}% center"></i>`
   const i = v.f * 56 + (v.b ? 35 : 0) + v.i
   return `<i class="thumb" style="background-position:${(i % 11) * 10}% ${(Math.floor(i / 11) * 100) / 20}%"></i>`
 }
@@ -504,7 +505,7 @@ const priorities = ['Nearest', 'Heaviest', 'Lowest health %']
 async function openViewer(d, back) {
   const { f, i } = d,
     b = books[f],
-    all = d.b ? [...b.buildings, b.core] : b.units
+    all = d.b ? b.structures : b.units
   show(
     d.name,
     `<div class="showroom" style="--accent:${factions[f].color}">
@@ -517,6 +518,7 @@ async function openViewer(d, back) {
    ['Damage', d.dmg || '—'],
    ['Metal', d.m ?? '—'],
    ['Energy', d.e ?? '—'],
+   ...(d.o ? [['Oxygen', d.o]] : []),
  ]
    .map(([n, k]) => `<div><small>${n}</small><b>${k}</b></div>`)
    .join('')}</div>
@@ -534,7 +536,7 @@ async function openViewer(d, back) {
     btn.onclick = () => {
       const other = books[+btn.dataset.brand]
       openViewer(
-        d.b ? (other.buildings[i] ?? other.core) : other.units[i],
+        d.b ? other.structures[i] : other.units[i],
         back,
       )
     }
@@ -579,7 +581,7 @@ function retire(u) {
   const refund = Math.floor((0.5 * u.d.m * u.hp) / u.d.hp)
   show(
     'Recycle ' + u.d.name + '?',
-    `<p>This removes the structure and recovers up to ${refund} metal, subject to remaining storage. ${is(u, 9) ? 'Storage capacity will fall by 2,000 metal and 4,000 energy. Excess stock will be lost.' : ''}</p><div class="row"><button id="stay">Keep building</button><button id="recover">Recycle</button></div>`,
+    `<p>This removes the structure and recovers up to ${refund} metal, subject to remaining storage. ${is(u, 9) ? 'Storage capacity will fall by 2,000 metal and 4,000 energy. Excess stock will be lost.' : is(u,BIODOME) ? 'You lose '+oxygen.output+' O₂/s and '+oxygen.perDome+' O₂ capacity. Excess oxygen will be lost.' : ''}</p><div class="row"><button id="stay">Keep building</button><button id="recover">Recycle</button></div>`,
     true,
     () => manage(u),
   )
@@ -593,11 +595,11 @@ function retire(u) {
   }
 }
 function compareAssets(d,back){
-  const peers=books.map(book=>d.b?(book.buildings[d.i]??book.core):book.units[d.i])
+  const peers=books.map(book=>d.b?book.structures[d.i]:book.units[d.i])
   const fields=[
     ['Hull',a=>a.hp],['Sight',a=>a.vision,' m'],['Range',a=>a.range,' m'],
     ['DPS',a=>a.reload?a.dmg/a.reload:0],['Speed',a=>a.speed,' m/s'],
-    ['Metal',a=>a.m,'',true],['Energy',a=>a.e,'',true],
+    ['Metal',a=>a.m,'',true],['Energy',a=>a.e,'',true],['Oxygen',a=>a.o,'',true],
     ['Base time',a=>a.time,' s',true],
   ].filter(([,read])=>peers.some(a=>read(a)))
   show('Compare factions',`<div class="compareRole"><b>${d.role}</b><span>Highlighted values lead this comparison</span></div>
@@ -973,7 +975,7 @@ function objectiveBoard(){
 function fundingBoard(){
  const s=game.teams[0]
  const jobs=game.all.filter(u=>u.t===0&&u.hp>0&&(u.site||factory(u)&&u.queue.length))
- dashboard('Production priorities',`<p>Urgent projects receive available metal and energy first. Regular projects share the remainder.</p><div class="fundSummary"><span>Metal net <b>${Math.round(s.actualM??s.mi)}/s</b></span><span>Energy net <b>${Math.round(s.actualE??s.ei)}/s</b></span></div><div class="objectiveList">${jobs.map(u=>{const j=u.site||u.queue[0];return `<div class="fundRow">${thumb(u.d)}<span><b>${u.d.name}</b><small>${u.hold?'Paused':j.d.name+' · '+Math.floor(j.p*100)+'% · '+Math.round(100*(j.rate??1))+'% resources'}</small><progress max="1" value="${j.p}"></progress></span><button data-fund="${u.id}" class="${u.funding?'on':''}">${u.funding?'Urgent':'Normal'}</button></div>`}).join('')||'<p>No active projects. Start construction or queue a unit.</p>'}</div><button id="backNetwork">Factories</button>`)
+ dashboard('Production priorities',`<p>Urgent projects receive available metal, energy and oxygen first. Regular projects share the remainder.</p><div class="fundSummary"><span>Metal net <b>${Math.round(s.actualM??s.mi)}/s</b></span><span>Energy net <b>${Math.round(s.actualE??s.ei)}/s</b></span><span>O₂ net <b>${Math.round(s.actualO??s.oi)}/s</b></span></div><div class="objectiveList">${jobs.map(u=>{const j=u.site||u.queue[0];return `<div class="fundRow">${thumb(u.d)}<span><b>${u.d.name}</b><small>${u.hold?'Paused':j.d.name+' · '+Math.floor(j.p*100)+'% · '+Math.round(100*(j.rate??1))+'% resources'}</small><progress max="1" value="${j.p}"></progress></span><button data-fund="${u.id}" class="${u.funding?'on':''}">${u.funding?'Urgent':'Normal'}</button></div>`}).join('')||'<p>No active projects. Start construction or queue a unit.</p>'}</div><button id="backNetwork">Factories</button>`)
  for(const b of panel.querySelectorAll('[data-fund]'))b.onclick=()=>{const u=jobs.find(v=>v.id===+b.dataset.fund);game.setFunding(u,!u.funding);fundingBoard();hud()}
  $('backNetwork').onclick=network
 }
@@ -1160,7 +1162,7 @@ function intel() {
     `<div class="factionsBar">${factions.map((f) => `<button data-f="${f.id}" style="--f:${f.color}" class="${choice === f.id ? 'on' : ''}">${f.name}</button>`).join('')}</div>
  <div class="row"><div class="tabs">${[...lines, 'Buildings'].map((v, i) => `<button class="${group === i ? 'on' : ''}" data-g="${i}">${v}</button>`).join('')}</div>
  <select id="sort" aria-label="Sort assets"><option value="catalog">Factory order</option><option value="damage">Highest DPS</option><option value="hp">Highest HP</option><option value="m">Lowest metal</option><option value="range">Longest range</option></select></div>
- <div class="intelSearch"><button id="fullRoster" aria-pressed="${catalogScope}">All 55</button><input id="assetSearch" type="search" placeholder="${catalogScope?'Search this faction':'Find a unit or building in this category'}" aria-label="Search assets"><small id="assetCount"></small></div><div class="rosterBudget"><b>${factions[choice].style}</b><span>${factions[choice].bonus}</span><label>Max metal <input id="metalLimit" type="number" min="0" max="99999" placeholder="Any"></label></div><div class="intelList"></div><small>Bars compare assets within the current roster. DPS is direct damage per second.</small>`,
+ <div class="intelSearch"><button id="fullRoster" aria-pressed="${catalogScope}">All 56</button><input id="assetSearch" type="search" placeholder="${catalogScope?'Search this faction':'Find a unit or building in this category'}" aria-label="Search assets"><small id="assetCount"></small></div><div class="rosterBudget"><b>${factions[choice].style}</b><span>${factions[choice].bonus}</span><label>Max metal <input id="metalLimit" type="number" min="0" max="99999" placeholder="Any"></label></div><div class="intelList"></div><small>Bars compare assets within the current roster. DPS is direct damage per second.</small>`,
   )
   panel.classList.add('intelligence')
   for (const el of panel.querySelectorAll('[data-f]'))
@@ -1200,7 +1202,7 @@ function intel() {
     container.innerHTML = sorted
       .map(
         (v) =>
-          `<article>${thumb(v)}<div><h3>${v.name}</h3><small>${v.info || v.role}</small><p>${v.m} M &nbsp; ${v.e} E &nbsp; ${v.time}s</p></div><section>${[
+          `<article>${thumb(v)}<div><h3>${v.name}</h3><small>${v.info || v.role}</small><p>${v.m} M &nbsp; ${v.e} E${v.o?' · '+v.o+' O₂':''} &nbsp; ${v.time}s</p></div><section>${[
             ['hp', 'HP'],
             ['damage', 'DPS'],
             ['range', 'Range'],
@@ -1233,7 +1235,7 @@ function intel() {
         }
       }
     }
-    if(!sorted.length)container.innerHTML='<p>No matches. Try All 55 or change the search.</p>'
+    if(!sorted.length)container.innerHTML='<p>No matches. Try All 56 or change the search.</p>'
     container.scrollTop = 0
   }
   $('sort').onchange()
@@ -1347,10 +1349,10 @@ async function start(data) {
   $('home').hidden = true
   $('play').hidden = false
   $('top').innerHTML =
-    `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
+    `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Oxygen"><output id="oxygen"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
   $('toolsField').innerHTML =
     `<button id="protocol" title="Faction command (U)" style="--accent:${factions[choice].color}">Command</button><button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Defense and support coverage (C)">Grid</button><button id="sites" title="Battlefield objectives (O)">Sites</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
-  for (const id of ['metal', 'energy', 'count']) {
+  for (const id of ['metal', 'energy', 'oxygen', 'count']) {
     const el = $(id).parentElement
     el.tabIndex = 0
     el.setAttribute('role', 'button')
@@ -1419,7 +1421,7 @@ async function start(data) {
     choose(saved.selection.filter(u=>u.hp>0))
     notice('Checkpoint restored · Run to resume')
   }else{
-    notice('Select the Assembly bay to train units')
+    notice('Resources → Biodome supplies oxygen for training')
     home()
   }
   sound(120, 0.65, 0.1, 390)
@@ -1465,7 +1467,8 @@ function budget() {
   }
   dashboard(
     'Resource budget',
-    `<section class="budget">${item('Metal', s.m, s.cap, s.mi, s.dm ?? s.mi)}${item('Energy', s.e, s.cap * 2, s.ei, s.de ?? s.ei)}</section>
+    `<section class="budget">${item('Metal', s.m, s.cap, s.mi, s.dm ?? s.mi)}${item('Energy', s.e, s.cap * 2, s.ei, s.de ?? s.ei)}${item('Oxygen',s.o,s.oCap,s.oi,s.netO??s.oi)}</section>
+ <div class="oxygenHelp"><span>Units consume O₂ as they train. Buildings need none.</span><button id="placeDome">Build Biodome · +${oxygen.output} O₂/s</button></div>
  <section class="logPanel"><div class="logTitle">Energy reserve <small id="protected"></small></div>
  <div class="reserveSet">${['Off','Scan','Strike','Both'].map((label,i)=>`<button data-reserve="${[0,300,800,1100][i]}">${label}<b>${[0,300,800,1100][i]} E</b></button>`).join('')}</div>
  <small>Limits factory and construction spending. Manual actions can still draw on the reserve.</small></section>
@@ -1477,6 +1480,15 @@ function budget() {
       b.setAttribute('aria-pressed', +b.dataset.reserve===s.reserve)
       b.onclick=()=>{game.setReserve(0,+b.dataset.reserve);refreshReserve()}
     }
+  }
+  $('placeDome').onclick=()=>{
+    panel.close()
+    $('play').classList.remove('enlarged')
+    tab=1
+    home()
+    place=s.book.structures[BIODOME]
+    pointer=null
+    hud()
   }
   refreshReserve()
   $('network').onclick = network
@@ -1494,7 +1506,7 @@ function reinforcements(index=0,n=3,message=''){
     <div class="logTitle">Production order <small>${active.length} active · ${space} slots</small></div>
     <div class="orderPreview">${thumb(d)}<div><small>${lines[d.line]} / ${d.role}</small>
     <select id="requestType" aria-label="Reinforcement type">${list.map(v=>`<option value="${v.i}">${v.name} · ${v.role}</option>`).join('')}</select>
-    <p>${amount*d.m} metal · ${amount*d.e} energy</p></div></div>
+    <p>${amount*d.m} metal · ${amount*d.e} energy · ${amount*d.o} O₂</p></div></div>
     <div class="reserveSet">${[1,3,5,10].map(q=>`<button data-size="${q}" aria-pressed="${q===n}">× ${q}</button>`).join('')}</div>
     <small>Jobs go to the matching factory with the earliest projected completion. Each factory uses its own rally point and deployment orders.</small>
     </section>
@@ -1594,6 +1606,8 @@ function hud() {
   }
   $('metal').innerHTML = meter(s.m, s.actualM ?? s.mi, s.cap, 'Metal')
   $('energy').innerHTML = meter(s.e, s.actualE ?? s.ei, s.cap * 2, 'Energy')
+  $('oxygen').innerHTML = meter(s.o, s.actualO ?? s.oi, s.oCap, 'O₂')
+  $('oxygen').classList.toggle('starved',!!s.oxygenLimited)
   const rivals=game.teams.slice(1).filter(v=>!v.out)
   const lead=Math.floor(Math.max(0,...rivals.map(v=>v.score)))
   const held='Relays '+s.owned+'/'+game.relays.length
@@ -1684,7 +1698,7 @@ function hud() {
     !!u?.repeat,
     !!u?.site,
     u?.queue.map((v) => v.d.i).join(','),
-    s.rate < 0.99,
+    s.rate < 0.99, s.oxygenLimited,
   ].join('/')
   if (hash !== lastKey) {
     lastKey = hash
@@ -1713,7 +1727,7 @@ function hud() {
       u &&
       (d.gun === 'build' || is(u, 20))
     ) {
-      list = book.buildings.slice(tab * 5, tab * 5 + 5)
+      list = book.buildings.filter(v=>v.group===tab).sort((a,b)=>(b.i===BIODOME)-(a.i===BIODOME))
       tail = groups
         .map(
           (n, i) =>
@@ -1787,13 +1801,13 @@ function hud() {
     if (place) tail = '<button id="previewDesign">3D specs</button>' + tail
     if (list.length)
       body =
-        `<div class="choices">${list.map((v, i) => `<button data-item="${i}" title="${v.info || v.role} · ${v.time}s">${thumb(v)}${v.b ? v.role : v.name}<small>${v.b ? v.name : v.role}</small><span>${v.m} M · ${v.e} E</span></button>`).join('')}</div>` +
+        `<div class="choices">${list.map((v, i) => `<button data-item="${i}" title="${v.info || v.role} · ${v.time}s">${thumb(v)}${v.b ? v.role : v.name}<small>${v.b ? v.name : v.role}</small><span>${v.m} M · ${v.e} E${v.o?' · '+v.o+' O₂':''}</span></button>`).join('')}</div>` +
         body
     $('orders').innerHTML =
       head +
       body +
       '<div class="bar queue">' +
-      (s.rate < 0.99 ? '<strong>Low resources</strong>' : '') +
+      (s.oxygenLimited ? '<strong>Low O₂ · Build a Biodome</strong>' : s.rate < 0.99 ? '<strong>Low resources</strong>' : '') +
       (job ? '<span id="eta"></span>' : '') +
       tail +
       '</div>'

@@ -73,8 +73,8 @@ export function execute(g,t,msg){
       case 'u':return unit(a)
       case 'e':return a===null&&msg.name==='order'?null:unit(a,true)
       case 'h':case 'd':{
-        const d=Number.isInteger(a)&&(key==='h'?s.book.buildings:s.book.units)[a]
-        if(!d)bad()
+        const d=Number.isInteger(a)&&(key==='h'?s.book.structures:s.book.units)[a]
+        if(!d||d===s.book.core)bad()
         return d
       }
       case 'l':

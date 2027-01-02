@@ -1,2 +1,2 @@
-5cc79d2f482d5083db9f6985b28b9f638d3ccbce1bab2fcbe05c3f27a9d4eea4  Order-of-War-0.17.0.apk
-ccf3d869eddea1c8a2720cc0b238903e0bade592d52f3b6d80158351f47f86b5  Order-of-War-0.17.0.exe
+73bcb170bc7e0eaec9a930800a84b45248e7dce03fd3ad0dfee44789357e07a6  Order-of-War-0.18.0.apk
+e39bf9d21083452176b61f0cb0522e1bfeeb6a53c581509c8e369b3d0b2b9645  Order-of-War-0.18.0.exe

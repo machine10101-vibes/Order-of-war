@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Battle, factory } from './battle.js'
-import { books } from './catalog.js'
+import { books, BIODOME } from './catalog.js'
 function run(game, seconds) {
   for (let i = 0; i < Math.ceil(seconds * 20) && game.end === null; i++)
     game.tick(0.05)
@@ -10,7 +10,7 @@ test('four complete faction catalogs can be fabricated by their own factories an
   assert.equal(books.length, 4)
   for (const [f, book] of books.entries()) {
     assert.equal(new Set(book.units.map((d) => d.name)).size, 35)
-    assert.equal(new Set(book.buildings.map((d) => d.name)).size, 20)
+    assert.equal(new Set(book.buildings.map((d) => d.name)).size, 21)
     for (const d of book.buildings) {
       const g = new Battle(f, (f + 1) % 4)
       const site = g.build(0, d, { x: 33, z: 159 })
@@ -90,6 +90,7 @@ test('player can build siege works, queue an assault, and defeat a live AI', () 
   g.build(0, s.book.buildings[8], { x: 39, z: 155 })
   g.build(0, s.book.buildings[8], { x: 39, z: 161 })
   g.build(0, s.book.buildings[7], { x: 24, z: 162 })
+  assert.ok(g.build(0, s.book.structures[BIODOME], { x: 14, z: 128 }))
   run(g, 65)
   for (let j = 0; j < 7; j++) {
     g.train(works, s.book.units[32])
