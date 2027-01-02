@@ -1,3 +1,4 @@
+import {reliefChart} from './daylight.js'
 import {strata,relief,weatheredPeak,incision} from './geology.js'
 import {posts,paintPosts} from "./recon.js"
 import {gateways,paintGates} from "./gates.js"
@@ -465,17 +466,7 @@ export function chart(m) {
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d'),
     pixels = ctx.createImageData(n, n)
-  for (let i = 0; i < n * n; i++) {
-    const x = ((i % n) * m.size) / n,
-      z = (Math.floor(i / n) * m.size) / n
-    const h = m.height(x, z),
-      sun = 1 + (m.height(x + 1, z + 1) - h) * 0.5
-    const v =
-      (Math.floor(h * 0.8) !== Math.floor(m.height(x + 0.8, z + 0.8) * 0.8)
-        ? 0.85
-        : 1) * sun
-    pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
-  }
+  reliefChart(m,n,pixels.data,pigment)
   ctx.putImageData(pixels, 0, 0)
   ctx.scale(n / m.size, n / m.size)
   paintTrail(ctx, m)

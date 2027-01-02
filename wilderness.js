@@ -149,7 +149,8 @@ export function grow(m,mesh,put,obstacles){
     const angle=roll()*tau
     const tint=col.set(0xffffff).multiplyScalar(.64+roll()*.55)
     if(forest&&roll()<.47)tint.multiply(new T.Color(0x93d575))
-    put(mesh,x,y,z,size,size*(.78+.35*roll()),size,tint,angle)
+    const wide=1+.13*Math.sin(x*1.64+z*.62)
+    put(mesh,x,y,z,size*wide,size*(.72+.49*roll()),size/wide,tint,angle)
   }
 }
 
@@ -159,6 +160,13 @@ export function weather(mesh,phase,climate,tile,regional=false){
   const wind=`
     vec2 place=instanceMatrix[3].xz;
     float gust=sin(dot(place,vec2(.21,.16))+season*1.68);
+    // Vary branch spread and mineral fans using the instance location. Keep
+    // the feet anchored and use the same profile in the shadow pass.
+    float identity=dot(place,vec2(.837,.61));
+    float habit=sin(identity+position.y*2.4+position.z);
+    transformed.xz*=1.+.132*habit;
+    transformed.y*=1.+.097*sin(identity+position.x*4.1);
+    transformed.x+=.064*max(position.y,0.)*sin(identity);
     float heightWeight=max(0.,position.y);
     float bend=(.018*gust+.009*sin(season*3.1+place.x+position.z*3.))*heightWeight*heightWeight;
     transformed.xz+=breeze.xy*bend*(${regional?'breeze.z':'1.'});

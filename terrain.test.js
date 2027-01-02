@@ -1,3 +1,4 @@
+import {daylight,reliefChart} from './daylight.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, frontiers, pigment } from './maps.js'
@@ -91,6 +92,10 @@ test('No prebuilt habitats, groves stay on land and zoom keeps all objectives',(
       const source=mesh.userData.source
       for(let i=0;i<mesh.count;i++){
         const x=mesh.instanceMatrix.array[16*i+12],z=mesh.instanceMatrix.array[16*i+14]
+        if(source===l.scree&&['Forest','Salt'].includes(map.biome)){
+          assert.ok(map.moisture(x,z)<.611)
+          assert.ok(map.height(x,z)>-1.241)
+        }
         if(source===l.specimens){
           assert.ok(map.route.offset(x,z)>4.29)
           for(const p of map.starts)assert.ok(Math.hypot(x-p.x,z-p.z)>26)
@@ -144,5 +149,41 @@ test('Guide lights stay off junctions and field props fit the shared instance bu
       assert.ok(layer.count<layer.instanceMatrix.count)
       assert.ok(layer.instanceMatrix.array.every(Number.isFinite))
     }
+  }
+})
+
+test('All theatres have deterministic tactical relief under their own light direction',()=>{
+  assert.equal(daylight.length,frontiers.length)
+  const keys=new Set()
+  for(const m of frontiers){
+    const [x,z,key,sky,bounce,fill,rim,shade]=daylight[m.id]
+    assert.ok(key>0&&sky>0&&bounce>0&&fill>0&&rim>0&&shade>=0&&shade<=1)
+    keys.add([x,z].join())
+    const draw=()=>{
+      const pixels=new Uint8ClampedArray(80*80*4)
+      reliefChart(m,80,pixels,pigment)
+      return pixels
+    }
+    const pixels=draw()
+    assert.deepEqual(draw(),pixels)
+    let low=255,high=0
+    for(let i=0;i<pixels.length;i+=4){
+      assert.equal(pixels[i+3],255)
+      const l=(pixels[i]+pixels[i+1]+pixels[i+2])/3
+      low=Math.min(low,l)
+      high=Math.max(high,l)
+    }
+    assert.ok(high-low>50,m.name)
+  }
+  assert.equal(keys.size,frontiers.length)
+})
+
+test('Low ground on the chart distinguishes meltwater, ice and lava',()=>{
+  for(const biome of ['Forest','Salt','Tundra','Volcanic']){
+    const m=frontiers.find(m=>m.biome===biome)
+    const p=new Uint8ClampedArray(4)
+    reliefChart({...m,height:()=>-2,moisture:()=>1},1,p,()=>[80,80,80])
+    if(biome==='Volcanic')assert.ok(p[0]>p[2])
+    else assert.ok(p[2]>p[0])
   }
 })

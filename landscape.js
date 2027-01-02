@@ -1,3 +1,4 @@
+import {daylight} from './daylight.js'
 import {strata} from './geology.js'
 import {specimen,grow,regions,weather} from './wilderness.js'
 import {needles,pine} from './foliage.js'
@@ -73,7 +74,21 @@ export class Landscape {
       240,
       0x00506a,
     )
-    this.ore.material.roughness=.25
+    this.ore.material.roughness=.18
+    this.ore.material.onBeforeCompile=s=>{
+      s.uniforms.oreClock=mat.userData.phase
+      s.vertexShader='varying vec3 facet;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n facet=position;')
+      s.fragmentShader='uniform float oreClock; varying vec3 facet;\n'+s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          float top=smoothstep(-.17,.48,facet.y);
+          float seam=sin(facet.y*38.+facet.x*9.+facet.z*14.);
+          float spark=smoothstep(.84,.998,sin(4.7*facet.y+facet.x+oreClock*.93));
+          totalEmissiveRadiance*=.3+top;
+          totalEmissiveRadiance+=vec3(.12,.61,.85)*top*(.38+.10*seam+.57*spark);
+        `)
+    }
     this.pylons = instances(new T.CylinderGeometry(0.84, 1, 1, 8), 50)
     this.pad = instances(new T.CylinderGeometry(1, 1, 1, 24), 5)
     this.forms={Desert:formation(0)}
@@ -186,6 +201,7 @@ export class Landscape {
     // A coarse occupancy grid prevents palms and broadleaves sprouting from
     // boulders without testing every plant against every existing instance.
     const obstacles=new Uint8Array(360*360)
+    const [sunX,sunZ]=daylight[m.id]
     const {clear,stamp}=this.contacts
     clear()
     for(const p of m.veins)stamp(p.x,p.z,2.24,198,true)
@@ -207,9 +223,13 @@ export class Landscape {
           for(let a=Math.max(0,Math.floor(x-r));a<=x+r&&a<360;a++)
             for(let b=Math.max(0,Math.floor(z-r));b<=z+r&&b<360;b++)obstacles[b*360+a]=1
         }
+        // Small gravel should settle below the water surface. Leave the
+        // larger shoreline boulders and all interactive deposits intact.
+        if(mesh===this.scree&&m.size===360&&(m.biome==='Forest'||m.biome==='Salt')&&
+          (m.moisture(x,z)>.61||m.height(x,z)<-1.24))return
         const radius=tree?w*.52:herb?w*.69:(w+l)*1.14
         stamp(x,z,radius,herb?133:236)
-        if(h>.65)stamp(x+h*.56,z+h*.33,radius*.86,190)
+        if(h>.65)stamp(x-h*sunX/168,z-h*sunZ/168,radius*.86,172)
       }
       if(m.size===360&&mesh!==this.ore&&mesh!==this.pad&&mesh!==this.pylons){
         const cell=mesh===this.specimens||mesh===this.trees||mesh===this.ridges||mesh===this.tufts||mesh===this.scree?48:96
@@ -247,9 +267,9 @@ export class Landscape {
     }
     for (const v of m.veins)
       for (let i = 0; i < 9; i++) {
-        const a = i * 2.4,
-          r = 0.38 * Math.sqrt(i),
-          h = i === 0 ? 2.2 : 0.72 + rand() * 0.97
+        const a = i * 2.4 + v.x*.23 + v.z*.41,
+          r = 0.425 * Math.sqrt(i),
+          h = i === 0 ? 2.57 : 0.69 + rand() * 1.32
         put(
           this.ore,
           v.x + r * Math.cos(a),

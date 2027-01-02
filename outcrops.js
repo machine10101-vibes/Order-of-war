@@ -183,6 +183,17 @@ export function formation(kind){
 }
 export function understory(){
   return shape(tri=>{
+    // The taller seed stalks make clustered undergrowth readable between
+    // pines and palms. Draw them in the same instance as the leaf rosette.
+    for(let j=0;j<4;j++){
+      const a=j*2.4,x=.27*Math.cos(a),z=.27*Math.sin(a),h=.67+.12*j
+      tri([-.018,0,0],[.018,0,.04],[x,h,z],0xada752)
+      for(let k=0;k<4;k++){
+        const b=k*1.571+a
+        const petal=(r,v,t)=>[x+r*Math.cos(b)+v*Math.sin(b),h+t,z+r*Math.sin(b)-v*Math.cos(b)]
+        tri([x,h,z],petal(.133,.066,.042),petal(.135,-.062,.067),k%2?0xffb044:0xfff1ae)
+      }
+    }
     for(let i=0;i<17;i++){
       const a=i*2.4,c=Math.cos(a),s=Math.sin(a),h=.32+(i%5)*.13
       const leaf=(r,y,offset)=>[r*c-offset*s,y,r*s+offset*c]
@@ -223,8 +234,8 @@ export function habitats(m,l,put,rand){
     const exposure=Math.abs(m.height(x+1,z)-m.height(x-1,z))+Math.abs(m.height(x,z+1)-m.height(x,z-1))
     if((biome===3||biome===0||biome===5)&&exposure<1.3&&rand()<damp+.22){
       for(let j=0;j<9;j++){
-        const X=x+rand()*8-4,Z=z+rand()*8-4,r=.29+rand()**2*(biome===3?1.32:.73)
-        if(free(X,Z,r))put(l.brush,X,m.height(X,Z),Z,r,r,r,hue.set(biome===3?0x90b451:damp>.5?0x8d9950:0xba8745).multiplyScalar(.55+rand()*.65),rand()*6)
+        const X=x+rand()*8-4,Z=z+rand()*8-4,r=.39+rand()**2*(biome===3?1.39:1.04)
+        if(free(X,Z,r))put(l.brush,X,m.height(X,Z),Z,r,r,r,hue.set(biome===3?0xb3d575:damp>.5?0xa6b563:0xe1a955).multiplyScalar(.55+rand()*.65),rand()*6)
       }
     }
     if(h<1.6&&exposure<1.34&&rand()>.07)continue
@@ -244,7 +255,7 @@ export function habitats(m,l,put,rand){
 export function oreShard(){
   return shape(tri=>{
     const row=(i,y,r)=>[r*Math.cos(i*Math.PI/3)+.09*y,y,r*Math.sin(i*Math.PI/3)]
-    const rings=[[-.54,.45],[-.19,.438],[-.15,.36],[.12,.319],[.144,.323],[.352,.31]]
+    const rings=[[-.54,.56],[-.19,.484],[-.15,.36],[.12,.319],[.144,.323],[.352,.31]]
     for(let i=0;i<6;i++){
       const j=i+1
       for(let k=1;k<rings.length;k++){
@@ -252,6 +263,9 @@ export function oreShard(){
         const tint=[0,0x274059,0x469ba9,i%2?0x5a9eb1:0xb0faff,0xe1ffff,0x8bd5ee][k]
         tri(a,c,b,tint);tri(c,d,b,tint)
       }
+      const base=row(i,-.39,.61),peak=row(i,-.11,.47)
+      tri(base,peak,row(j,-.32,.62),i%2?0x3a5160:0x567381)
+      tri(peak,row(j,-.18,.48),row(j,-.32,.62),0x2d4a58)
       tri(row(i,.352,.31),[.132,.57,-.05],row(j,.352,.31),i%2?0xffffff:0xbaf5ff)
     }
   })

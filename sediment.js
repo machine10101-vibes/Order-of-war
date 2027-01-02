@@ -1,3 +1,4 @@
+import {daylight} from './daylight.js'
 import * as T from './assets/three.js'
 import {regions} from './wilderness.js'
 import {gravel} from './regolith.js'
@@ -57,17 +58,19 @@ export function groundMaterial(tex,contacts){
   const mat=new T.MeshStandardMaterial({
     vertexColors:true,map:tex,bumpMap:sediment(),bumpScale:.084,roughness:1
   })
-  const world={value:180}
+  const world={value:180},overcast={value:0}
   const time=mat.userData.phase={value:0}
   const climate=new T.Vector4(),highland=new T.Color()
   mat.userData.setClimate=m=>{
     highland.set(regions[m.id][1])
+    overcast.value=daylight[m.id][7]
     world.value=m.size
     const wind=strata[m.id][5]
     climate.set(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome),
       Math.cos(wind),Math.sin(wind),m.id)
   }
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.overcast=overcast
     shader.uniforms.highland={value:highland}
     shader.uniforms.contacts={value:contacts}
     shader.uniforms.gravelMap={value:gravel()}
@@ -77,7 +80,7 @@ export function groundMaterial(tex,contacts){
     shader.vertexShader='attribute vec3 course; varying vec3 pathJoint; attribute float road; attribute float moisture; varying float drainage; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n pathJoint=course; drainage=moisture; groundInfo=vec3(road,position.y,normal.y);')
-    shader.fragmentShader='uniform sampler2D contacts, gravelMap; uniform float phase, extent; uniform vec4 climate; uniform vec3 highland; varying vec3 pathJoint; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D contacts, gravelMap; uniform float phase, extent, overcast; uniform vec4 climate; uniform vec3 highland; varying vec3 pathJoint; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',surface)
       .replace('#include <color_fragment>','')
       .replace('#include <normal_fragment_maps>',`
@@ -85,7 +88,7 @@ export function groundMaterial(tex,contacts){
         normal=normalize(mix(normal,viewMatrix[1].xyz,liquid*.83)
             +viewMatrix[0].xyz*waveNormal.x+viewMatrix[2].xyz*waveNormal.y);
       `)
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.42,wet);')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.32,wet);')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=heat;')
   }
   return mat
@@ -104,7 +107,11 @@ const surface=`
   vec4 chip=texture2D(bumpMap,(p.yx+grain.gr*.12)*.154);
   vec4 strataGrain=texture2D(bumpMap,(q*vec2(.031,.174)+.017*bed.gr));
   float fragments=1.-smoothstep(.015,.145,chip.b);
-  float speck=clamp(.25+chip.g*.65+grain.g*.32-grit.r*.31,0.,1.);
+  // Low frequency shade drifts in world coordinates, independent of camera pan.
+  vec2 skyUV=(q+phase*vec2(.97,.24))*.0041;
+  float cloud=texture2D(bumpMap,skyUV).g;
+  float sunPatch=smoothstep(.26,.73,cloud+.085*(bed.g-.5));
+  float hollows=1.-smoothstep(.12,.87,bed.g+.31*(grain.g-.5));
   float cracks=texture2D(bumpMap,(q+vec2(bed.g,bed.r)*2.6+grain.gr*.54+grit.gr*.11)*.019).b;
   float fracture=1.-smoothstep(.015,.112,cracks);
   float h=groundInfo.y;
@@ -151,7 +158,13 @@ const surface=`
     float dune=.5+.5*cos(q.y*1.23+driftMap.g*9.+bed.g*3.7+sin(q.x*.54));
     soil=mix(soil,highland*(.71+.15*crest*scaleFade),dune*.39*(1.-face));
     soil*=.87+.21*sweep+.15*dune-.45*fracture*bank-.18*lines*face;
-    soil=mix(soil,vec3(.245,.112,.043),smoothstep(.55,.91,contour)*.53);
+    // Scoured gravel beds and wide ribbons of windblown sand.
+    float lee=sin(q.x*.41+driftMap.g*4.6+sin(q.y*.38+bed.g));
+    float blow=smoothstep(-.21,.82,lee+scatter*.44);
+    soil=mix(soil,vec3(.197,.073,.029),smoothstep(.43,.86,contour)*.64);
+    soil*=.82+.26*blow+.12*lee;
+    soil+=highland*.13*blow*(1.-bank)*(1.-face);
+    rubble+=.33*(1.-blow);
     waveNormal=.032*vec2(climate.y,-climate.z)*crest*(1.-face)*scaleFade;
   }else if(climate.x<1.5){
     float ice=max(pool,bank)*(1.-face);
@@ -168,6 +181,15 @@ const surface=`
     soil=mix(soil,vec3(.023,.16,.26),ice*(.11+.29*sweep));
     soil+=ice*(vec3(.38,.74,.88)*splinter+vec3(.13,.32,.42)*fragments*.42);
     soil*=1.+.063*folds*scaleFade*(1.-ice)-.26*seam*face;
+    float cuts=texture2D(bumpMap,q*.012+.006*grain.gr+.009*driftMap.gr).b;
+    float split=smoothstep(.18,.64,grain.g+.34*(bed.g-.5));
+    float cleft=(1.-smoothstep(.008,.081,cuts))*split;
+    float lip=(1.-smoothstep(.0,.062,abs(cuts-.087)))*split;
+    soil=mix(soil,vec3(.014,.067,.134),ice*cleft*.83);
+    soil+=vec3(.26,.45,.53)*ice*lip*.67;
+    soil*=1.-ice*.34*hollows;
+    soil=mix(soil,vec3(.13,.19,.29),.49*face*stain);
+    soil+=.063*vec3(.7,.83,1.)*scaleFade*smoothstep(.77,.96,grit.a);
     wet=ice*.96;rubble*=.21+.53*face;
   }else if(climate.x<2.5){
     // Oxidised ash gives way to a black crust with narrow incandescent joints.
@@ -189,6 +211,11 @@ const surface=`
     soil=mix(soil,vec3(.017,.018,.024),.44*sweep);
     soil+=highland*.087*stain*(1.-bank);
     soil*=1.-.28*coal-.16*seam;
+    // Glow beyond the incandescent cores illuminates the cold clinker.
+    float halo=(1.-smoothstep(.025,.62,cracks))*fire;
+    heat+=vec3(.72,.06,.004)*habitat*(halo*.63+.5*magma*(1.-crust));
+    heat+=vec3(.63,.19,.022)*habitat*glow*glow;
+    soil=mix(soil,vec3(.019,.023,.038)*(.91+.21*ledge),.68*face+.22*stain);
     rubble+=.28;
   }else if(climate.x<4.5){
     bool forest=climate.x<3.5;
@@ -201,7 +228,10 @@ const surface=`
       soil+=vec3(.114,.071,.01)*smoothstep(.54,.75,fines.b)*meadow;
       soil=mix(soil,vec3(.117,.105,.079)*layer,face*.86);
       soil=mix(soil,vec3(.057,.039,.023),bank*.57);
-      soil+=vec3(.085,.048,.014)*smoothstep(.74,.885,chip.g);
+      float litter=smoothstep(.44,.7,chip.g+grain.g*.21)*hollows;
+      soil=mix(soil,vec3(.169,.082,.027),.48*litter);
+      soil+=vec3(.095,.113,.014)*smoothstep(.68,.82,chip.g)*meadow;
+      soil*=vec3(.82,.98,.91);
     }else{
       soil=mix(base,vec3(.74,.713,.625),.55);
       float crust=texture2D(bumpMap,q*.036+.016*bed.gr+.003*grit.gr).b;
@@ -218,7 +248,7 @@ const surface=`
     vec2 wave=texture2D(bumpMap,uv).rg+texture2D(bumpMap,uv.yx*.93+phase*.016).gr-1.;
     waveNormal=wave*liquid*vec2(.065,.093);
     float shallow=1.-smoothstep(.0,.72,waterline+.21*scatter);
-    vec3 deep=forest?vec3(.015,.062,.058):vec3(.014,.126,.175);
+    vec3 deep=forest?vec3(.005,.039,.064):vec3(.004,.065,.157);
     vec3 water=mix(deep,forest?vec3(.087,.18,.13):vec3(.123,.46,.439),shallow);
     water+=vec3(.063,.095,.14)*smoothstep(.1,.74,wave.y*.62+scatter*.67+.22);
     float current=sin(p.y*8.7+wave.x*6.+sin(p.x*2.18)+phase*1.11);
@@ -226,7 +256,14 @@ const surface=`
     float glint=smoothstep(.44,.79,wave.x+.26*current+.13*wave.y);
     water=mix(water,forest?vec3(.007,.089,.104):vec3(.008,.108,.203),.44*(1.-shallow));
     water+=vec3(.27,.52,.51)*(glint*.78+fragments*.17*shallow+.044*current)*scaleFade;
-    soil=mix(soil,water+.022*wave.x,liquid);
+    // Broken sky reflections and a shelf of submerged sand near the bank.
+    float shoal=smoothstep(.27,.95,shallow);
+    vec3 shelfColor=forest?vec3(.034,.215,.162):vec3(.083,.65,.58);
+    water=mix(water,deep,.61*(1.-shoal));
+    water=mix(water,shelfColor,.56*shoal);
+    float reflection=smoothstep(.25,.74,wave.x+.48*wave.y+.2*current+.25*sunPatch);
+    water+=vec3(.085,.132,.186)*reflection;
+    soil=mix(soil,water+.014*wave.x,liquid);
     soil+=vec3(.32,.52,.49)*foam*(.19+.41*chip.g)*habitat;
     waveNormal+=vec2(.009,.041)*current*liquid*scaleFade;
     soil+=rim*(forest?.014:.19)*(.73+scatter)*habitat;
@@ -236,7 +273,11 @@ const surface=`
     float bench=smoothstep(.23,.74,.5+.5*sin(h*3.1+bed.g*3.+grain.g*.67));
     soil=mix(soil,highland*.72,(.14+.39*face)*bench);
     soil=mix(soil,vec3(.184,.061,.039),.45*bank);
-    soil*=.85+.27*sweep-.28*lines-.16*seam*face+.05*folds*scaleFade;
+    float clay=smoothstep(.21,.72,.5+.49*cos(h*2.71+grain.g*.56+bed.g*1.8));
+    soil=mix(soil,vec3(.56,.275,.114),clay*face*.46);
+    soil*=.78+.31*sweep-.28*lines-.16*seam*face+.05*folds*scaleFade;
+    soil*=1.-.31*fracture*(1.-face)-.21*bank;
+    soil+=highland*(.063+.13*face)*smoothstep(.78,.92,clay)*lines;
   }
   soil*=max(.28,1.+(.63*scatter+.23*(grit.g-.5)+.18*dust
     +.24*(gritLight-.46)+rubble*(relief+.64*silt)-.28*seam*face)*(1.-liquid*.94));
@@ -248,7 +289,15 @@ const surface=`
   vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;
   if(extent>200.)local=abs(worldXZ-180.)-132.;
   float pad=max(max(abs(local.x),abs(local.y)),dot(abs(local),vec2(.66)));
-  float edge=1.-smoothstep(10.9,15.4,pad+2.85*scatter);
+  float edge=1.-smoothstep(16.42,17.72,pad+.87*scatter);
+  // Local approach vector rotates with the four start slots. These are
+  // painted deck extensions only and leave movement and build rules alone.
+  vec2 approach=(worldXZ.x-180.)*(worldXZ.y-180.)<0.?-local:-local.yx;
+  vec2 axis=normalize(vec2(15.,21.));
+  float runway=dot(approach,axis);
+  float crossRoad=abs(dot(approach,vec2(-axis.y,axis.x)));
+  float link=extent>200.?smoothstep(10.,16.,runway)*(1.-smoothstep(25.,26.,runway)):0.;
+  float ramp=(1.-smoothstep(2.99,3.59,crossRoad))*link;
   if(edge>0.){
     vec2 block=abs(fract((local+1.8)/3.6)-.5)*3.6;
     float joint=1.-smoothstep(.014,.071,min(block.x,block.y));
@@ -266,12 +315,28 @@ const surface=`
     slab*=1.-drain*(.48+.36*step(.41,fract((local.x-local.y)*3.8)));
     slab+=vec3(.19,.19,.17)*marker*bars;
     slab+=vec3(.09,.41,.54)*lip*step(.865,fract((local.x+local.y)*.19));
+    // Reinforced outer plates, recessed service channels and inset beacons.
+    float fringe=smoothstep(11.21,11.49,pad);
+    float outerSeam=1.-smoothstep(.04,.16,abs(pad-15.47));
+    float guide=1.-smoothstep(.05,.15,abs(pad-15.02));
+    float channel=1.-smoothstep(.18,.28,abs(pad-13.56));
+    float seamA=1.-smoothstep(.03,.095,abs(pad-16.19));
+    float rib=step(.42,fract((local.x-local.y*.83)*2.4));
+    float warning=step(.47,fract((local.x+local.y*.86)*.86));
+    float lamp=guide*(1.-smoothstep(.09,.134,abs(fract((local.x-local.y)*.16)-.5)));
+    slab=mix(slab,slab.bgr*vec3(.39,.61,.92),fringe*.64);
+    slab*=1.-.68*outerSeam-.75*seamA-channel*(.56+.32*rib);
+    slab+=vec3(.37,.196,.043)*guide*(.14+.72*warning);
+    slab+=vec3(.31,.78,.88)*lamp;
+    float ring=1.-smoothstep(.08,.17,abs(length(local)-6.35));
+    slab+=vec3(.22,.24,.244)*ring*step(.16,fract(atan(local.y,local.x+.0001)*3.82));
     soil=mix(soil,slab,edge);
     heat*=1.-edge;
     wet*=1.-edge;
   }
   // Inset concrete panels, worn rails, hazard chevrons and a gravel shoulder.
-  float d=groundInfo.x;
+  float d=mix(groundInfo.x,crossRoad,ramp);
+  road=max(road,ramp);
   float pavement=smoothstep(.13,.51,abs(d-1.66));
   float joint=1.-smoothstep(.024,.13,abs(d-2.44));
   float outer=1.-smoothstep(.024,.13,abs(d-2.89));
@@ -288,9 +353,24 @@ const surface=`
   lane=mix(lane,vec3(.8,.43,.117),outer*wear*.87);
   lane=mix(lane,vec3(.79,.759,.58),median*dash*wear*.59);
   lane+=vec3(.21,.25,.26)*joint*dash*wear;
-  lane=mix(lane,soil,.36*shoulder);
+  float worn=smoothstep(.23,.87,chip.g+.41*(bed.g-.5)+.14*scatter);
+  float verge=smoothstep(1.87,3.35,d+scatter*.67);
+  vec3 deposit=highland;
+  if(climate.x>1.5&&climate.x<2.5)deposit=vec3(.027,.025,.044);
+  if(climate.x>2.5&&climate.x<3.5)deposit=vec3(.157,.137,.057);
+  lane=mix(lane,soil,.27*shoulder);
+  lane=mix(lane,deposit,verge*(.035+.53*worn));
+  float plate=smoothstep(.29,.74,abs(d-1.64));
+  lane*=.82+.18*plate;
+  lane+=vec3(.083,.11,.125)*dash*inset;
+  lane+=vec3(.37,.33,.23)*ramp*(1.-smoothstep(.057,.145,abs(fract((runway-.6*crossRoad)*.4)-.5)))*(1.-smoothstep(1.47,1.71,d));
+  float beam=smoothstep(.95,1.,pathJoint.y)*joint*valid;
+  lane+=vec3(.075,.236,.268)*beam;
   soil*=1.-.24*(1.-smoothstep(3.1,4.63,d+scatter*.59));
   diffuseColor.rgb=mix(max(soil,vec3(.002)),lane,road*.97)*(1.-ao*.79);
+  vec3 skyFill=mix(vec3(.44,.56,.73),vec3(1.22,1.17,1.07),sunPatch);
+  diffuseColor.rgb*=mix(vec3(1.),skyFill,overcast);
+  diffuseColor.rgb*=1.-.19*hollows*(1.-road)*(1.-edge);
   heat*=(1.-ao)*(1.-road);
   wet*=1.-road;
 `
