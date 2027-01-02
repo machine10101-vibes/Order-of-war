@@ -508,7 +508,7 @@ function circuitPlanner(list,bay=null){
   function draw(){
     preview(chart,game.map)
     const ctx=chart.getContext('2d')
-    ctx.setTransform(240/180,0,0,240/180,0,0)
+    ctx.setTransform(chart.width/180,0,0,chart.width/180,0,0)
     for(const u of list){ctx.fillStyle='#ffdb4e';ctx.fillRect(u.x-2,u.z-2,4,4)}
     ctx.beginPath()
     for(const p of points)ctx.lineTo(p.x,p.z)
@@ -596,7 +596,7 @@ function gateBoard(){
  <div class="commands"><button id="backSites">Sites</button><button id="gateForces">Select forces</button><b>${Math.floor(s.e)} E</b></div>`)
  preview($('jumpMap'),game.map)
  const ctx=$('jumpMap').getContext('2d')
- ctx.setTransform(4/3,0,0,4/3,0,0)
+ ctx.setTransform(ctx.canvas.width/180,0,0,ctx.canvas.height/180,0,0)
  ctx.strokeStyle='#cdeaff';ctx.lineWidth=1.5;ctx.setLineDash([4,4])
  ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.stroke()
  ctx.setLineDash([])

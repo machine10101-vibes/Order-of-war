@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.12.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.13.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -186,3 +186,10 @@ All four factions share the original role chassis. Updated geometry uses the exi
 ## Building refit
 
 The 84 facilities use the faction and site parameters in `architecture.js` and the model kit in `facility.js`. The 2,048 px surface sheet has a separate strip of 84 ID plates. All structures have cached close and tactical geometry. Keep the base and rotating assemblies in the same order at both levels, since the battlefield swaps their buffers on zoom. The five defensive mounts turn independently. The radar, drill and accelerator use a separate rotor. Use New skirmish to inspect the Nexus and switch factions, or select a building in Faction intel for a closer view. Existing balance values, costs, footprints and saved skirmishes are unchanged.
+
+## Terrain and environments · 0.13.0
+
+- Each of the 16 maps has a distinct relief profile and palette. Slopes, road shoulders and the graded pads use the same height field as movement and line of sight.
+- The 308 × 308 terrain mesh combines the ground texture with a procedural, mipmapped surface tile. Wind, slope, altitude and fractures determine the appearance of sand, blue ice, volcanic seams, forest soil, salt and sandstone.
+- Rocks, ice fins, conifers and grass are seeded scenery. Shallow brine, glowing seams and ice are visual surface treatments. They do not block movement or inflict damage.
+- The map picker, patrol planner and gate displays share 432 × 432 tactical previews.

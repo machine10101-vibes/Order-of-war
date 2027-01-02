@@ -1,10 +1,11 @@
 import * as T from './assets/three.js'
 import { pigment } from './maps.js'
-import { dustMap } from './surfaces.js'
+import {groundMaterial} from './sediment.js'
+import {crag,canopy,scatter} from './outcrops.js'
 // Reuse the terrain buffers across rematches. No GPU allocation for a map change.
 export class Landscape {
   constructor(scene, tex) {
-    const floor = new T.PlaneGeometry(206, 206, 184, 184)
+    const floor = new T.PlaneGeometry(206, 206, 308, 308)
       .rotateX(-Math.PI / 2)
       .translate(90, 0, 90)
     floor.setAttribute(
@@ -21,38 +22,7 @@ export class Landscape {
         1,
       ),
     )
-    const mat = new T.MeshStandardMaterial({
-      vertexColors: true,
-      map: tex,
-      bumpMap: dustMap(),
-      bumpScale: 0.27,
-      roughness: 1,
-    })
-    mat.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        'attribute float road; varying float offsetRoad;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n offsetRoad=road;',
-        )
-      shader.fragmentShader =
-        'varying float offsetRoad;\n' +
-        shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          `
-     vec3 stone=texture2D(map,vMapUv).rgb;
-     vec3 grain=texture2D(map,fract(vMapUv*5.0)*.58+.21).rgb;
-     float lum=dot(stone,vec3(.25,.59,.16));
-     diffuseColor.rgb*= (.26+2.15*lum)*(.72+grain.g);
-     float road=1.-smoothstep(2.95,3.65,offsetRoad);
-     float tread=1.-smoothstep(.12,.55,abs(offsetRoad-1.66));
-     float rim=1.-smoothstep(.035,.12,abs(offsetRoad-2.92));
-     vec3 lane=vec3(.105,.11,.121)*(.7+grain.r+lum*.44)*(1.-.43*tread);
-     lane+=vec3(.46,.32,.13)*rim;
-     diffuseColor.rgb=mix(diffuseColor.rgb,lane,road*.94);
-   `,
-        )
-    }
+    const mat = groundMaterial(tex)
     this.floor = new T.Mesh(floor, mat)
     this.floor.receiveShadow = true
     scene.add(this.floor)
@@ -60,6 +30,8 @@ export class Landscape {
       const mesh = new T.InstancedMesh(
         geometry,
         new T.MeshStandardMaterial({
+          vertexColors: !!geometry.attributes.color,
+          side: geometry.attributes.color ? T.DoubleSide : T.FrontSide,
           flatShading: true,
           roughness: 0.7,
           emissive: emission,
@@ -70,8 +42,12 @@ export class Landscape {
       scene.add(mesh)
       return mesh
     }
-    this.rocks = instances(new T.DodecahedronGeometry(), 1400)
-    this.ridges = instances(new T.CylinderGeometry(0.12, 0.78, 1, 6), 1150)
+    this.rocks = instances(crag(), 1700)
+    this.scree = instances(new T.IcosahedronGeometry(1), 4200)
+    this.scree.castShadow = false
+    this.ridges = instances(crag(true), 2200)
+    this.trees = instances(canopy(true), 1600)
+    this.tufts = instances(canopy(false), 3200)
     this.ore = instances(
       new T.CylinderGeometry(0.22, 0.48, 1, 5),
       160,
@@ -81,6 +57,7 @@ export class Landscape {
     this.pad = instances(new T.CylinderGeometry(1, 1, 1, 24), 3)
   }
   set(m) {
+    this.floor.material.userData.setClimate(m)
     const geom = this.floor.geometry,
       { position, color } = geom.attributes
     const col = new T.Color()
@@ -108,66 +85,9 @@ export class Landscape {
       mesh.setMatrixAt(mesh.count, obj.matrix)
       mesh.setColorAt(mesh.count++, paint)
     }
-    const layers = [this.rocks, this.ridges, this.ore, this.pylons, this.pad]
+    const layers = [this.rocks, this.scree, this.ridges, this.trees, this.tufts, this.ore, this.pylons, this.pad]
     for (const layer of layers) layer.count = 0
-    const pine = m.biome === 'Forest',
-      ice = m.biome === 'Tundra',
-      volcanic = m.biome === 'Volcanic'
-    for (let i = 0; i < 1400; i++) {
-      const x = rand() * 196 - 8,
-        z = rand() * 196 - 8,
-        y = m.height(x, z)
-      if (
-        m.route.offset(x, z) < 4 ||
-        m.vents.some((p) => Math.hypot(x - p.x, z - p.z) < 6) ||
-        m.stations.some((p) => Math.hypot(x - p.x, z - p.z) < 7)
-      )
-        continue
-      const edge = Math.min(x, z, 180 - x, 180 - z) < 8
-      const scale = (rand() ** 3 + 0.2) * (edge ? 2.8 : y > 2.6 ? 1.3 : 0.27)
-      col.set(m.palette[0]).lerp(new T.Color(m.palette[1]), rand() * 0.6)
-      put(
-        this.rocks,
-        x,
-        y - 0.24 * scale,
-        z,
-        scale * 1.46,
-        scale * 0.88,
-        scale,
-        col,
-        rand() * 6,
-        rand() * 0.4,
-      )
-      if ((!edge && y < 1.6) || this.ridges.count >= 1146) continue
-      const h = (0.54 + rand()) * (edge ? 4 : 1.85)
-      if (pine) {
-        for (let j = 0; j < 3; j++)
-          put(
-            this.ridges,
-            x,
-            y + h * (0.35 + 0.21 * j),
-            z,
-            h * (0.42 - j * 0.08),
-            h * 0.69,
-            h * (0.42 - j * 0.08),
-            col.set([0x17392e, 0x245139, 0x42704c][j]),
-            j,
-          )
-      } else if (ice || volcanic) {
-        put(
-          this.ridges,
-          x,
-          y + 0.25 * h,
-          z,
-          h * 0.42,
-          h,
-          h * 0.52,
-          col.set(ice ? 0xc0edff : 0x382c37),
-          rand() * 6,
-          rand() - 0.5,
-        )
-      }
-    }
+    scatter(m, this, put, rand)
     for (const v of m.veins)
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4,
