@@ -49,6 +49,7 @@ export function restore(raw) {
    s.o??=oxygen.start
    g.oxygenSupply(s)
  }
+ g.outcrops??=[] // Preserve older layouts without spawning rocks under existing bases.
  initRecon(g)
  return data
 }

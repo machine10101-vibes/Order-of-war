@@ -131,7 +131,10 @@ test('Destroyed builders and structures stop authorizing or obstructing placemen
  const g=fresh(),s=g.teams[0],p={x:32,z:161},d=s.book.buildings[0]
  const v=building(g,19,p.x,p.z);assert.match(g.siteError(0,d,p),/obstructed/);v.hp=0
  assert.equal(g.siteError(0,d,p),'')
- s.core.hp=0;assert.match(g.siteError(0,d,p),/engineer/)
+ s.core.hp=0
+ assert.equal(g.siteError(0,d,p),'') // other completed buildings still provide reach
+ for(const u of s.army)if(u.d.b)u.hp=0
+ assert.match(g.siteError(0,d,p),/32 m/)
 })
 test('Salvage sweep sees scanned wrecks and handles the final storage slot',()=>{
  const g=fresh(),u=unit(g,0,80,90),s=g.teams[0],wreck={x:130,z:90,m:50,r:1,age:0}

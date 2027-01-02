@@ -42,9 +42,9 @@ tm=fn('CreateTargetMachine',P,P,S,S,S,N,N,N)(target,triple,b'generic',b'',2,0,0)
 assert fn('TargetMachineEmitToFile',N,P,P,S,N,P)(tm,m,b'work/order.obj',1,C.byref(err))==0,err.value
 lld=os.environ.get('LLD','lld')
 libs=[]
-for name,funcs in [('kernel32','CloseHandle CreateDirectoryW CreateFileW WriteFile ExitProcess lstrcatW lstrlenW lstrcpyW ReadFile GetFileSize MoveFileExW VirtualAlloc'),
+for name,funcs in [('kernel32','GetModuleHandleW CreateThread CloseHandle CreateDirectoryW CreateFileW WriteFile ExitProcess lstrcatW lstrlenW lstrcpyW ReadFile GetFileSize MoveFileExW VirtualAlloc'),
  ('winhttp','WinHttpOpen WinHttpSetTimeouts WinHttpConnect WinHttpOpenRequest WinHttpSendRequest WinHttpReceiveResponse WinHttpQueryHeaders WinHttpReadData WinHttpCloseHandle'),
- ('bcrypt','BCryptOpenAlgorithmProvider BCryptCloseAlgorithmProvider BCryptHash BCryptImportKeyPair BCryptDestroyKey BCryptVerifySignature'),('shell32','SHGetFolderPathW ShellExecuteW'),('user32','MessageBoxW')]:
+ ('bcrypt','BCryptOpenAlgorithmProvider BCryptCloseAlgorithmProvider BCryptHash BCryptImportKeyPair BCryptDestroyKey BCryptVerifySignature'),('shell32','SHGetFolderPathW ShellExecuteW'),('user32','MessageBoxW DialogBoxParamW EndDialog PostMessageW SetDlgItemTextW GetDlgItem EnableWindow MoveWindow MapDialogRect')]:
  path='work/'+name
  Path(path+'.def').write_text('LIBRARY '+name+'.dll\nEXPORTS\n'+'\n'.join(funcs.split())+'\n')
  run(lld,'-flavor','link','/dll','/noentry','/machine:x64','/def:'+path+'.def','/out:'+path+'.dll','/implib:'+path+'.lib')
@@ -58,5 +58,17 @@ for i,n in enumerate(sizes,1):
  icon=Path(f'work/icons/{n}.png').read_bytes()
  group+=struct.pack('<BBBBHHIH',n%256,n%256,0,0,1,32,len(icon),i)
  resources+=res(3,i,icon)
+# Standard DLGTEMPLATE in dialog units for DPI-aware text and controls.
+def wide(text):return (text+'\0').encode('utf-16le')
+dialog=struct.pack('<IIHhhhh',0x80c808c0,0,5,0,0,264,82)+bytes(4)+wide('Order of War · Update')+struct.pack('<H',10)+wide('Segoe UI')
+def item(id,kind,style,x,y,w,h,text=''):
+ global dialog
+ dialog+=bytes(-len(dialog)%4)+struct.pack('<IIhhhhHHH',0x50000000|style,0,x,y,w,h,id,65535,kind)+wide(text)+bytes(2)
+item(101,130,0,12,12,240,23)
+item(103,130,7,12,39,240,5)
+item(102,130,4,12,39,0,5)
+item(1,128,0x10001,177,54,75,20,'Update')
+item(2,128,0x10000,96,54,75,20,'Later')
+resources+=res(5,201,dialog)
 Path('work/icon.res').write_bytes(resources+res(14,1,group))
 run(lld,'-flavor','link','/subsystem:windows','/entry:start','/machine:x64','/dynamicbase','/nxcompat','/nodefaultlib',f'/out:dist/Order-of-War-{version}.exe','work/order.obj','work/icon.res',*libs)

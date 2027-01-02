@@ -49,6 +49,7 @@ export function sediment(){
   tile.magFilter=T.LinearFilter
   tile.minFilter=T.LinearMipMapLinearFilter
   tile.generateMipmaps=true
+  tile.anisotropy=4
   tile.repeat.set(10,10)
   tile.needsUpdate=true
   return tile
@@ -284,93 +285,32 @@ const surface=`
   soil*=.81+.35*sweep;
   soil=mix(soil,base*.45+vec3(.039,.042,.049),footing*.65);
   waveNormal*=1.-road;
-  // Each starting apron is graded into the ground. Tile joints and painted
-  // chevrons sit below the playable structures and fade into local sediment.
-  vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;
-  if(extent>200.)local=abs(worldXZ-180.)-132.;
-  float pad=max(max(abs(local.x),abs(local.y)),dot(abs(local),vec2(.66)));
-  float edge=1.-smoothstep(16.42,17.72,pad+.87*scatter);
-  // Local approach vector rotates with the four start slots. These are
-  // painted deck extensions only and leave movement and build rules alone.
-  vec2 approach=(worldXZ.x-180.)*(worldXZ.y-180.)<0.?-local:-local.yx;
-  vec2 axis=normalize(vec2(15.,21.));
-  float runway=dot(approach,axis);
-  float crossRoad=abs(dot(approach,vec2(-axis.y,axis.x)));
-  float link=extent>200.?smoothstep(10.,16.,runway)*(1.-smoothstep(25.,26.,runway)):0.;
-  float ramp=(1.-smoothstep(2.99,3.59,crossRoad))*link;
-  if(edge>0.){
-    vec2 block=abs(fract((local+1.8)/3.6)-.5)*3.6;
-    float joint=1.-smoothstep(.014,.071,min(block.x,block.y));
-    float bolt=1.-smoothstep(.041,.09,length(block-.19));
-    float hatch=step(.52,fract((local.x+local.y)*.81));
-    float stripe=1.-smoothstep(.14,.205,abs(pad-10.75));
-    float lip=1.-smoothstep(.023,.081,abs(pad-11.14));
-    float treadMarks=1.-smoothstep(.055,.24,abs(abs(local.x+local.y*.35)-2.55));
-    vec3 slab=mix(vec3(.092,.12,.146),soil,.091+.17*stain);
-    slab*=.96+.34*scatter+.4*dust-.57*joint-.36*bolt-.24*treadMarks;
-    slab=mix(slab,vec3(.72,.381,.047),(.46*lip+.81*stripe*hatch)*(.65+grain.g*.37));
-    float drain=1.-smoothstep(.07,.16,abs(pad-9.68));
-    float marker=1.-smoothstep(.08,.153,abs(pad-9.16));
-    float bars=step(.77,fract((local.x+local.y)*.56));
-    slab*=1.-drain*(.48+.36*step(.41,fract((local.x-local.y)*3.8)));
-    slab+=vec3(.19,.19,.17)*marker*bars;
-    slab+=vec3(.09,.41,.54)*lip*step(.865,fract((local.x+local.y)*.19));
-    // Reinforced outer plates, recessed service channels and inset beacons.
-    float fringe=smoothstep(11.21,11.49,pad);
-    float outerSeam=1.-smoothstep(.04,.16,abs(pad-15.47));
-    float guide=1.-smoothstep(.05,.15,abs(pad-15.02));
-    float channel=1.-smoothstep(.18,.28,abs(pad-13.56));
-    float seamA=1.-smoothstep(.03,.095,abs(pad-16.19));
-    float rib=step(.42,fract((local.x-local.y*.83)*2.4));
-    float warning=step(.47,fract((local.x+local.y*.86)*.86));
-    float lamp=guide*(1.-smoothstep(.09,.134,abs(fract((local.x-local.y)*.16)-.5)));
-    slab=mix(slab,slab.bgr*vec3(.39,.61,.92),fringe*.64);
-    slab*=1.-.68*outerSeam-.75*seamA-channel*(.56+.32*rib);
-    slab+=vec3(.37,.196,.043)*guide*(.14+.72*warning);
-    slab+=vec3(.31,.78,.88)*lamp;
-    float ring=1.-smoothstep(.08,.17,abs(length(local)-6.35));
-    slab+=vec3(.22,.24,.244)*ring*step(.16,fract(atan(local.y,local.x+.0001)*3.82));
-    soil=mix(soil,slab,edge);
-    heat*=1.-edge;
-    wet*=1.-edge;
-  }
-  // Inset concrete panels, worn rails, hazard chevrons and a gravel shoulder.
-  float d=mix(groundInfo.x,crossRoad,ramp);
-  road=max(road,ramp);
-  float pavement=smoothstep(.13,.51,abs(d-1.66));
-  float joint=1.-smoothstep(.024,.13,abs(d-2.44));
-  float outer=1.-smoothstep(.024,.13,abs(d-2.89));
-  float valid=smoothstep(.5,.92,length(pathJoint.xy));
-  float expansion=valid*smoothstep(.95,1.,pathJoint.y);
-  float dash=valid*smoothstep(-.25,-.07,pathJoint.y);
-  float median=(1.-smoothstep(.103,.191,abs(pathJoint.z)))*(1.-smoothstep(.55,1.,d));
-  float inset=1.-smoothstep(.043,.13,abs(d-.58));
-  float shoulder=smoothstep(2.56,3.47,d+scatter*.29);
-  float wear=clamp(.87+.38*(chip.g-.5)+.31*dust-.45*fragments,.22,1.);
-  vec3 lane=mix(vec3(.054,.063,.075),vec3(.148,.168,.177),pavement*.8+.17*stain);
-  lane*=.76+.37*grain.r+.25*gritLight+.25*dust+.23*silt+.26*relief;
-  lane*=1.-.44*expansion-.33*joint-.33*inset-.21*shoulder;
-  lane=mix(lane,vec3(.8,.43,.117),outer*wear*.87);
-  lane=mix(lane,vec3(.79,.759,.58),median*dash*wear*.59);
-  lane+=vec3(.21,.25,.26)*joint*dash*wear;
-  float worn=smoothstep(.23,.87,chip.g+.41*(bed.g-.5)+.14*scatter);
-  float verge=smoothstep(1.87,3.35,d+scatter*.67);
-  vec3 deposit=highland;
-  if(climate.x>1.5&&climate.x<2.5)deposit=vec3(.027,.025,.044);
-  if(climate.x>2.5&&climate.x<3.5)deposit=vec3(.157,.137,.057);
-  lane=mix(lane,soil,.27*shoulder);
-  lane=mix(lane,deposit,verge*(.035+.53*worn));
-  float plate=smoothstep(.29,.74,abs(d-1.64));
-  lane*=.82+.18*plate;
-  lane+=vec3(.083,.11,.125)*dash*inset;
-  lane+=vec3(.37,.33,.23)*ramp*(1.-smoothstep(.057,.145,abs(fract((runway-.6*crossRoad)*.4)-.5)))*(1.-smoothstep(1.47,1.71,d));
-  float beam=smoothstep(.95,1.,pathJoint.y)*joint*valid;
-  lane+=vec3(.075,.236,.268)*beam;
-  soil*=1.-.24*(1.-smoothstep(3.1,4.63,d+scatter*.59));
-  diffuseColor.rgb=mix(max(soil,vec3(.002)),lane,road*.97)*(1.-ao*.79);
+  // Local minerals collect in shallow drainage grooves. Rotate the second
+  // layer into the prevailing wind to avoid the repeating square texture.
+  vec4 clast=texture2D(gravelMap,(q.yx+.62*bed.gr)*.123);
+  float shale=smoothstep(.28,.84,.38*face+.34*bank+.49*clast.a+.28*stain);
+  float grains=(clast.r-.5)*.58+(clast.b-.5)*.41+(clast.g-1.)*.36;
+  float dry=1.-max(liquid,wet*.84);
+  soil*=1.+dry*(shale*grains-.13*fracture*face);
+  soil=mix(soil,highland*(.55+.44*clast.r),dry*.19*shale*scaleFade);
+  waveNormal+=dry*scaleFade*.078*(clast.rb-.5)*(1.-road);
+  // Weathered unpaved tracks follow the movement corridors. Ruts soften at
+  // junctions and dust drifts across the shoulders and the ends of roads.
+  float d=groundInfo.x+.32*(grain.g-.5)+.13*(chip.r-.5);
+  float treads=1.-smoothstep(.14,.49,abs(d-1.48));
+  float chevron=sin(pathJoint.x*14.+abs(d-1.48)*8.);
+  float worn=smoothstep(.19,.81,.64*grain.g+.36*bed.g);
+  float wheel=treads*(.37+.59*worn)*smoothstep(.1,.84,length(pathJoint.xy));
+  vec3 finesColor=mix(base,vec3(.218,.161,.111),.37);
+  if(climate.x>.5&&climate.x<1.5)finesColor=vec3(.36,.48,.55);
+  if(climate.x>1.5&&climate.x<2.5)finesColor=vec3(.072,.051,.048);
+  vec3 track=mix(soil,finesColor,.38+.24*worn);
+  track*=.93+.29*grains+.12*silt+.23*scatter-wheel*(.29+.08*chevron*scaleFade);
+  road=1.-smoothstep(1.95,4.1,d+.62*scatter+.31*(clast.g-.5));
+  diffuseColor.rgb=mix(max(soil,vec3(.002)),track,road*.94)*(1.-ao*.79);
   vec3 skyFill=mix(vec3(.44,.56,.73),vec3(1.22,1.17,1.07),sunPatch);
   diffuseColor.rgb*=mix(vec3(1.),skyFill,overcast);
-  diffuseColor.rgb*=1.-.19*hollows*(1.-road)*(1.-edge);
+  diffuseColor.rgb*=1.-.19*hollows*(1.-road);
   heat*=(1.-ao)*(1.-road);
   wet*=1.-road;
 `

@@ -20,7 +20,7 @@ export function crag(angular=false) {
   return shape(tri=>{
     const rings=angular?[[-.36,1],[.18,.91],[.6,.81],[.94,.72],[1,.62]]:
       [[-.36,1],[.21,.95],[.38,.78],[.45,.89],[.74,.81],[.94,.64],[1,.45]]
-    const n=angular?8:11
+    const n=angular?10:14
     let last
     for(const [j,[y,r]] of rings.entries()){
       const row=Array.from({length:n},(_,i)=>{
@@ -138,17 +138,24 @@ export function stoneFinish(mesh,tile,cap){
       float joint=1.-smoothstep(.008,.155,abs(fract(band)-.38));
       float flake=1.-smoothstep(.02,.17,chips.b);
       float top=abs(normalize(cross(dFdx(strataPosition),dFdy(strataPosition))).y);
+      // Triplanar breakup preserves fissures across vertical cliff faces.
+      vec3 planes=abs(normalize(cross(dFdx(strataPosition),dFdy(strataPosition))));
+      vec3 weights=planes*planes;
+      vec4 bedrock=texture2D(mineralMap,strataPosition.zy*vec2(.119,.207))*weights.x+
+        texture2D(mineralMap,strataPosition.xy*vec2(.119,.207))*weights.z+chips*weights.y;
+      float split=1.-smoothstep(.016,.093,bedrock.b);
       float patina=smoothstep(.3,.71,fissures.g+.22*flakes.r-.12);
       diffuseColor.rgb*=mix(vec3(.79,.78,.76),vec3(1.14,1.075,.94),patina);
       float cap=smoothstep(.54,.94,top+.27*(patina-.5)+.31*(flakes.g-.5));
       float frost=smoothstep(.61,.93,rockCap.b);
       diffuseColor.rgb=mix(diffuseColor.rgb,rockCap,cap*(.23+.49*frost));
+      diffuseColor.rgb*=.81+.38*bedrock.g-.34*split;
       diffuseColor.rgb+=rockCap*.13*joint*patina*(1.-top);
       diffuseColor.rgb*=1.-.23*(1.-cap)*smoothstep(.25,.87,grit.g);
       diffuseColor.rgb*=max(.14,.73+.64*chips.g+.115*sin(6.28*band)-.24*joint-.32*flake-.53*crevice+.65*(flakes.g-.5)+.69*(grit.r-.5)+.28*(grit.a-.5));
     `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
-      normal=normalize(normal+.28*vec3(grit.rg-.5,flakes.g-.5)+.17*vec3(chips.gr-.5,0.));
+      normal=normalize(normal+.19*vec3(bedrock.gr-.5,-split)+.28*vec3(grit.rg-.5,flakes.g-.5)+.17*vec3(chips.gr-.5,0.));
     `)
   }
 }

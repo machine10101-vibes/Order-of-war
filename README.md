@@ -1,6 +1,13 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.19.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.19.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+
+## Terrain, construction and updates · 0.20.0
+
+- All 16 maps use weathered ground at spawn, worn tracks, finer aggregate, textured cliff faces and regional vegetation. In Nexus mode, natural landmarks stand in for neutral infrastructure. **Intel** (C) reveals the tactical objects, resource markers and ranges. Control and Crown retain their physical objectives.
+- Select the Nexus or an engineer and choose a building. A local 2 m grid follows the terrain while you place it. On touch, drag to preview and release to build, or use two fingers to zoom. Each new center must be within 32 m of any completed friendly building. Green previews have a line to the nearest eligible building. A red preview explains why the site is unavailable. Drills and fusion stacks can snap off the grid onto matching deposits within 7 m.
+- Each full battlefield has 32 breakable outcrops. Bring an engineer within 5 m of the edge for five seconds to break one and recover up to 60 metal. Ground blasts also damage them. The same obstacles and placement rules apply in multiplayer. Existing saves keep their previous terrain layout.
+- Android and the Windows launcher check for new versions. Choose **Update**, watch the percentage, then choose **Install** after verification. **Later** defers installation. The new interface is part of the 0.20.0 native apps. Install this version once to replace an older updater. Android may require permission to install from this source and system confirmation. If the OS prevents automatic relaunch, reopen the app.
 
 ## Battlefield and gameplay update · 0.19.0
 
@@ -66,7 +73,7 @@ Choose **New skirmish**, select a faction, set the opposing AI and difficulty, t
 
 All four factions use a common five-line technology tree. Each fields 35 named units plus 21 structures, with faction-specific stats, visual variants, and a distinct apex weapon profile. The starting Nexus is separate from those 20. The army cap is 100 mobile units per side.
 
-- Select the Nexus or an engineer, choose a tab and place a structure inside the build radius. Blue deposits boost drill output.
+- Select the Nexus or an engineer, choose a tab and place a structure within 32 m of a completed friendly building. Blue deposits boost drill output.
 - Click the Assembly bay to train units. Add factories to unlock the other production lines. Click a queued order to refund it.
 - Select by click or drag. On touch, enable Box before dragging to select. Click terrain to move, a visible enemy to attack or use Shift for waypoints. Q selects the army.
 - WASD, middle drag, touch drag and the minimap move the camera. Wheel or pinch zooms. Space centers on the Nexus. Escape cancels or pauses.
@@ -119,8 +126,8 @@ Open **Faction intel → Buildings** and select a structure for its interactive 
 
 - **Fortify** costs 100 metal and 150 energy once and cuts incoming damage by 25%. **Recycle** removes a completed structure after confirmation, recovering up to half its original metal scaled by its remaining health. Both exclude the Nexus. Clear factory queues before recycling.
 - **Target** cycles between nearest, highest maximum HP and lowest percentage HP on armed structures. Existing range, visibility and weapon restrictions still apply.
-- **Relay construction** lets the Nexus or a selected builder place defenses and barriers within 14 m of a friendly relay. Standard spacing and resource restrictions apply.
-- **Geothermal sites** appear in mirrored pairs on all 16 maps. Fusion stacks on orange triangles earn 22 to 30 additional energy per second. Search by landmark in the map browser. Keep an engineer within 19 m to start a remote site.
+- **Expansion** requires a completed friendly building. Capturing a relay grants no independent construction radius.
+- **Geothermal sites** appear in mirrored pairs on all 16 maps. Fusion stacks on orange triangles earn 22 to 30 additional energy per second. Search by landmark in the map browser. Extend your building network to reach remote sites.
 - Unrelated buildings cannot cover ore deposits. Drills prefer free veins within 7 m. Refineries share available storage and energy above the conversion reserve. Repairers distribute spare healing within each tick. A new unit tries to leave its factory toward its first rally point.
 
 The 84 model definitions are in `architecture.js` and `models.js`. The garage and battlefield share cached geometry. Run `node --test architecture.test.js` for the faction, site, management and production scenarios.
@@ -239,13 +246,11 @@ All 16 elevation fields now use a 412 × 412 surface mesh, a 2048 × 2048 sedime
 
 The web menu offers two self-contained downloads. The Android version uses the installed Android System WebView and needs Android 9 or later with a current WebView and WebGL 2. The portable Windows x64 launcher extracts the bundled game into the current user's local application data folder and opens it with the default HTML browser. Neither edition needs a game server. Checkpoints are local to each device and browser profile.
 
-## Commander emblem and automatic updates · 0.15.0
+## Native applications and update verification
 
-Install the current package from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
+The Android app validates the signed feed, exact file size, SHA-256, package identity, version and signing certificate before offering installation. A verified download is cached if installation is deferred. It keeps using the installed game until installation succeeds.
 
-- Android downloads a newer signed APK into private storage in the background. At the next cold launch it verifies the release signature, file digest, package identity, version and Android signing certificate before using the bundled game. Android can ask for permission to install updates or display a system confirmation. Declining still lets the verified game run. The WebView stays offline on the original save origin.
-- Windows 10/11 x64 checks at launch, downloads a newer verified copy into the user's local OrderOfWar3030 directory and opens it. The original EXE remains a launcher. If the update host is unavailable, it opens the verified cache or bundled game. Windows uses the default browser and requires WebGL 2. The portable EXE has a signed release record and has no Authenticode certificate.
-- Both clients trust the public key in native/release.pub. The 432-byte OOW1 record has four little-endian 32-bit fields (magic, platform 1 or 2, build code, byte count), a 32-byte SHA-256 digest, and a 384-byte RSA PKCS#1 v1.5 SHA-256 signature over the first 48 bytes. Only newer platform-specific builds up to 64 MiB qualify.
+The Windows launcher checks the signed feed and verifies the downloaded bytes before offering installation. Install updates the active release in the local OrderOfWar3030 directory and launches it. The original shortcut continues to work. Windows uses the default browser and requires WebGL 2. The portable EXE has a signed release record and has no Authenticode certificate.
 
 ### Packaging and publishing
 
