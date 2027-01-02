@@ -121,6 +121,12 @@ export function rooms(){
       return
     }
     if(!p){
+      // Earlier clients cannot decode building 21 or manage oxygen. Explain
+      // the update before they can reserve a seat in a live battle.
+      if(msg.op==='hello')ws.needsUpdate=msg.oxygen!==true
+      if(ws.needsUpdate){
+        return warn(ws,'Biodomes require version 0.18.0 or later. Refresh the page or update your app to play online.')
+      }
       if(msg.op==='hello'){
         if(!ws.inHall){
           ws.inHall=true;ws.publicId=randomBytes(8).toString('hex')
@@ -238,7 +244,7 @@ export function rooms(){
         receive(ws,msg)
       }catch{warn(ws,'Invalid request')}
     })
-    const limit=setTimeout(()=>{if(!ws.player&&!ws.inHall)ws.close()},15000)
+    const limit=setTimeout(()=>{if(!ws.player&&!ws.inHall&&!ws.needsUpdate)ws.close()},15000)
     ws.on('error',()=>socket.destroy())
     ws.on('close',()=>{
       clearTimeout(limit);connections.delete(ws);queue.delete(ws);refreshHall()

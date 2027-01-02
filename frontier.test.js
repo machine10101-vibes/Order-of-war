@@ -26,16 +26,16 @@ test('16 theatres with four separated, level bases, equal starting income and co
       for(const v of s.army)assert.ok(Math.abs(m.height(v.x,v.z))<.01)
       for(const q of m.starts)if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>260)
       assert.ok(m.route.spurs.some(([a])=>Math.hypot(a.x-p.x,a.z-p.z)<27))
-      for(const group of [m.posts,m.gates,m.signals,m.pads,m.domes,m.stations,m.vents,m.route.caches]){
+      for(const group of [m.posts,m.gates,m.signals,m.pads,m.clearings,m.stations,m.vents,m.route.caches]){
         assert.equal(group.length,4)
         const {x,z}=group[i]
         assert.deepEqual({x,z},turn(group[0],i))
       }
     }
-    const sites=[...m.posts,...m.gates,...m.signals,...m.pads,...m.domes,...m.stations,...m.vents,...m.route.caches,...m.veins,...m.relays,...m.cover]
+    const sites=[...m.posts,...m.gates,...m.signals,...m.pads,...m.clearings,...m.stations,...m.vents,...m.route.caches,...m.veins,...m.relays,...m.cover]
     for(const [i,p] of sites.entries())for(const q of sites.slice(0,i))
       assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>10,m.name)
-    for(const p of m.domes)assert.ok(m.route.offset(p.x,p.z)>10)
+    for(const p of m.clearings)assert.ok(m.route.offset(p.x,p.z)>10)
     const key=p=>[p.x,p.z].join()
     const reached=new Set([key(m.crown)])
     for(let i=0;i<m.route.spurs.length;i++)for(const [a,b] of m.route.spurs)

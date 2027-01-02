@@ -23,6 +23,7 @@ const plans = [
     ['Flywheel', 'stacks', 2, 1.73, 0.96],
     ['Bulkhead', 'buttress', 4, 1.86, 0.91],
     ['Dread Keep', 'stacks', 4, 2.18, 1.01],
+    ['Ironlung', 'glasshouse', 14, 1.13, 1],
   ],
   [
     ['Slipstream', 'blade', 2, 1.72, 0.88],
@@ -46,6 +47,7 @@ const plans = [
     ['Redline', 'spire', 3, 1.78, 0.83],
     ['Sawtooth', 'blade', 4, 1.92, 0.8],
     ['Ebon Spear', 'blade', 3, 2.92, 1.04],
+    ['Emberlung', 'glasshouse', 16, 1.13, 1],
   ],
   [
     ['Phase Gate', 'arc', 4, 1.65, 1.08],
@@ -69,6 +71,7 @@ const plans = [
     ['Synchrotron', 'satellite', 5, 1.85, 1.17],
     ['Prism Wall', 'arc', 5, 1.85, 0.96],
     ['Celestial Orrery', 'orbit', 14, 2.43, 1.27],
+    ['Skywell', 'glasshouse', 18, 1.13, 1],
   ],
   [
     ['Nursery', 'brood', 5, 1.58, 1.05],
@@ -92,6 +95,7 @@ const plans = [
     ['Quickroot', 'thorn', 3, 1.8, 1.04],
     ['Thicket', 'rib', 6, 1.95, 0.92],
     ['Mother Hive', 'brood', 10, 2.31, 1.09],
+    ['Bloomvault', 'glasshouse', 20, 1.13, 1],
   ],
 ]
 export const doctrines = [

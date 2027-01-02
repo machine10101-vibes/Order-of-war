@@ -118,6 +118,7 @@ export function connect({show,exit,onStart,notice,onError,onHall,onOffer,onStatu
     }
     if(msg.op==='lobby')lobby(msg)
     if(msg.op==='frame'){
+      if(!Number.isFinite(msg.teams[0].o))return fail('This browser needs the updated oxygen server. Please retry shortly.')
       if(!game){
         game=clientGame(msg,send)
         game.room=token.code
@@ -138,7 +139,7 @@ export function connect({show,exit,onStart,notice,onError,onHall,onOffer,onStatu
     timeout=setTimeout(()=>{if(ws===current)current.close()},token?8000:60000)
     ws.onopen=()=>{
       if(ws!==current||closed)return
-      send({op:'hello',name,zip})
+      send({op:'hello',name,zip,oxygen:true})
       if(token||request)send(token||request)
       else if(queued)send({op:'queue'})
       else if(settingUp)send({op:'setup'})

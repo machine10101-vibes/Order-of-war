@@ -66,27 +66,18 @@ test('Nexus pads are level and all terrain surfaces are finite after weathering'
   }
 })
 
-test('All 64 dome entrances stay clear, groves stay on land, and detail changes keep objectives',()=>{
+test('No prebuilt habitats, groves stay on land and zoom keeps all objectives',()=>{
   const scene=new T.Scene(),l=new Landscape(scene,new T.Texture())
-  const shell=scene.children.find(m=>m.material?.transparent)
-  const matrix=new T.Matrix4()
-  let checked=0
   for(const map of frontiers){
     l.set(map)
     assert.equal(l.tiles.length,36)
-    assert.equal(shell.count,4)
-    for(const [index,d] of map.domes.entries()){
-      shell.getMatrixAt(index,matrix)
-      assert.equal(matrix.elements[12],d.x)
-      assert.equal(matrix.elements[14],d.z)
-      assert.ok(Math.abs(matrix.elements[13]-map.height(d.x,d.z))<1e-5)
-      checked++
-    }
+    assert.ok(!scene.children.some(o=>o.material?.transparent))
+    assert.equal(map.domes,undefined)
+    assert.equal(map.route.domes,undefined)
     for(const mesh of l.clusters){
       const source=mesh.userData.source
       for(let i=0;i<mesh.count;i++){
         const x=mesh.instanceMatrix.array[16*i+12],z=mesh.instanceMatrix.array[16*i+14]
-        for(const d of map.domes)assert.ok((d.x-x)**2+(d.z-z)**2>6.1**2,map.name)
         if(map.biome==='Forest'&&source===l.trees){
           assert.ok(map.moisture(x,z)<.611)
           assert.ok(map.height(x,z)>-1.091)
@@ -106,5 +97,4 @@ test('All 64 dome entrances stay clear, groves stay on land, and detail changes 
       assert.equal(m.geometry,m.userData.source.geometry)
     }
   }
-  assert.equal(checked,64)
 })

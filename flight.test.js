@@ -140,7 +140,7 @@ test('AI responds to visible aircraft with interceptors on even waves', () => {
   g.think()
   assert.equal(deck.queue[0].d.i, 22)
 })
-test('All 84 structures accept exactly one faction upgrade, require funds and completion', () => {
+test('All 88 structures accept exactly one faction upgrade, require funds and completion', () => {
   for (let f = 0; f < 4; f++) {
     const g = fresh(f),
       s = g.teams[0]

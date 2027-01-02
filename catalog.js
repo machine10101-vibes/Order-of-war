@@ -47,9 +47,12 @@ export const factions = [
   names: names.split(' '),
 }))
 
+// The Nexus keeps its original id for checkpoints and network frames.
+export const BIODOME=21
+export const oxygen={start:120,capacity:240,perDome:160,output:8}
 export const groups = ['Factories', 'Resources', 'Defense', 'Support']
 export const lines = ['Light', 'Armor', 'Mechs', 'Flight', 'Siege']
-const structures = [
+const structurePlans = [
   ['Assembly bay', 260, 1000, 'Light vehicles, scouts and field engineers'],
   ['Tank forge', 390, 1300, 'Tracked armor and missile carriers'],
   ['Walker foundry', 480, 1500, 'Combat mechs and assault walkers'],
@@ -84,6 +87,7 @@ const structures = [
   ['Shield relay', 400, 720, 'Allies within 15 m take 30% less damage'],
   ['Accelerator', 440, 880, 'Nearby factories work 35% faster'],
   ['Barrier wall', 55, 1500, 'Armored barricade · blocks ground movement'],
+  ['Biodome', 240, 880, '+'+oxygen.output+' O₂/s · +'+oxygen.perDome+' O₂ storage for unit production'],
 ]
 // Role, metal, health, speed, reach, damage, reload seconds, weapon
 const frames = [
@@ -154,6 +158,7 @@ export const books = factions.map(({ id: f, names }) => {
         f,
         name: names[i],
         role,
+        o: Math.ceil(m / 14),
         line,
         air,
         gun,
@@ -172,9 +177,12 @@ export const books = factions.map(({ id: f, names }) => {
       }
     },
   )
-  const buildings = structures.map(
-    ([role, m, hp, info, range = 0, dmg = 0, reload = 0, gun = ''], i) => ({
+  const buildings = structurePlans.map(
+    ([role, m, hp, info, range = 0, dmg = 0, reload = 0, gun = ''], slot) => {
+      const i=slot===20?BIODOME:slot
+      return {
       i,
+      group:i===BIODOME?1:Math.floor(i/5),
       f,
       b: true,
       name: blueprint(f, i).name,
@@ -193,14 +201,15 @@ export const books = factions.map(({ id: f, names }) => {
                 : info,
       hp: Math.round(hp * (f === 0 ? 1.15 : 1)),
       speed: 0,
-      r: i < 5 ? 3.6 : i === 19 ? 1.45 : i === 7 ? 2.8 : 2.1,
+      r: i === BIODOME ? 5.4 : i < 5 ? 3.6 : i === 19 ? 1.45 : i === 7 ? 2.8 : 2.1,
       range: range * (f === 2 && dmg ? 1.15 : 1),
       dmg: Math.round(dmg * (f === 1 && gun === 'missile' ? 1.18 : 1)),
       reload,
       gun: i === 13 ? 'intercept' : gun,
       vision: (i === 15 ? 54 : Math.max(19, range + 2)) + (f === 2 ? 8 : 0),
       ...structureCost(m, f),
-    }),
+      }
+    },
   )
   const core = {
     i: 20,
@@ -224,5 +233,6 @@ export const books = factions.map(({ id: f, names }) => {
     vision: f === 2 ? 40 : 32,
     info: 'Protect this core. Builds structures within 32 m.',
   }
-  return { units, buildings, core }
+  const structures=[...buildings.slice(0,20), core, buildings[20]]
+  return { units, buildings, structures, core }
 })

@@ -198,12 +198,12 @@ export class View {
       // Swap only the buffers on zoom. Keep the same object and joint transforms.
       const close=this.pref.quality>1 && s*d.r>(d.b?(m?.fine?33:41):(m?.fine?17:21))
       if(m && m.fine!==close){
-        const next=model(d,close)
+        const next=model(d,close,this.map.biome)
         m.children.forEach((part,j)=>part.geometry=next.children[j].geometry)
         m.fine=close
       }
       if (!m) {
-        m = model(d,close)
+        m = model(d,close,this.map.biome)
         m.fine=close
         this.models.set(u, m)
         this.scene.add(m)
@@ -273,7 +273,7 @@ export class View {
           roughness: 0.5,
           flatShading: true,
         })
-        const g = (this.ghost = model(place))
+        const g = (this.ghost = model(place,true,this.map.biome))
         g.asset = place
         g.scale.setScalar(place.r)
         for (const child of g.children) {
