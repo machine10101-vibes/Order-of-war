@@ -141,7 +141,7 @@ h1 img {
   display: block;
   width: 100%;
 }
-h1 span {
+h1 .wordmark span {
   display: flex;
   align-items: center;
   gap: 5%;
@@ -150,14 +150,14 @@ h1 span {
   letter-spacing: 0.48em;
   margin-top: 1.5%;
 }
-h1 span:before,
-h1 span:after {
+h1 .wordmark span:before,
+h1 .wordmark span:after {
   content: '';
   flex: 1;
   height: 2px;
   background: linear-gradient(90deg, #ffb42830, var(--gold));
 }
-h1 span:after {
+h1 .wordmark span:after {
   transform: scaleX(-1);
   margin-left: -0.48em;
 }
@@ -558,7 +558,7 @@ progress {
   h1 {
     margin-bottom: 6vh;
   }
-  h1 span {
+  h1 .wordmark span {
     font-size: 20px;
   }
   footer {
@@ -2756,3 +2756,6 @@ dialog.reconPanel{width:min(840px,95vw);padding:clamp(14px,2vw,26px);background:
   #home:has(#downloads) footer {bottom:2.4%;left:7%}
   #place {display:none}
 }
+#menu h1 {display:flex;align-items:center;justify-content:space-between}
+#menu .commander {width:21.5%;height:auto;flex:none}
+#menu .wordmark {display:block;width:76.5%}

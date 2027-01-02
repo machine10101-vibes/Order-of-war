@@ -1,2 +1,8 @@
 node_modules/
 Order-of-War-3030.html
+native/work/
+native/dist/
+*.p12
+*.jks
+*.keystore
+*.pem
