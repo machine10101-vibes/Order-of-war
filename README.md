@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.9.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.10.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -149,3 +149,11 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - **Faction intel** offers **All 55** to search a whole faction by line, role, trait or name and preserves the search on return from inspection. The geometry pass adds faction-specific walker optics, vehicle noses, engine clusters, transfer gates and structure equipment, baked into existing model buffers. See `outfit.js` for the component definitions.
 - Caches retain excess resources, airfields share healing by damage percentage, patrol orders preserve factory waypoints, destroyed boosters stop accelerating production immediately and cancelled foundations release pursuing attackers.
 - Run `npm test` for the full suite. The new checks in `logistics.test.js` include deterministic checkpoint continuation, rearm timing, route access, factory settings and order allocation.
+
+## Crown operations · 0.10.0
+
+- Choose **Crown** to win by holding the center for a total of 60 seconds or by destroying the enemy Nexus. Send ground units into the 8 m capture circle. An empty or contested center pauses the clock and shuts down the field.
+- In all three modes, open **Sites** to check the central landmark, select a category or send a selected ground squad. Each map has its own tower, graded terrain and field radius. The field gives friendly ground units extra movement speed, armor, repair or range.
+- Use **Forces** to find units by name, role or number. Filter by health or veteran status, then select the group. In **Tactics**, pick a ground leader to guard or plot a repeating route with two to six stops.
+- Select a completed structure and choose **Manage** to restore up to 22% health for 75 metal and 180 energy. Each structure has its own 60-second cooldown.
+- The models now carry faction-specific chest and leg equipment, side armor, aircraft sensors and foundations. Existing doctrine bonuses still apply.

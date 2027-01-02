@@ -738,7 +738,7 @@ progress {
 }
 .thumb {
   display: block;
-  background-image: url(assets/atlas.webp?v=090);
+  background-image: url(assets/atlas.webp?v=0100);
   background-size: 1100% 2000%;
   width: 49px;
   height: 49px;
@@ -2528,4 +2528,104 @@ td .thumb {
  #menu:has(#continueBattle) h1 {margin-bottom:2vh}
  #menu:has(#continueBattle) #options {gap:4px}
  #menu:has(#continueBattle) #options button {height:9vh;min-height:29px}
+}
+
+/* Crown operations */
+.victoryDeck,.forcePulse {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;
+}
+.victoryDeck button,.forcePulse div {
+  padding:11px;justify-content:flex-start;text-align:left;
+  background:linear-gradient(105deg,#1e2a33,#161c22);border:1px solid #394854;
+}
+.victoryDeck button[aria-pressed=true] {
+  color:#ffcc70;background:linear-gradient(110deg,#44301c,#25221e);border-color:#ffb94e;
+  box-shadow:inset 3px 0 #ffbf55;
+}
+.victoryDeck svg {width:28px;height:28px;flex-shrink:0}
+.victoryDeck b,.forcePulse b,.patchRow b {display:block;font:21px Barlow;text-transform:uppercase;letter-spacing:.05em}
+.victoryDeck small,.forcePulse small,.patchRow small,.crownBrief small {
+  display:block;font:15px/1.2 Raj;color:#c5d6e1;letter-spacing:0;text-transform:none
+}
+.crownBrief {
+ display:grid;grid-template-columns:38% 1fr;gap:16px;align-items:center;padding:13px;
+ border:1px solid color-mix(in srgb,var(--hub) 50%,#162630);
+ border-left:3px solid var(--hub);
+ background:linear-gradient(112deg,color-mix(in srgb,var(--hub) 12%,#101b22),#131a22);
+}
+.crownBrief canvas {width:100%;border:1px solid #759099}
+.crownBrief h3 {font:28px Barlow;text-transform:uppercase;color:var(--hub);margin:3px 0}
+.crownBrief p {margin:6px 0;font-size:15px}
+.crownMeter {margin:8px 0 4px;height:5px;background:#475866}
+.crownMeter i {display:block;height:100%}
+#objective.crownScore {display:flex;align-items:center;gap:7px;font-size:15px;max-width:none}
+#objective.crownScore em {color:#fa8c77;font-style:normal}
+#objective.crownScore span {color:#80eee1}
+.forcePulse div {border-top:2px solid #7cdfeb}
+.forcePulse div:nth-child(2){border-top-color:#ff8461}
+.forcePulse div:last-child{border-top-color:var(--gold)}
+.forcePulse b {font-size:26px}
+#panel [data-site][hidden],#panel [data-focus][hidden] {display:none}
+.patchRow,.tacticalRoutes {
+ display:flex;gap:10px;align-items:center;
+ margin:10px 0;padding:11px;
+ background:linear-gradient(130deg,#173239,#111a20);
+ border:1px solid #43616a;border-left:3px solid #6ae8d9;
+}
+.patchRow>div {flex:1;min-width:0}
+.patchRow progress {width:100%;height:10px;accent-color:#7ce4bf}
+.patchRow button,.tacticalRoutes button,#undoPoint {padding:9px 11px;font-weight:bold}
+.tacticalRoutes select {min-width:0;flex:1;height:39px}
+#routePlan,#guardGround,#sendCenter,#patch {color:#86f4e6}
+.routeMap {display:grid;grid-template-columns: minmax(0,1.85fr) 1fr;gap:18px;margin:14px 0}
+.routeMap canvas {max-width:100%;width:100%;cursor:crosshair;touch-action:manipulation;border:1px solid #79c5c4}
+#routePoints div {border-bottom:1px solid #45505b;padding:5px 0}
+#routePoints b {display:inline-flex;justify-content:center;align-items:center;background:#10383e;color:#86f4e6;border-radius:50%;height:26px;width:26px;margin-right:8px}
+#undoPoint {margin-top:15px}
+@media (max-width:1200px) and (min-width:761px) {
+ #toolsField:has(#protocol) {max-width:calc(100vw - 270px)}
+}
+@media (max-width:760px){
+ .victoryDeck button {flex-direction:column;gap:5px;text-align:center;padding:8px 4px}
+ .victoryDeck svg {height:20px;width:22px}
+ .victoryDeck b,.patchRow b {font-size:17px}
+ .victoryDeck small,.patchRow small,.crownBrief small,.forcePulse small {font-size:13px}
+ .crownBrief {grid-template-columns:33% minmax(0,1fr);gap:10px;padding:8px}
+ .crownBrief h3 {font-size:22px}
+ .crownBrief p {font-size:13px;line-height:1.2}
+ .tacticalRoutes {flex-wrap:wrap;gap:6px}
+ #routePlan {flex:1 0 100%}
+ .patchRow {padding:8px;flex-wrap:wrap}
+ #objective.crownScore {font-size:12px;gap:4px}
+ .forcePulse div {padding:7px}
+ .routeMap {grid-template-columns:1fr;justify-items:center;gap:9px}
+ .routeMap>div {width:100%}
+ .routeMap canvas {max-width:340px}
+ #routePoints {display:flex;flex-wrap:wrap;gap:5px;font-size:14px}
+ #routePoints b {margin-right:4px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #objective.crownScore span {display:none}
+ #toolsField:has(#protocol) {max-width:calc(100vw - 163px)}
+ .routeMap {grid-template-columns:1.3fr 1fr}
+}
+
+.wingRow #focusMode {flex:0 0 40%;max-width:210px}
+@media(max-width:620px) {
+ .setup .cards {grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 7px}
+ .setup .card .face {aspect-ratio:1.14}
+ .setup .card h3 {font-size:clamp(13px,4.2vw,19px);margin:5px 0;text-align:center}
+ .setup .card small {display:none}
+ .setup .card.on:after {padding:0 4px;font-size:13px}
+ .setup .brief p {margin:3px 0}
+ .setup .brief {margin:6px 0}
+ .setup .row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 0}
+ .setup .row label {display:grid;gap:2px;font-size:14px}
+ .setup .row select {font-size:15px;padding:6px;width:100%}
+ .setup #deploy {grid-column:span 2}
+ .setup #goal {display:block;font-size:12px;line-height:1.25;letter-spacing:.025em}
+ .setup .victoryDeck {margin:8px 0}
+ .setup #briefing {margin:8px 0}
+ .wingRow:has(#focusMode) {flex-wrap:wrap}
+ .wingRow #focusMode {flex-basis:100%;max-width:100%}
 }

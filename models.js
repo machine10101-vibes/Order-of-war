@@ -1,3 +1,4 @@
+import {greaves,livery} from './insignia.js'
 import {outfit} from './outfit.js'
 import {hardware} from './hardware.js'
 import {groundframe} from './groundframes.js'
@@ -87,7 +88,9 @@ export function model(d) {
         0.86 * (axis === 0 ? pz : px) + 0.45,
         0.86 * (axis === 1 ? pz : py) + 0.13,
       )
-      colors.push(color.r, color.g, color.b)
+      // Recessed underplates are darker. Leave emissive panels untinted.
+      const fade=col===glow?1:Math.min(1,.69+.18*Math.max(0,py+(d.air?.6:0))+.15*Math.max(0,v.y))
+      colors.push(color.r*fade, color.g*fade, color.b*fade)
     }
   }
   const box = (...a) => part(0, ...a),
@@ -691,6 +694,7 @@ export function model(d) {
           -0.32,
         )
       bar(steel, a * 0.48, 0.88, -0.21, 0.13, 0.81, 0.13, 0.24)
+      greaves(d,a,{box,bar,tube,spike,part,plate,c,glow,dark,black,steel})
       joint(a < 0 ? 'left' : 'right')
     }
     tube(black, 0, 1.33, 0, 0.83, 0.61, 0.83)
@@ -892,6 +896,7 @@ export function model(d) {
             -a * 0.86,
           )
   }
+  livery(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   hardware(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   outfit(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   if(d.b)fixtures(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})

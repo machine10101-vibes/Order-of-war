@@ -62,6 +62,30 @@ export function groundframe(d,{box,bar,tube,part,spike,gun,pod,joint,vent,plate,
   bar(glow,a*width*.48,y+.25,length*.49,.19,.12,.058)
   vent(a*width*.52,y+.45,-length*.32,.32)
  }
+ // Mount the side screens on the moving chassis, independent of the turret.
+ for(const a of [-1,1]){
+   const n=(light?2:siege?4:3)+(k===6?1:0)
+   const x=a*(width+.37),pitch=length*.9/n
+   for(let j=0;j<n;j++){
+     const z=(j-(n-1)/2)*pitch
+     if(f===0){
+       box(plate,x,.61,z,.27,.69,pitch*.96,0,0,-a*.17)
+       bar(dark,x+a*.15,.63,z,.051,.41,pitch*.76)
+       bar(j===0?glow:c,x+a*.18,.63,z,.05,.12,pitch*.68)
+     }else if(f===1){
+       box(steel,x,.57,z,.19,.47,pitch*.91,.29)
+       spike(plate,x+a*.096,.74,z,.29,.94,.57,-.68,0,-a*.4)
+       bar(c,x+a*.22,.66,z,.074,.42,.16,-.68)
+     }else if(f===2){
+       tube(plate,x,.54,z,.62,.22,.62,0,0,half)
+       tube(black,x+a*.13,.54,z,.53,.11,.53,0,0,half)
+       tube(glow,x+a*.20,.54,z,.34,.06,.34,0,0,half)
+     }else{
+       part(4,plate,x,.59,z,.62,.87,pitch*1.15,-.28,0,-a*.25)
+       part(4,c,x+a*.29,.61,z,.16,.48,pitch*.56,-.32)
+     }
+   }
+ }
  joint('tracks')
  const turret=y+.63
  box(black,0,turret-.15,-.11,width*1.1,.23,.84)

@@ -1,3 +1,4 @@
+import {crown,paintCrown} from './crown.js'
 import {depots,paintPads} from './depots.js'
 import {signals,paintSignals} from './signals.js'
 import {coverSites,paintCover} from './tactics.js'
@@ -416,13 +417,20 @@ export const maps = plans.map(
         grid[j]=y+(grid[j]-y)*a*a*(3-2*a)
       }
     }
+    const hub=crown(id)
+    const target=height(90,90)+hub.rise
+    for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
+      const k=(104+z)*209+104+x
+      const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-5)/8))
+      grid[k]=target+(grid[k]-target)*a*a*(3-2*a)
+    }
     const palette = themes[biome]
     return {
       id,
       name,
       biome,
       hint,
-      sky: airspace(id),cover,signals:towers,pads,
+      crown:hub,sky: airspace(id),cover,signals:towers,pads,
       veins,
       relays,
       height,
@@ -503,6 +511,7 @@ export function preview(canvas, m) {
     ctx.strokeRect(-5, -5, 10, 10)
     ctx.restore()
   }
+  paintCrown(ctx,m.crown)
   for (const [x, z, col] of [
     [32, 148, '#ffcd44'],
     [148, 32, '#ff4d4d'],

@@ -1,3 +1,4 @@
+import {tower} from './crown.js'
 import * as T from './assets/three.js'
 import { dist } from './battle.js'
 
@@ -148,7 +149,9 @@ export class Field {
       }
     }
     // Signal crowns rotate around each relay. Ownership changes the indicator color.
+    tower(this,game)
     for (const p of game.relays) {
+      if(p===game.relays[0])continue
       const { x, z } = p,
         y = this.map.height(x, z)
       const tint = p.owner == null ? 0x98ebff : p.owner ? 0xff5335 : 0xffcd43

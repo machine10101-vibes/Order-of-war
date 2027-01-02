@@ -1,3 +1,4 @@
+import {holder,powered} from './crown.js'
 import {reloadPads} from './depots.js'
 import {fireProtocol,updateSignals} from './signals.js'
 import {inCover} from './tactics.js'
@@ -164,7 +165,7 @@ export class Battle {
   }
   activate(t) { return fireProtocol(this,t) }
   reach(u) {
-    return u.d.range+(u.d.range && this.teams[u.t].until>this.clock && u.d.f===2 ? 4 : 0)
+    return u.d.range+(u.d.range&&u.d.dmg&&powered(this,u,"focus")?3:0)+(u.d.range && this.teams[u.t].until>this.clock && u.d.f===2 ? 4 : 0)
   }
   mobilePolicy(list,action,value) {
     let count=0
@@ -235,6 +236,7 @@ export class Battle {
     return true
   }
   capture(dt) {
+    let changed=false
     for (const r of this.relays) {
       let friendly = false,
         hostile = false
@@ -243,7 +245,10 @@ export class Battle {
         if (u.t === 0) friendly = true
         else hostile = true
       }
+      r.contested=friendly&&hostile
+      r.occupant=friendly===hostile?null:friendly?0:1
       if (friendly === hostile) continue
+      const old=r.owner
       const t = friendly ? 0 : 1
       const next = clamp(r.influence + ((friendly ? 1 : -1) * dt) / 6, -1, 1)
       if (
@@ -252,13 +257,15 @@ export class Battle {
         (friendly ? next >= -1e-6 : next <= 1e-6)
       )
         r.owner = null
-      if (Math.abs(next) > 0.9999 && r.owner !== t) {
+      if ((friendly?next:-next) > 0.9999 && r.owner !== t) {
         this.alert(t ? 'Enemy claimed relay' : 'Relay secured', r, !!t)
         r.owner = t
         this.teams[t].captured++
       }
       r.influence = next
+      if(old!==r.owner)changed=true
     }
+    if(changed)this.refresh()
   }
   alert(label, p, danger = false) {
     const last = this.alerts.find((a) => a.label === label && dist(a, p) < 12)
@@ -300,7 +307,7 @@ export class Battle {
       !ready(u) ||
       !factory(u) ||
       u.hold ||
-      !u.queue.length ||
+      !u.queue.length || s.count>=100 ||
       s.e < 400 ||
       this.clock < u.boostReady
     )
@@ -341,6 +348,7 @@ export class Battle {
     )
     if (!wing.length || leader.orders.some((o) => o.escort)) return false
     wing.forEach((u, i) => {
+      u.service=u.salvage=false
       const angle = i * 2.4
       const radius = 4 + Math.sqrt(i) * 1.6
       u.orders = [
@@ -353,6 +361,42 @@ export class Battle {
         },
       ]
     })
+    return true
+  }
+  guard(list,leader){
+    if(!leader||!ready(leader)||leader.d.air||leader.d.b||!this.all.includes(leader)||
+       leader.orders.some(o=>o.escort))return 0
+    const escorts=[...new Set(list)].filter(u=>u!==leader&&ready(u)&&!u.d.air&&!u.d.b&&
+      u.t===leader.t&&this.all.includes(u))
+    escorts.forEach((u,i)=>{
+      const ring=Math.floor(i/6),n=Math.min(6,escorts.length-ring*6)
+      const angle=(i%6)*Math.PI*2/n+ring*.51
+      const radius=leader.d.r+u.d.r+2+ring*3.6
+      const dx=Math.cos(angle)*radius,dz=Math.sin(angle)*radius
+      u.braced=u.service=u.salvage=false
+      u.orders=[{...point(leader.x+dx,leader.z+dz),escort:leader,dx,dz}]
+    })
+    return escorts.length
+  }
+  circuit(list,points){
+    if(!Array.isArray(points)||points.length<2||points.length>6||
+       !points.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
+       Math.min(p.x,p.z,180-p.x,180-p.z)>=0))return false
+    const units=[...new Set(list)].filter(u=>ready(u)&&!u.d.b&&this.all.includes(u))
+    if(!units.length)return false
+    points.forEach((p,i)=>this.order(units,p,null,i>0,true))
+    for(const u of units)for(const o of u.orders)o.loop=true
+    return true
+  }
+  patch(u){
+    if(!u||this.end!==null||!this.all.includes(u)||!ready(u)||!u.d.b||
+      u.hp>=u.d.hp||u.patchUntil>this.clock)return false
+    const s=this.teams[u.t]
+    if(s.m<75||s.e<180)return false
+    s.m-=75;s.e-=180
+    u.patchUntil=this.clock+60
+    u.hp=Math.min(u.d.hp,u.hp+Math.ceil(u.d.hp*.22))
+    this.effect('salvage',u)
     return true
   }
   fly(list, lane) {
@@ -431,6 +475,17 @@ export class Battle {
       if (!t) {
         this.alert('Supplies collected', c)
         this.effect('salvage', c)
+      }
+    }
+    const t=holder(this)
+    if(this.mode==='crown'&&t!==null){
+      const s=this.teams[t]
+      s.score+=dt
+      if(s.score>=60-1e-6){
+        s.score=60
+        this.end=t
+        this.reason='Crown secured'
+        return
       }
     }
     if (this.mode === 'control') {
@@ -752,7 +807,8 @@ export class Battle {
       )
       if (append && u.orders.some((o) => o.loop))
         for (const o of u.orders) o.loop = false
-      if (!append) u.orders = []
+      // Escort orders persist indefinitely. An appended instruction releases the escort.
+      if (!append||u.orders[0]?.escort) u.orders = []
       u.orders.push({ ...pos, target, attack })
       i++
     }
@@ -851,6 +907,20 @@ export class Battle {
         this.order(escorts,pad)
         this.stagedWave=this.wave
       }
+    }
+    if(this.mode==='crown'&&!breach){
+      const center=this.relays[0]
+      const mobile=army.filter(u=>ready(u)&&!u.d.air)
+      const candidates=mobile.filter(u=>!u.orders.length&&dist(u,center)>7)
+        .sort((a,b)=>dist(a,center)-dist(b,center))
+      const n=mobile.filter(u=>dist(u,center)<=8).length
+      if(candidates.length&&n<5)this.order(candidates.slice(0,5-n),center)
+      if(this.clock>=this.nextWave){
+        this.wave++
+        this.nextWave=this.clock+[87,52,33][this.level]
+        this.order(army.filter(u=>dist(u,center)>8).slice(0,8),center)
+      }
+      return
     }
     if (this.mode === 'control' && !breach) {
       const targets = this.relays
@@ -965,7 +1035,7 @@ export class Battle {
     v.hp -=
       amount *
       (v.d.f===0&&this.teams[v.t].until>this.clock?.75:1) *
-      (v.fortified ? 0.75 : 1) * (v.braced?.8:1)*(inCover(this.map,v)?.85:1)*
+      (powered(this,v,"guard")?.85:1)*(v.fortified ? 0.75 : 1) * (v.braced?.8:1)*(inCover(this.map,v)?.85:1)*
       (v.linked && v.d.f === 0 && v.hp <= v.d.hp * 0.5 ? 0.8 : 1) *
       (guard ? 0.7 : 1) *
       (this.benefit(v, 'Bastion') ? 0.8 : 1)
@@ -986,7 +1056,7 @@ export class Battle {
         this.scrap.push({
           x: v.x,
           z: v.z,
-          m: Math.round(v.d.m * 0.28),
+          m: Math.round(v.d.m * 0.28 * (v.site?.p??1)),
           r: v.d.r,
           age: 0,
         })
@@ -1033,6 +1103,7 @@ export class Battle {
     const d = u.d,
       s = this.teams[u.t]
     u.cool -= dt
+    if(powered(this,u,"mend"))u.hp=Math.min(d.hp,u.hp+8*dt)
     if (s.f===3&&s.until>this.clock)u.hp=Math.min(d.hp,u.hp+.01*d.hp*dt)
     if (u.fallback && !d.b) {
       if(u.hp/d.hp>.65)u.withdrawing=false
@@ -1155,6 +1226,7 @@ export class Battle {
       z = u.z
     const speed =
       (s.f===1&&s.until>this.clock?1.22:1) *
+      (powered(this,u,"drive")?1.2:1) *
       (u.burnUntil > this.clock ? 1.6 : 1) *
       (d.air && this.map.sky.contains(u) ? 1.35 : 1) *
       (s.fields.some((v) => ready(v) && dist(u, v) <= 12) ? 1.18 : 1)

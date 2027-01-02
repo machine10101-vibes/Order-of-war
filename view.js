@@ -1,3 +1,4 @@
+import {holder,paintCrown} from './crown.js'
 import {paintPads} from './depots.js'
 import {paintSignals} from './signals.js'
 import {paintCover,inCover} from './tactics.js'
@@ -448,6 +449,13 @@ export class View {
         ring(c, ...this.project(r), s * 14, gold, 1.7, true)
       const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
       const [x, y] = this.project(r)
+      if(r===game.relays[0]){
+        const p=game.map.crown
+        c.save()
+        c.setLineDash([9,6])
+        ring(c,x,y,p.radius*s,holder(game)===null?p.color:col,1.65,holder(game)!==null)
+        c.restore()
+      }
       ring(c, x, y, 8 * s, col, 1.4, true)
       c.beginPath()
       c.ellipse(
@@ -462,14 +470,22 @@ export class View {
       c.strokeStyle = r.influence > 0 ? gold : red
       c.lineWidth = 4
       c.stroke()
-      const tag =
-        r.owner === null ? 'RELAY' : r.owner ? 'HOSTILE' : 'HELD  +5 M  +8 E'
-      c.font = 'bold 13px Raj'
-      c.textAlign = 'center'
-      c.fillStyle = '#10161dea'
-      c.fillRect(x - 49, y - 4.4 * s - 23, 98, 20)
-      c.fillStyle = col
-      c.fillText(tag, x, y - 4.4 * s - 9)
+      const crown=r===game.relays[0]
+      const status=r.contested?'CONTESTED':r.owner===null?(r.influence?Math.floor(Math.abs(r.influence)*100)+'%':'NEUTRAL'):r.owner?'HOSTILE':'HELD'
+      const tag=(crown?game.map.crown.name.toUpperCase():'RELAY')+'  /  '+status
+      c.font='bold 13px Raj'
+      c.textAlign='center'
+      const labelW=c.measureText(tag).width+15,labelY=y-(crown?7.7:4.4)*s-9
+      c.fillStyle='#10161dea'
+      c.fillRect(x-labelW/2,labelY-14,labelW,20)
+      c.fillStyle=r.contested?'#ff976e':col
+      c.fillText(tag,x,labelY)
+      if(crown&&holder(game)!==null&&this.span<95){
+        c.fillStyle='#0b151ee6'
+        c.fillRect(x-74,y+6.6*s,148,18)
+        c.fillStyle=game.map.crown.color
+        c.fillText(game.map.crown.bonus,x,y+6.6*s+13)
+      }
     }
     for (const p of veins) {
       if (game.all.some((u) => u.visible && is(u, 5) && dist(u, p) < 3))
@@ -883,6 +899,7 @@ export class View {
     paintCover(map,game.map.cover)
     paintSignals(map,game.signals)
     paintPads(map,game.pads)
+    paintCrown(map,game.map.crown)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)
