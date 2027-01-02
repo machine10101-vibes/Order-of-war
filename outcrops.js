@@ -106,7 +106,7 @@ export function scatter(m,layers,put,rand){
 }
 
 // Project rock detail in world space so neighbouring fragments share bedding.
-export function stoneFinish(mesh,tile){
+export function stoneFinish(mesh,tile,cap){
   // Apply identical deformation in the colour and shadow passes.
   const warp=`
       float seed=dot(instanceMatrix[3].xz,vec2(.231,1.091));
@@ -120,11 +120,12 @@ export function stoneFinish(mesh,tile){
     s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+warp)
   }
   mesh.material.onBeforeCompile=s=>{
+    s.uniforms.rockCap=cap
     s.uniforms.mineralMap={value:tile}
     s.vertexShader='varying vec3 strataPosition;\n'+s.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n'+warp+' strataPosition=(instanceMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader='varying vec3 strataPosition; uniform sampler2D mineralMap;\n'+s.fragmentShader.replace(
+    s.fragmentShader='varying vec3 strataPosition; uniform sampler2D mineralMap; uniform vec3 rockCap;\n'+s.fragmentShader.replace(
       '#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=strataPosition.xz+strataPosition.y*vec2(.32,.82);
@@ -139,8 +140,12 @@ export function stoneFinish(mesh,tile){
       float top=abs(normalize(cross(dFdx(strataPosition),dFdy(strataPosition))).y);
       float patina=smoothstep(.3,.71,fissures.g+.22*flakes.r-.12);
       diffuseColor.rgb*=mix(vec3(.79,.78,.76),vec3(1.14,1.075,.94),patina);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.32,.27),.16*top);
-      diffuseColor.rgb*=max(.14,.73+.64*chips.g+.115*sin(6.28*band)-.29*joint-.31*flake-.59*crevice+.65*(flakes.g-.5)+.69*(grit.r-.5)+.28*(grit.a-.5));
+      float cap=smoothstep(.54,.94,top+.27*(patina-.5)+.31*(flakes.g-.5));
+      float frost=smoothstep(.61,.93,rockCap.b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,rockCap,cap*(.23+.49*frost));
+      diffuseColor.rgb+=rockCap*.13*joint*patina*(1.-top);
+      diffuseColor.rgb*=1.-.23*(1.-cap)*smoothstep(.25,.87,grit.g);
+      diffuseColor.rgb*=max(.14,.73+.64*chips.g+.115*sin(6.28*band)-.24*joint-.32*flake-.53*crevice+.65*(flakes.g-.5)+.69*(grit.r-.5)+.28*(grit.a-.5));
     `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       normal=normalize(normal+.28*vec3(grit.rg-.5,flakes.g-.5)+.17*vec3(chips.gr-.5,0.));

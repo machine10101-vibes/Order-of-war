@@ -1,4 +1,5 @@
 import * as T from './assets/three.js'
+import {regions} from './wilderness.js'
 import {gravel} from './regolith.js'
 import {strata} from './geology.js'
 
@@ -58,23 +59,25 @@ export function groundMaterial(tex,contacts){
   })
   const world={value:180}
   const time=mat.userData.phase={value:0}
-  const climate=new T.Vector4()
+  const climate=new T.Vector4(),highland=new T.Color()
   mat.userData.setClimate=m=>{
+    highland.set(regions[m.id][1])
     world.value=m.size
     const wind=strata[m.id][5]
     climate.set(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome),
       Math.cos(wind),Math.sin(wind),m.id)
   }
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.highland={value:highland}
     shader.uniforms.contacts={value:contacts}
     shader.uniforms.gravelMap={value:gravel()}
     shader.uniforms.phase=time
     shader.uniforms.extent=world
     shader.uniforms.climate={value:climate}
-    shader.vertexShader='attribute float road; attribute float moisture; varying float drainage; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
+    shader.vertexShader='attribute vec3 course; varying vec3 pathJoint; attribute float road; attribute float moisture; varying float drainage; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\n drainage=moisture; groundInfo=vec3(road,position.y,normal.y);')
-    shader.fragmentShader='uniform sampler2D contacts, gravelMap; uniform float phase, extent; uniform vec4 climate; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
+      '#include <begin_vertex>\n pathJoint=course; drainage=moisture; groundInfo=vec3(road,position.y,normal.y);')
+    shader.fragmentShader='uniform sampler2D contacts, gravelMap; uniform float phase, extent; uniform vec4 climate; uniform vec3 highland; varying vec3 pathJoint; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',surface)
       .replace('#include <color_fragment>','')
       .replace('#include <normal_fragment_maps>',`
@@ -106,7 +109,9 @@ const surface=`
   float fracture=1.-smoothstep(.015,.112,cracks);
   float h=groundInfo.y;
   vec2 worldXZ=vec2(p.x,206.-p.y)-13.;
-  float ao=texture2D(contacts,(worldXZ+16.)*(5./2048.)).r;
+  vec2 contact=texture2D(contacts,(worldXZ+16.)*(5./2048.)).rg;
+  float ao=contact.r;
+  float footing=smoothstep(.025,.39,contact.g+.077*scatter);
   vec4 stones=texture2D(gravelMap,worldXZ*.088);
   vec4 fines=texture2D(gravelMap,q*.247);
   float relief=(stones.r-.5)*1.33+(stones.b-.5)*.89+(stones.g-1.)*.87;
@@ -117,26 +122,37 @@ const surface=`
   float ledge=sin(h*7.+5.*bed.g+grain.g*3.)+.58*sin(h*19.+bed.g*5.);
   float layer=.83+.082*ledge+.19*scatter;
   float road=1.-smoothstep(2.86,3.72,groundInfo.x+scatter*.71);
-  float habitat=smoothstep(3.35,5.88,groundInfo.x);
+  float habitat=smoothstep(3.35,5.88,groundInfo.x)*(1.-footing);
   float basin=drainage*habitat;
   float contour=basin+.112*scatter+.037*(grit.g-.5);
   float pool=1.-smoothstep(-1.94,-.77,h+scatter*.79);
   float bank=smoothstep(.23,.69,contour);
   float rubble=clamp(.15+face*.69+stain*.23+scatter*.53+ao,0.,1.);
-  vec3 base=vColor.rgb;
+  // Large weather fronts and wind-carved streaks sit beneath the fine gravel.
+  vec4 driftMap=texture2D(bumpMap,q*vec2(.0057,.016)+.031*bed.gr);
+  float sweep=smoothstep(.22,.79,driftMap.g+scatter*.43);
+  float exposure=smoothstep(-1.,4.3,h+2.3*(sweep-.5));
+  vec3 base=mix(vColor.rgb,highland,.22*exposure);
+  float scaleFade=1.-smoothstep(.08,.35,fwidth(p.x)+fwidth(p.y));
+  float folds=sin(q.y*6.7+bed.g*6.+grain.g+sin(q.x*.86));
+  float lines=1.-smoothstep(.03,.21,abs(fract(h*.81+bed.g*.72+grain.g*.11)-.5));
   vec3 soil=base;
   vec3 heat=vec3(0.);
   float wet=0.,liquid=0.;
   vec2 waveNormal=vec2(0.);
   if(climate.x<.5){
     // Lee side of the dunes: ripples collect in the sand between gravel fans.
-    float ridge=q.x*15.+bed.g*42.+grain.g*2.3+1.5*sin(q.y*1.22);
+    float ridge=q.x*8.+bed.g*13.+grain.g*1.6+1.5*sin(q.y*1.22);
     float crest=sin(ridge)+.38*sin(ridge*2.);
     float sand=(1.-rubble)*(1.-smoothstep(.6,1.8,fwidth(ridge)));
     soil=mix(base,vec3(.52,.31,.15),.31);
     soil*=.84+.145*crest*sand+.14*stain-.29*basin;
     soil=mix(soil,vec3(.288,.126,.064)*layer,face*.82);
-    soil*=1.-.42*fracture*bank;
+    float dune=.5+.5*cos(q.y*1.23+driftMap.g*9.+bed.g*3.7+sin(q.x*.54));
+    soil=mix(soil,highland*(.71+.15*crest*scaleFade),dune*.39*(1.-face));
+    soil*=.87+.21*sweep+.15*dune-.45*fracture*bank-.18*lines*face;
+    soil=mix(soil,vec3(.245,.112,.043),smoothstep(.55,.91,contour)*.53);
+    waveNormal=.032*vec2(climate.y,-climate.z)*crest*(1.-face)*scaleFade;
   }else if(climate.x<1.5){
     float ice=max(pool,bank)*(1.-face);
     float drift=smoothstep(.13,.83,bed.g+scatter+.12*stain);
@@ -146,7 +162,13 @@ const surface=`
     shelf+=.09*fragments+.19*fracture;
     soil=mix(soil,shelf,ice*.94);
     soil*=1.-.51*fracture*ice-.24*seam*face;
-    wet=ice*.86;rubble*=.32+.56*face;
+    float splinter=1.-smoothstep(.006,.058,cracks);
+    float snow=smoothstep(.29,.78,grain.g*.54+.57*sweep+.063*folds);
+    soil=mix(soil,highland*.88,snow*.46*(1.-ice));
+    soil=mix(soil,vec3(.023,.16,.26),ice*(.11+.29*sweep));
+    soil+=ice*(vec3(.38,.74,.88)*splinter+vec3(.13,.32,.42)*fragments*.42);
+    soil*=1.+.063*folds*scaleFade*(1.-ice)-.26*seam*face;
+    wet=ice*.96;rubble*=.21+.53*face;
   }else if(climate.x<2.5){
     // Oxidised ash gives way to a black crust with narrow incandescent joints.
     float fuel=climate.w==7.?smoothstep(.45,3.2,-h):smoothstep(.15,4.8,h);
@@ -159,18 +181,34 @@ const surface=`
         +vec3(1.56,.68,.065)*pow(glow,3.)+vec3(.34,.038,.002)*channel*(1.-crust);
     soil=mix(base*.41,vec3(.049,.042,.046),.54)*layer;
     soil*=1.-.49*fragments-.21*bank;
-    rubble+=.22;
+    float coal=1.-smoothstep(.018,.162,crust);
+    float magma=habitat*smoothstep(.51,.97,contour+grain.g*.21-.06);
+    float flow=sin(q.y*3.2+q.x*.7+bed.g*8.+phase*.69);
+    heat+=vec3(1.,.13,.009)*(magma*(.28+.67*coal+.17*flow)+.24*fire*fracture);
+    heat+=vec3(1.,.48,.025)*magma*coal*max(0.,flow+.22);
+    soil=mix(soil,vec3(.017,.018,.024),.44*sweep);
+    soil+=highland*.087*stain*(1.-bank);
+    soil*=1.-.28*coal-.16*seam;
+    rubble+=.28;
   }else if(climate.x<4.5){
     bool forest=climate.x<3.5;
     if(forest){
       vec3 moss=mix(vec3(.021,.049,.024),vec3(.202,.235,.064),stain);
       soil=mix(base*.59,moss,.44);
+      float meadow=smoothstep(.25,.76,.43*grain.g+.44*driftMap.g+scatter*.34+.13*chip.g);
+      soil=mix(soil,highland*.57,meadow*.71);
+      soil=mix(soil,vec3(.012,.052,.029),(1.-meadow)*.56);
+      soil+=vec3(.114,.071,.01)*smoothstep(.54,.75,fines.b)*meadow;
       soil=mix(soil,vec3(.117,.105,.079)*layer,face*.86);
       soil=mix(soil,vec3(.057,.039,.023),bank*.57);
       soil+=vec3(.085,.048,.014)*smoothstep(.74,.885,chip.g);
     }else{
       soil=mix(base,vec3(.74,.713,.625),.55);
-      soil*=.95+.15*fracture-.26*fragments-.16*bank;
+      float crust=texture2D(bumpMap,q*.036+.016*bed.gr+.003*grit.gr).b;
+      float plate=1.-smoothstep(.015,.12,crust);
+      soil=mix(soil,highland,.24*sweep);
+      soil*=.89+.11*fracture-.21*fragments-.21*bank-.32*plate;
+      soil+=vec3(.19,.17,.16)*smoothstep(.05,.13,crust)*(1.-smoothstep(.13,.25,crust));
     }
     float waterline=max((contour-.66)*2.,(pool-.58)*(forest?.77:1.38))-.45*face;
     liquid=smoothstep(-.134,.123,waterline)*habitat;
@@ -183,15 +221,28 @@ const surface=`
     vec3 deep=forest?vec3(.015,.062,.058):vec3(.014,.126,.175);
     vec3 water=mix(deep,forest?vec3(.087,.18,.13):vec3(.123,.46,.439),shallow);
     water+=vec3(.063,.095,.14)*smoothstep(.1,.74,wave.y*.62+scatter*.67+.22);
+    float current=sin(p.y*8.7+wave.x*6.+sin(p.x*2.18)+phase*1.11);
+    float foam=1.-smoothstep(.018,.133,abs(waterline+.033*current+.071*(chip.g-.52)));
+    float glint=smoothstep(.44,.79,wave.x+.26*current+.13*wave.y);
+    water=mix(water,forest?vec3(.007,.089,.104):vec3(.008,.108,.203),.44*(1.-shallow));
+    water+=vec3(.27,.52,.51)*(glint*.78+fragments*.17*shallow+.044*current)*scaleFade;
     soil=mix(soil,water+.022*wave.x,liquid);
+    soil+=vec3(.32,.52,.49)*foam*(.19+.41*chip.g)*habitat;
+    waveNormal+=vec2(.009,.041)*current*liquid*scaleFade;
     soil+=rim*(forest?.014:.19)*(.73+scatter)*habitat;
   }else{
     soil=mix(base,vec3(.292,.114,.058),.23)*(.84+.13*ledge+.15*stain-.22*fracture-.36*seam);
     soil=mix(soil,vec3(.213,.076,.042)*layer,face*.7);
-    soil*=1.-.33*bank;
+    float bench=smoothstep(.23,.74,.5+.5*sin(h*3.1+bed.g*3.+grain.g*.67));
+    soil=mix(soil,highland*.72,(.14+.39*face)*bench);
+    soil=mix(soil,vec3(.184,.061,.039),.45*bank);
+    soil*=.85+.27*sweep-.28*lines-.16*seam*face+.05*folds*scaleFade;
   }
   soil*=max(.28,1.+(.63*scatter+.23*(grit.g-.5)+.18*dust
-    +.38*(gritLight-.46)+rubble*(relief+.64*silt)-.28*seam*face)*(1.-liquid*.94));
+    +.24*(gritLight-.46)+rubble*(relief+.64*silt)-.28*seam*face)*(1.-liquid*.94));
+  soil*=.81+.35*sweep;
+  soil=mix(soil,base*.45+vec3(.039,.042,.049),footing*.65);
+  waveNormal*=1.-road;
   // Each starting apron is graded into the ground. Tile joints and painted
   // chevrons sit below the playable structures and fade into local sediment.
   vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;
@@ -219,13 +270,27 @@ const surface=`
     heat*=1.-edge;
     wet*=1.-edge;
   }
-  float tread=1.-smoothstep(.13,.51,abs(groundInfo.x-1.66));
-  float rim=1.-smoothstep(.038,.14,abs(groundInfo.x-2.92));
-  vec3 lane=vec3(.105,.11,.121)*(.68+grain.r+gritLight*.44+dust*.56)*(1.-.51*tread);
-  lane+=vec3(.46,.32,.13)*rim*(.37+grit.g);
-  lane*=.81+.23*(chip.g-.5)-.21*fragments+.35*silt+.32*relief;
-  lane=mix(lane,soil,.27*smoothstep(2.15,3.18,groundInfo.x+scatter));
-  diffuseColor.rgb=mix(max(soil,vec3(.002)),lane,road*.94)*(1.-ao*.81);
-  heat*=1.-ao;
+  // Inset concrete panels, worn rails, hazard chevrons and a gravel shoulder.
+  float d=groundInfo.x;
+  float pavement=smoothstep(.13,.51,abs(d-1.66));
+  float joint=1.-smoothstep(.024,.13,abs(d-2.44));
+  float outer=1.-smoothstep(.024,.13,abs(d-2.89));
+  float valid=smoothstep(.5,.92,length(pathJoint.xy));
+  float expansion=valid*smoothstep(.95,1.,pathJoint.y);
+  float dash=valid*smoothstep(-.25,-.07,pathJoint.y);
+  float median=(1.-smoothstep(.103,.191,abs(pathJoint.z)))*(1.-smoothstep(.55,1.,d));
+  float inset=1.-smoothstep(.043,.13,abs(d-.58));
+  float shoulder=smoothstep(2.56,3.47,d+scatter*.29);
+  float wear=clamp(.87+.38*(chip.g-.5)+.31*dust-.45*fragments,.22,1.);
+  vec3 lane=mix(vec3(.054,.063,.075),vec3(.148,.168,.177),pavement*.8+.17*stain);
+  lane*=.76+.37*grain.r+.25*gritLight+.25*dust+.23*silt+.26*relief;
+  lane*=1.-.44*expansion-.33*joint-.33*inset-.21*shoulder;
+  lane=mix(lane,vec3(.8,.43,.117),outer*wear*.87);
+  lane=mix(lane,vec3(.79,.759,.58),median*dash*wear*.59);
+  lane+=vec3(.21,.25,.26)*joint*dash*wear;
+  lane=mix(lane,soil,.36*shoulder);
+  soil*=1.-.24*(1.-smoothstep(3.1,4.63,d+scatter*.59));
+  diffuseColor.rgb=mix(max(soil,vec3(.002)),lane,road*.97)*(1.-ao*.79);
+  heat*=(1.-ao)*(1.-road);
   wet*=1.-road;
 `

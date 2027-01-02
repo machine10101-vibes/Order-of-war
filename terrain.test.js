@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, frontiers, pigment } from './maps.js'
 import { relief, strata } from './geology.js'
+import {regions,specimen} from './wilderness.js'
+import {Field} from './field.js'
+import {Battle} from './battle.js'
 import { Landscape } from './landscape.js'
 import * as T from './assets/three.js'
 
@@ -72,13 +75,29 @@ test('No prebuilt habitats, groves stay on land and zoom keeps all objectives',(
     l.set(map)
     assert.equal(l.tiles.length,36)
     assert.ok(!scene.children.some(o=>o.material?.transparent))
+    assert.ok(l.specimens.material.vertexColors)
+    assert.ok(l.clusters.some(c=>c.userData.source===l.specimens),map.name)
+    for(const {geometry:g} of l.tiles){
+      const {course,position}=g.attributes
+      assert.equal(course.count,position.count)
+      for(let j=0;j<course.count;j+=37){
+        assert.ok(Number.isFinite(course.getZ(j)))
+        assert.ok(Math.hypot(course.getX(j),course.getY(j))<1.001)
+      }
+    }
     assert.equal(map.domes,undefined)
     assert.equal(map.route.domes,undefined)
     for(const mesh of l.clusters){
       const source=mesh.userData.source
       for(let i=0;i<mesh.count;i++){
         const x=mesh.instanceMatrix.array[16*i+12],z=mesh.instanceMatrix.array[16*i+14]
-        if(map.biome==='Forest'&&source===l.trees){
+        if(source===l.specimens){
+          assert.ok(map.route.offset(x,z)>4.29)
+          for(const p of map.starts)assert.ok(Math.hypot(x-p.x,z-p.z)>26)
+          for(const p of [...map.veins,...map.stations,...map.gates,...map.relays,...map.clearings,...map.cover,...map.posts,...map.vents,...map.pads,...map.signals,...map.route.caches])
+            assert.ok(Math.hypot(x-p.x,z-p.z)>6.99)
+        }
+        if(map.biome==='Forest'&&(source===l.trees||source===l.specimens)){
           assert.ok(map.moisture(x,z)<.611)
           assert.ok(map.height(x,z)>-1.091)
         }
@@ -88,6 +107,7 @@ test('No prebuilt habitats, groves stay on land and zoom keeps all objectives',(
     assert.equal(l.ore.count,216)
     assert.equal(l.pad.count,5)
     for(const m of l.clusters){
+      if(m.userData.source===l.specimens)assert.equal(m.geometry,l.farSpecimen)
       if(m.userData.source===l.trees)assert.equal(m.geometry,l.farPine)
       if(m.userData.source===l.scree)assert.equal(m.visible,false)
     }
@@ -95,6 +115,34 @@ test('No prebuilt habitats, groves stay on land and zoom keeps all objectives',(
     for(const m of l.clusters){
       assert.ok(m.visible)
       assert.equal(m.geometry,m.userData.source.geometry)
+    }
+  }
+})
+
+test('Every map has its own repeatable scenery with a cheaper strategic mesh',()=>{
+  assert.equal(new Set(regions.map(r=>r[0])).size,frontiers.length)
+  for(const {id} of frontiers){
+    const near=specimen(id),far=specimen(id,true)
+    assert.ok(far.attributes.position.count<near.attributes.position.count)
+    for(const g of [near,far]){
+      for(const attr of Object.values(g.attributes))assert.ok(attr.array.every(Number.isFinite))
+      assert.equal(g.attributes.color.count,g.attributes.position.count)
+    }
+    assert.deepEqual(near.attributes.position.array,specimen(id).attributes.position.array)
+  }
+})
+
+test('Guide lights stay off junctions and field props fit the shared instance buffers',()=>{
+  const f=new Field(new T.Scene())
+  for(const m of frontiers){
+    const g=new Battle(0,1,1,7+m.id,m.id,'nexus',{slots:[0,1,2,3],factions:[0,1,2,3],ai:[]})
+    f.update(g)
+    assert.equal(g.map,m)
+    assert.ok(f.guides.length>0)
+    for(const p of f.guides)assert.ok(m.route.offset(p.x,p.z)>=3.38)
+    for(const layer of [f.light,f.blocks,f.marks,f.debris]){
+      assert.ok(layer.count<layer.instanceMatrix.count)
+      assert.ok(layer.instanceMatrix.array.every(Number.isFinite))
     }
   }
 })
