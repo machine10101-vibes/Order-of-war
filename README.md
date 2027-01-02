@@ -1,6 +1,14 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.18.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.18.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.19.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.19.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+
+## Battlefield and gameplay update · 0.19.0
+
+- All 16 maps have new terrain materials, regional foliage and rock formations, lighting, roads and starting platforms. The tactical map shares the battlefield’s light direction and elevation data.
+- Multiplayer repairs use unit IDs to keep snapshots valid when engineers repair each other. Expired reconnects return to the lobby. Results appear even when a dashboard is open.
+- Targeting accounts for large structures. Orders at map edges and controls after a factory is destroyed or a commander eliminated have been corrected.
+
+See [the gameplay audit](GAMEPLAY-AUDIT.md) for test scenarios, map timings and coverage limits.
 
 ## Biodomes and oxygen · 0.18.0
 
@@ -10,7 +18,7 @@ Each faction starts with 120 of 240 oxygen. Every completed dome adds 8 O₂/s a
 
  Ground materials blend fractured ice, sand ripples, gravel, tidal shallows, moss and cooling lava according to slope and drainage. Instanced evergreen sprays, alpine groves and shoreline reeds thin out at strategic zoom. The simulation height grid, start positions and network protocol are unchanged.
 
-## Online editions · 0.18.0
+## Online editions · 0.19.0
 
 Select **Online multiplayer** for matchmaking and custom games. Both packages connect over WSS to the Order of War service. **New skirmish** still works offline.
 
