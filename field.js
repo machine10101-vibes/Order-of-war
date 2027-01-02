@@ -1,3 +1,7 @@
+import {seesPoint} from './recon.js'
+import {drawRecon} from './arrays.js'
+import {drawGates} from "./gates.js"
+import {tower} from './crown.js'
 import * as T from './assets/three.js'
 import { dist } from './battle.js'
 
@@ -20,7 +24,7 @@ export class Field {
       return mesh
     }
     this.blocks = layer(new T.BoxGeometry(), 2048)
-    this.light = layer(new T.BoxGeometry(), 512, true)
+    this.light = layer(new T.BoxGeometry(), 1024, true)
     this.debris = layer(new T.DodecahedronGeometry(), 1800)
     this.marks = layer(new T.CylinderGeometry(0.84, 1, 0.04, 17), 240)
     this.o = new T.Object3D()
@@ -78,6 +82,15 @@ export class Field {
         }
       }
     }
+    for(const [a,b] of m.route.spurs){
+      const len=dist(a,b),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len
+      for(let j=4;j<len-4;j+=5)for(const side of [-1,1]){
+        const x=a.x+j*dx+side*3.5*dz,z=a.z+j*dz-side*3.5*dx
+        const y=m.height(x,z),theta=Math.atan2(dx,dz)
+        this.part(this.blocks,0x202b32,x,y+.16,z,.4,.44,1.42,theta)
+        this.part(this.light,0x76ecda,x,y+.4,z,.23,.04,.94,theta)
+      }
+    }
     for(const p of m.cover){
       const a=p.angle
       for(let j=-2;j<=2;j++){
@@ -99,6 +112,30 @@ export class Field {
     }
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
+    drawGates(this,game)
+    drawRecon(this,game)
+    // Segmented rearming platform with direction lights and paired loading arms.
+    for(const p of game.pads){
+      const {x,z}=p,y=game.map.height(x,z)
+      const tint=p.contested?0xff9460:p.team===0?0xffc35a:p.team===1?0xff6060:0x51fbe3
+      this.part(marks,0x1b2630,x,y+.09,z,3.11,6,3.11)
+      this.part(marks,0x475763,x,y+.22,z,2.44,3,2.44)
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6
+        this.part(light,i<12*p.loading?0xffffff:tint,x+Math.sin(a)*2.69,y+.25,z+Math.cos(a)*2.69,1.08,.11,.14,a)
+      }
+      for(let j=-1;j<=1;j++)this.part(light,tint,x+j*.65,y+.31,z,.32,.062,2.44)
+      for(const a of [-1,1]){
+        const X=x+a*3.3
+        this.part(blocks,0x20262d,X,y+.9,z,.92,2.24,2.43)
+        this.part(blocks,0x82939b,X,y+2,z,.97,.31,2.52)
+        for(let j=-1;j<=1;j++){
+          const Y=y+2.41+.22*Math.sin(game.clock*3+j)
+          this.part(blocks,0x303b44,X,Y,z+j*.75,.54,.86,.53)
+          this.part(light,tint,X,Y+.43,z+j*.75,.48,.12,.47)
+        }
+      }
+    }
     // Signal arrays use a rotating upper cage and fixed, terrain-anchored feet.
     for(const p of game.signals) {
       const {x,z,arms}=p,y=game.map.height(x,z)
@@ -117,7 +154,9 @@ export class Field {
       }
     }
     // Signal crowns rotate around each relay. Ownership changes the indicator color.
+    tower(this,game)
     for (const p of game.relays) {
+      if(p===game.relays[0])continue
       const { x, z } = p,
         y = this.map.height(x, z)
       const tint = p.owner == null ? 0x98ebff : p.owner ? 0xff5335 : 0xffcd43
@@ -394,8 +433,7 @@ export class Field {
     }
     for (const w of game.scrap) {
       if (
-        !game.scanned(0, w) &&
-        !game.teams[0].army.some((u) => dist(u, w) < u.d.vision)
+        !seesPoint(game,0,w)
       )
         continue
       const { x, z, r } = w,

@@ -1,3 +1,8 @@
+import {deploy,designate,discharge,tracks,sensors,paintPosts} from './recon.js'
+import {chart} from './maps.js'
+import {jumpPlan,jump,quote,refits,refit,scrapUnit,deployLoop,transfer} from './workshop.js'
+import {holder,powered} from './crown.js'
+import {checkpoint,restore} from './checkpoint.js'
 import {protocols} from './signals.js'
 import {inCover} from './tactics.js'
 import { vision, systems } from './flight.js'
@@ -167,14 +172,25 @@ function manual() {
 <h3 class="gold">19 &nbsp; Faction systems</h3><p>Manage a completed structure to install its faction system once for 120 metal and 250 energy. The upgrade lasts until the structure is destroyed or recycled.</p>
 <h3 class="gold">20 &nbsp; Ground operations</h3><p>Choose Tactics for Grid, Line or Column formation destinations. Brace stops ground combat units and reduces incoming damage by 20%; move, patrol or Stop releases the stance. Engineers can sweep visible wrecks within 75 m. Open Sites (O) to locate green cover emplacements: mobile ground units inside their 7 m radius take 15% less damage. Toggle urgent funding in a queue or in Production priorities to direct scarce resources.</p>
 <h3 class="gold">21 &nbsp; Faction command</h3><p>Open Command (U) to activate your faction ability at 100 charge. Hold a pink uplink with ground troops for four uncontested seconds to increase recharge from 1 to 2.5 per second, or 4 with both towers held. Recharge resumes after the ability ends. Enemy AI can use the same system.</p>
-<h3 class="gold">22 &nbsp; Squad automation</h3><p>Open Tactics to choose a target priority, enable auto-retreat at 30% health, or send engineers and repair units to seek damaged allies. Auto-retreat triggers once and rearms after recovery above 65%. A move or Stop order ends field service. Auto-retreat stays enabled until switched off.</p>`,
+<h3 class="gold">22 &nbsp; Squad automation</h3><p>Open Tactics to choose a target priority, enable auto-retreat at 30% health, or send engineers and repair units to seek damaged allies. Auto-retreat triggers once and rearms after recovery above 65%. A move or Stop order ends field service. Auto-retreat stays enabled until switched off.</p>
+<h3 class="gold">23 &nbsp; Forward logistics</h3><p>Find cyan rearm pads under Sites. Keep armed ground units inside an uncontested ring for 3 seconds. Their weapons cycle 25% faster for 20 seconds. If storage fills during supply collection, leftover supplies stay on the field.</p>
+<h3 class="gold">24 &nbsp; Reinforcements</h3><p>Tap unit capacity, then Reinforcements. Orders spread across operational factories by remaining work. Each factory can give new units a target priority and auto-retreat through Manage. Open Energy to protect charge from production spending.</p>
+<h3 class="gold">25 &nbsp; Checkpoint</h3><p>Pause and save to this browser. Continue from the main menu. Loading starts in planning mode. Select Run to resume. A new checkpoint replaces the previous one.</p>
+<h3 class="gold">26 &nbsp; Crown</h3><p>Occupy the central 8 m ring for six seconds with ground units to claim it. A lone occupying army with ownership activates the map bonus for its ground units in the dashed circle. Contests and empty rings pause the field. In Crown mode, accumulate 60 active seconds or destroy the enemy Nexus to win.</p>
+<h3 class="gold">27 &nbsp; Squad routes</h3><p>In Tactics, plot two to six points to patrol in sequence. Set a friendly ground leader to send selected ground escorts along with it. Stop or move to cancel. Aircraft use Flight for escorts.</p>
+<h3 class="gold">28 &nbsp; Emergency repairs</h3><p>In Manage, restore up to 22% of a completed structure’s health. Each structure recharges for 60 seconds. Repairs cost 75 metal and 180 energy.</p>
+<h3 class="gold">29 &nbsp; Transit gates</h3><p>Select a ground squad and open Sites → Transit gates. Use Send to move up to five units into the 8 m ring. Reopen the panel when they arrive. A jump costs 80 energy per unit with 35 seconds between uses. Clear the entrance of enemies first.</p>
+<h3 class="gold">30 &nbsp; Nexus workshop</h3><p>Open Forces → Nexus workshop. Bring units within 24 m of your Nexus to install a permanent faction refit or recycle a hull. Repair and service units can also use the workshop.</p>
+<h3 class="gold">31 &nbsp; Factory orders</h3><p>Open the unit count → Transfer production to move a partially completed order between factories of the same type. Under Manage → Deployment patrol, draw a repeating route for future units. Use rally restores prior rally points. A new rally order or Stop cancels the loop.</p>
+ <h3 class="gold">32 &nbsp; Reconnaissance</h3><p>Press N or open Sites → Reconnaissance. Tap the radar to aim a scan. Mark a live target for 200 energy to boost damage by 20% for 12 seconds. Last sightings stay for up to 30 seconds or until you clear the area.</p>
+ <p>Select a ground unit to plant a probe for 160 energy. Detonate it to stop enemy units firing within 12 m for 5 seconds. A new probe is available 30 seconds after deployment if the old one is gone. Ground units can also power a watchpost after 4 seconds. An enemy in the circle cuts its signal immediately.</p>`,
     true,
     back,
   )
 }
 function thumb(v) {
-  const i = v.f * 55 + (v.b ? 35 : 0) + v.i
-  return `<i class="thumb" style="background-position:${(i % 11) * 10}% ${(Math.floor(i / 11) * 100) / 19}%"></i>`
+  const i = v.f * 56 + (v.b ? 35 : 0) + v.i
+  return `<i class="thumb" style="background-position:${(i % 11) * 10}% ${(Math.floor(i / 11) * 100) / 20}%"></i>`
 }
 function cards() {
   return (
@@ -210,7 +226,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><select id="bonusFilter" aria-label="Crown field"><option value="">All fields</option><option value="drive">Speed</option><option value="mend">Repair</option><option value="focus">Range</option><option value="guard">Armor</option></select><select id="watchFilter" aria-label="Watchpost range"><option value="">All sensors</option><option value="1">Long · 40 m+</option><option value="2">Short · under 40 m</option></select><input type="search" aria-label="Search maps"  id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span><span style="color:#66f8e8">▥ Rearm</span><span style="color:#ffcf76">♛ Crown</span><span style="color:#96c7ff">A ↔ B Gates</span><span style="color:#57ffe1">◎ Watchpost</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div><div class="fieldTag" style="color:${m.crown.color}">${m.crown.bonus} · ${m.crown.radius} m</div><span class="gateTag">${m.gates[0].name} · ${Math.round(dist(...m.gates))} m</span><span class="postTag">◎ ${m.posts[0].name} · ${m.posts[0].range} m</span></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -220,6 +236,9 @@ function mapPicker() {
     for (const b of panel.querySelectorAll('[data-map]')) {
       const m = maps[+b.dataset.map]
       b.hidden =
+        ($('watchFilter').value==='1'&&m.posts[0].range<40)||
+        ($('watchFilter').value==='2'&&m.posts[0].range>=40)||
+        ($('bonusFilter').value&&m.crown.type!==$('bonusFilter').value)||
         ($('biome').value !== 'All' && m.biome !== $('biome').value) ||
         !(
           m.name +
@@ -234,7 +253,7 @@ function mapPicker() {
           ' ' +
           m.vents[0].name +
           ' ' +
-          m.sky.name+' '+m.cover[0].name+' '+m.signals[0].name
+          m.sky.name+' '+m.cover[0].name+' '+m.signals[0].name+' '+m.pads[0].name+' '+m.crown.name+' '+m.crown.bonus+' '+m.gates[0].name+' '+m.posts[0].name
         )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
@@ -242,7 +261,7 @@ function mapPicker() {
     }
     $('total').textContent = n ? n + ' / 16 maps' : 'No maps found'
   }
-  $('biome').onchange = $('lookup').oninput = filterMaps
+  $('watchFilter').onchange=$('bonusFilter').onchange=$('biome').onchange = $('lookup').oninput = filterMaps
   filterMaps()
   for (const b of panel.querySelectorAll('[data-map]')) {
     const m = maps[+b.dataset.map]
@@ -282,11 +301,16 @@ function setup() {
       `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span><span class="laneLabel">${theatre.sky.name} · +35% airspeed</span><span class="coverLabel">${theatre.cover[0].name} · −15% ground damage</span></div><b>Change map ${svg('right')}</b></button></div>
  <button id="briefing"><b>${protocols[choice].name}</b><span>${protocols[choice].detail}</span><strong>Mission briefing ↗</strong></button>
  <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>3</b> relays</div></div>
+ <div class="victoryDeck" role="group" aria-label="Victory rules">${[
+  ['nexus','Nexus','Destroy the rival core','M3 6l9-4 9 4v7l-9 9-9-9zM8 10l4 4 4-4'],
+  ['control','Control','Hold two relays · 90 s','M2 12l5-5 5 5-5 5zM12 12l5-5 5 5-5 5z'],
+  ['crown','Crown','Hold the center · 60 s','M3 6l5 5 4-7 4 7 5-5-2 12H5zM5 21h14']
+ ].map(([id,n,hint,path])=>`<button data-rule="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${path}"/></svg><span><b>${n}</b><small>${hint}</small></span></button>`).join('')}</div>
  <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
    .map((v) => `<option value="${v.id}">${v.name}</option>`)
    .join('')}</select></label>
- <label>Victory<select id="mode"><option value="nexus">Nexus</option><option value="control">Control</option></select></label>
+ 
  <label>Difficulty<select id="level"><option>Recruit</option><option>Veteran</option><option>Brutal</option></select></label>
  <button class="primary" id="deploy">Deploy ${svg('next')}</button></div><small id="goal"></small>`,
   )
@@ -296,15 +320,14 @@ function setup() {
   $('changeMap').onclick = mapPicker
   $('tour').onclick = () => openViewer(books[choice].core, setup)
   pick(setup)
-  $('mode').value = mode
-  $('mode').onchange = () => {
-    mode = $('mode').value
-    $('goal').textContent =
-      mode === 'nexus'
-        ? 'Destroy the enemy Nexus • Marked roads grant +28% ground speed'
-        : 'Hold a majority of relays for 90 seconds total or destroy the enemy Nexus'
+  function rule(id){
+    mode=id
+    for(const b of panel.querySelectorAll('[data-rule]'))b.setAttribute('aria-pressed',b.dataset.rule===id)
+    $('goal').textContent=mode==='crown'?theatre.crown.name+' · '+theatre.crown.bonus+' within '+theatre.crown.radius+' m. Only uncontested ground occupation scores. Destroying the Nexus also wins.':
+      mode==='nexus'?'Destroy the enemy Nexus • Marked roads grant +28% ground speed':'Hold a majority of relays for 90 seconds total or destroy the enemy Nexus'
   }
-  $('mode').onchange()
+  for(const b of panel.querySelectorAll('[data-rule]'))b.onclick=()=>rule(b.dataset.rule)
+  rule(mode)
   $('enemy').value = enemy
   $('level').selectedIndex = level
   $('level').onchange = (e) => (level = e.target.selectedIndex)
@@ -373,7 +396,7 @@ function directory(filter = 'All') {
   dashboard(
     'Base directory',
     `<div class="modelBar">${['All', 'Damaged', 'Building', 'Defense'].map((v) => `<button data-filter="${v}" class="${filter === v ? 'on' : ''}">${v}</button>`).join('')}</div>
- <section class="network">${list.map((u) => `<button data-structure="${u.id}">${u.d.i === 20 ? svg('home') : thumb(u.d)}<div><b>${u.d.name}</b><small>${u.d.role} ${u.site ? ' · Building' : u.fortified ? ' · Fortified' : ''}</small><i style="--fill:${(100 * u.hp) / u.d.hp}%"></i></div><strong>${Math.ceil((u.hp / u.d.hp) * 100)}% ↗</strong></button>`).join('') || '<p>No matching structures</p>'}</section><p>Choose a structure to center the camera and open its controls.</p>`,
+ <section class="network">${list.map((u) => `<button data-structure="${u.id}">${thumb(u.d)}<div><b>${u.d.name}</b><small>${u.d.role} ${u.site ? ' · Building' : u.fortified ? ' · Fortified' : ''}</small><i style="--fill:${(100 * u.hp) / u.d.hp}%"></i></div><strong>${Math.ceil((u.hp / u.d.hp) * 100)}% ↗</strong></button>`).join('') || '<p>No matching structures</p>'}</section><p>Choose a structure to center the camera and open its controls.</p>`,
   )
   for (const b of panel.querySelectorAll('[data-filter]'))
     b.onclick = () => directory(b.dataset.filter)
@@ -416,7 +439,7 @@ function compareAssets(d,back){
       const f=factions[a.f]
       return `<section class="compareCard" style="--accent:${f.color}">
         <small>${f.name}</small><h3>${a.name}</h3>
-        ${a.i===20&&a.b?'<div class="coreSwatch">'+f.style+'</div>':thumb(a)}
+        ${thumb(a)}
         ${fields.map(([label,read,suffix='',low])=>{
           const v=read(a),values=peers.map(read),best=(low?Math.min:Math.max)(...values)
           return `<div class="compareStat"><span>${label}</span><b class="${v===best&&Math.min(...values)!==Math.max(...values)?'leads':''}">${v?+v.toFixed(2)+suffix:'—'}</b></div>`
@@ -428,8 +451,10 @@ function compareAssets(d,back){
 function briefing(){
   const m=maps[mapId],p=m.signals[0],f=factions[choice],ability=protocols[choice]
   show('Mission briefing',`<div class="missionGrid" style="--accent:${f.color}"><canvas id="briefChart"></canvas>
-    <section><small>${m.biome} / ${mode==='control'?'Relay control':'Nexus destruction'}</small>
+    <section><small>${m.biome} / ${mode==='control'?'Relay control':mode==='crown'?'Crown · 60 s':'Nexus destruction'}</small>
     <h3>${m.name}</h3><p>${m.hint}</p>
+    <div class="briefItem" style="border-color:${m.crown.color}"><b style="color:${m.crown.color}">${m.crown.name} · ${m.crown.bonus}</b><p>Occupy the 8 m center ring to power a ${m.crown.radius} m field for your ground units. ${mode==='crown'?'Score 60 seconds in total to win.':''}</p></div>
+    <div class="briefItem padBrief"><b>${m.pads[0].name} · 2 rearm pads</b><p>Follow the service road and hold the cyan ring for 3 uncontested seconds. Armed ground units gain 25% faster fire for 20 seconds.</p></div>
     <div class="briefItem"><b>${p.name} · 2 uplinks</b><p>${p.tip} Hold an uplink for four seconds with an uncontested ground unit to accelerate command recharge.</p></div>
     <div class="briefItem"><b>${f.name} / ${ability.name}</b><p>${ability.detail} Lasts ${ability.duration} seconds.</p></div>
     <div class="briefItem"><b>${m.route.name}</b><p>${m.route.tip} Ground units on marked roads gain 28% speed.</p></div>
@@ -473,11 +498,58 @@ function signalStatus(p){
   return 'Neutral uplink'
 }
 
+function circuitPlanner(list,bay=null){
+  const points=bay?.deployLoop?.map(o=>({...o}))||[]
+  dashboard(bay?'Deployment patrol':'Patrol route',`${bay?'<p>'+bay.d.name+' #'+bay.id+' · Applies to future units in place of the rally route.</p>':''}<p>Tap the map to place 2–6 patrol points. The squad engages enemies along the way and repeats the loop.</p>
+   <div class="routeMap"><canvas id="routeChart" aria-label="Patrol map"></canvas>
+   <div><div class="logTitle">Waypoints</div><div id="routePoints"></div><button id="undoPoint">Undo last</button></div></div>
+   <div class="commands"><button id="routeBack">${bay?'Manage':'Tactics'}</button>${bay?'<button id="removeLoop">Use rally</button>':''}<button class="primary" id="routeIssue">${bay?'Save patrol':'Start patrol'}</button></div>`)
+  const chart=$('routeChart')
+  function draw(){
+    preview(chart,game.map)
+    const ctx=chart.getContext('2d')
+    ctx.setTransform(chart.width/180,0,0,chart.width/180,0,0)
+    for(const u of list){ctx.fillStyle='#ffdb4e';ctx.fillRect(u.x-2,u.z-2,4,4)}
+    ctx.beginPath()
+    for(const p of points)ctx.lineTo(p.x,p.z)
+    ctx.closePath()
+    ctx.lineWidth=3.5;ctx.strokeStyle='#041622';ctx.stroke()
+    ctx.lineWidth=1.7;ctx.strokeStyle='#65f7ff';ctx.stroke()
+    points.forEach((p,i)=>{
+      ctx.fillStyle='#05222b';ctx.beginPath();ctx.arc(p.x,p.z,7,0,2*Math.PI);ctx.fill();ctx.stroke()
+      ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(i+1,p.x,p.z+3)
+    })
+    $('routePoints').innerHTML=points.map((p,i)=>`<div><b>${i+1}</b> ${p.x}, ${p.z}</div>`).join('')||'<small>Select a starting point</small>'
+    $('routeIssue').disabled=points.length<2
+    $('undoPoint').disabled=!points.length
+  }
+  chart.onclick=e=>{
+    if(points.length===6)return
+    const r=chart.getBoundingClientRect()
+    points.push({x:clamp(Math.round(180*(e.clientX-r.left)/r.width),2,178),z:clamp(Math.round(180*(e.clientY-r.top)/r.height),2,178)})
+    draw()
+  }
+  $('undoPoint').onclick=()=>{points.pop();draw()}
+  $('routeBack').onclick=bay?()=>manage(bay):tacticalBoard
+  if(bay)$('removeLoop').onclick=()=>{deployLoop(game,bay,[]);manage(bay)}
+  $('routeIssue').onclick=()=>{
+    if(bay){if(deployLoop(game,bay,points))manage(bay);return}
+    if(game.circuit(list,points)){panel.close();choose(list);notice('Patrol · '+points.length+' points')}
+  }
+  draw()
+}
 function tacticalBoard(){
  const list=selection.filter(u=>!u.d.b&&u.hp>0),s=game.teams[0],ground=list.filter(u=>!u.d.air&&u.d.dmg),workers=list.filter(u=>u.d.gun==='build')
  const form=s.formation||'Grid'
+ const escorts=list.filter(u=>!u.d.air)
+ const leaders=s.army.filter(u=>!u.d.air&&!u.d.b&&u.hp>0&&!u.orders.some(o=>o.escort)&&escorts.some(v=>v!==u))
+ leaders.sort((a,b)=>Number(list.includes(a))-Number(list.includes(b)))
  dashboard('Ground tactics',`<p>${list.length} selected · ${ground.length} ground combat units · ${workers.length} engineers</p>
  <section class="tacticsGrid">${['Grid','Line','Column'].map((n,i)=>`<button data-formation="${n}" class="${form===n?'on':''}"><span class="formationDiagram shape${i}">${'<i></i>'.repeat(6)}</span><b>${n}</b><small>${['Compact advance','Wide firing front','Narrow passage'][i]}</small></button>`).join('')}</section>
+ <div class="tacticalRoutes">
+ <button id="routePlan">Plot patrol route ↗</button>
+ ${leaders.length?`<select id="leaderSelect" aria-label="Ground leader">${leaders.map(u=>`<option value="${u.id}">${u.d.name} #${u.id}</option>`).join('')}</select><button id="guardGround">Guard</button>`:''}
+ </div>
  <div class="wingRow"><span><b>Brace</b><small>Hold position with 20% less incoming damage. Movement orders release the stance.</small></span><button id="brace" ${ground.length?'':'disabled'}>${ground.length&&ground.every(v=>v.braced)?'Release':'Brace'}</button></div>
  <div class="wingRow"><span><b>Salvage sweep</b><small>Engineers seek visible wrecks within 75 m and recover metal. A movement order or Stop cancels it.</small></span><button id="sweep" ${workers.length?'':'disabled'}>Sweep</button></div>
  <div class="wingRow"><span><b>Target priority</b><small>Applies to armed units. Direct attack orders take precedence.</small></span>
@@ -485,6 +557,12 @@ function tacticalBoard(){
  <div class="wingRow"><span><b>Auto-retreat</b><small>Fall back to repairs at 30% health. Rearms above 65%.</small></span><button id="fallback">${list.every(u=>u.fallback)?'Enabled':'Enable'}</button></div>
  ${list.some(u=>['repair','build'].includes(u.d.gun))?`<div class="wingRow"><span><b>Field service</b><small>Repair units seek damaged allies within 55 m. Move or Stop ends the assignment.</small></span><button id="service">${list.filter(v=>['repair','build'].includes(v.d.gun)).every(v=>v.service)?'End service':'Start service'}</button></div>`:''}
  <small>Green cover sites reduce incoming ground-unit damage by another 15%.</small>`)
+ $('routePlan').onclick=()=>circuitPlanner(list)
+ if($('guardGround'))$('guardGround').onclick=()=>{
+   const leader=leaders.find(u=>u.id===+$('leaderSelect').value)
+   const n=game.guard(escorts,leader)
+   if(n){panel.close();choose(escorts.filter(u=>u!==leader));notice(n+' guarding '+leader.d.name)}
+ }
  const armed=list.filter(u=>u.d.dmg)
  $('focusMode').value=armed.length&&armed.every(v=>v.priority===armed[0].priority)?armed[0].priority:-1
  $('focusMode').onchange=()=>{game.mobilePolicy(armed,'focus',+$('focusMode').value);hud()}
@@ -501,17 +579,228 @@ function tacticalBoard(){
  $('brace').onclick=()=>{game.brace(ground,!ground.every(v=>v.braced));panel.close();hud();notice(ground.every(v=>v.braced)?'Braced in position':'Brace released')}
  $('sweep').onclick=()=>{game.salvage(workers);panel.close();choose(workers);notice('Salvage sweep active')}
 }
+function gateBoard(){
+ const [a,b]=game.map.gates,s=game.teams[0]
+ const ground=selection.filter(u=>u.hp>0&&!u.d.b&&!u.d.air&&!u.t)
+ const plans=[0,1].map(i=>jumpPlan(game,0,i,ground))
+ dashboard(a.name,`<section class="transit"><canvas id="jumpMap"></canvas><div><small>TRANSIT GATES  /  ${game.map.name}</small>
+ <h3>${ground.length} ground units selected</h3><p>Move up to five into an 8 m ring, then jump to the opposite gate.</p>
+ <b>80 E each · 35 s cooldown</b><p>Enemy troops block departure. Crowded exits prevent transit.</p></div></section>
+ ${[a,b].map((p,i)=>{
+  const q=plans[i],label=i?'B':'A'
+  return `<section class="manifest"><div class="logTitle">Gate ${label} <small>${p.x}, ${p.z} · ${q.units.length} in range</small></div>
+   <div class="gateActions"><button data-look="${i}">View ${label}</button><button data-march="${i}" ${ground.length?'':'disabled'}>Send ${Math.min(5,ground.length)}</button>
+   <button data-jump="${i}" ${q.error?'disabled':''}>Jump to ${i?'A':'B'} · ${q.cost} E</button></div>
+   <small>${q.error||q.units.map(u=>u.d.name+' #'+u.id).join(' · ')}</small></section>`
+ }).join('')}
+ <div class="commands"><button id="backSites">Sites</button><button id="gateForces">Select forces</button><b>${Math.floor(s.e)} E</b></div>`)
+ preview($('jumpMap'),game.map)
+ const ctx=$('jumpMap').getContext('2d')
+ ctx.setTransform(ctx.canvas.width/180,0,0,ctx.canvas.height/180,0,0)
+ ctx.strokeStyle='#cdeaff';ctx.lineWidth=1.5;ctx.setLineDash([4,4])
+ ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.stroke()
+ ctx.setLineDash([])
+ for(const u of ground){ctx.fillStyle='#ffdd64';ctx.fillRect(u.x-1.6,u.z-1.6,3.2,3.2)}
+ const focus=p=>{panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z)}
+ for(const p of [a,b]){
+  const i=p.i
+  ctx.fillStyle='#092743';ctx.beginPath();ctx.arc(p.x,p.z,8,0,Math.PI*2);ctx.fill();ctx.stroke()
+  ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(i?'B':'A',p.x,p.z+3)
+  panel.querySelector('[data-look="'+i+'"]').onclick=()=>focus(p)
+  panel.querySelector('[data-march="'+i+'"]').onclick=()=>{
+    const team=ground.slice().sort((u,v)=>dist(u,p)-dist(v,p)).slice(0,5)
+    game.order(team,p);focus(p);choose(team);notice('Open Sites → Transit gates on arrival')
+  }
+  panel.querySelector('[data-jump="'+i+'"]').onclick=()=>{
+    const moved=jump(game,0,i,ground)
+    if(!moved)return gateBoard()
+    focus(plans[i].exit);choose(moved);notice('Gate transit · '+moved.length+' arrived')
+  }
+ }
+ $('backSites').onclick=objectiveBoard
+ $('gateForces').onclick=()=>forceBoard('Ground')
+}
+function hangar(id,confirm=false,message=''){
+ const s=game.teams[0],list=game.all.filter(u=>!u.t&&u.hp>0&&!u.d.b)
+ const u=list.find(v=>v.id===id)||list[0]
+ if(!u)return forceBoard()
+ const q=quote(game,u),[name,detail]=refits[s.f]
+ const reason=!q.near?'Outside service radius':s.m<q.cost||s.e<q.energy?'Low resources':''
+ dashboard('Nexus workshop',`<section class="workDetail" style="--ink:${factions[s.f].color}">
+ <small>${factions[s.f].name} / ${Math.floor(s.m)} M · ${Math.floor(s.e)} E</small>
+ <select id="serviceUnit" aria-label="Select a unit">${list.map(v=>`<option value="${v.id}">${v.d.name} #${v.id} · ${v.d.role}</option>`).join('')}</select>
+ <div class="workPortrait">${thumb(u.d)}<div><b>${u.d.name} · Rank ${u.rank}</b>
+ <progress value="${u.hp}" max="${u.d.hp}"></progress>
+ <small>${Math.ceil(u.hp)} / ${u.d.hp} HP · ${u.victories} kills</small><p>${u.d.trait}</p></div></div>
+ <div class="workStatus">${q.near?'In service range':'Outside range'} · ${Math.ceil(dist(u,s.core))} m from Nexus / 24 m</div></section>
+ <section class="manifest"><div class="logTitle">${name}<small>${u.refit?'ACTIVE':q.cost+' M · '+q.energy+' E'}</small></div>
+ <p>${detail}</p><button class="buyKit" id="refit" ${u.refit||reason?'disabled':''}>${u.refit?'Installed':reason||'Install permanent refit'}</button></section>
+ <div class="commands"><button id="backFleet">Forces</button><button id="locateUnit">${q.near?'Locate unit':'Return to Nexus'}</button>
+ <button id="scrapUnit" ${!q.near||s.m+q.metal>s.cap?'disabled':''}>${s.m+q.metal>s.cap?'Storage full':confirm?'Confirm removal':'Recycle · +'+q.metal+' M'}</button></div>
+ <p role="status">${confirm?'Permanently remove '+u.d.name+' #'+u.id+' for '+q.metal+' metal? Select Confirm removal to proceed.':message||'Recycling returns up to 40% of the hull cost based on remaining health.'}</p>`)
+ $('serviceUnit').value=u.id
+ $('serviceUnit').onchange=e=>hangar(+e.target.value)
+ $('backFleet').onclick=()=>forceBoard()
+ $('locateUnit').onclick=()=>{
+    panel.close()
+    if(!q.near)game.order([u],{x:s.core.x+8,z:s.core.z-8})
+    choose([u]);view.moveto(u.x,u.z)
+ }
+ $('refit').onclick=()=>{if(refit(game,u)){hud();hangar(u.id,false,name+' installed.')}}
+ $('scrapUnit').onclick=()=>{
+   if(!confirm)return hangar(u.id,true)
+   if(scrapUnit(game,u)){
+     choose(selection.filter(v=>v!==u))
+     hangar(null,false,u.d.name+' recycled · +'+q.metal+' metal')
+   }
+ }
+}
+function dispatchBoard(id,message=''){
+ const bays=game.all.filter(u=>!u.t&&factory(u)&&!u.site&&u.hp>0)
+ const u=bays.find(v=>v.id===id)||bays.find(v=>v.queue.length)||bays[0]
+ if(!u)return network()
+ const others=bays.filter(v=>v!==u&&v.d.i===u.d.i&&!v.hold&&v.queue.length<12)
+ const eta=v=>Math.ceil(game.finishTime(v))+' s'
+ dashboard('Transfer production',`<section class="manifest">
+ <label>From<select id="sourceBay">${bays.map(v=>`<option value="${v.id}">${v.d.name} #${v.id} · ${v.queue.length}/12 · ${v.hold?'Paused':eta(v)}</option>`).join('')}</select></label>
+ <label>To<select id="destBay" ${others.length?'':'disabled'}>${others.map(v=>`<option value="${v.id}">${v.d.name} #${v.id} · ${v.queue.length}/12 · ${eta(v)}</option>`).join('')||'<option>No compatible bay</option>'}</select></label>
+ <small>Queue time assumes full funding. A transfer keeps completed work and uses the destination’s orders.</small></section>
+ <p role="status">${message||(!others.length?'Build or resume a second factory of this type with an open slot.':'Move one job to the end of the destination queue.')}</p>
+ <div class="dispatchList">${u.queue.map((j,i)=>`<div class="fundRow">${thumb(j.d)}<span><b>${j.d.name} · ${Math.floor(j.p*100)}%</b><progress value="${j.p}" max="1"></progress></span><button data-transfer="${i}" ${others.length?'':'disabled'}>Transfer</button></div>`).join('')||'<p>This factory has no orders.</p>'}</div>
+ <button id="goNetwork">Factories</button>`)
+ $('sourceBay').value=u.id
+ $('sourceBay').onchange=e=>dispatchBoard(+e.target.value)
+ $('goNetwork').onclick=network
+ for(const b of panel.querySelectorAll('[data-transfer]'))b.onclick=()=>{
+   const i=+b.dataset.transfer,dest=others.find(v=>v.id===+$('destBay').value),job=u.queue[i]
+   if(transfer(game,u,i,dest)){hud();dispatchBoard(u.id,job.d.name+' moved to #'+dest.id+' with '+Math.round(job.p*100)+'% complete.')}
+ }
+}
+
+function reconBoard(point=view,feedback=''){
+  const s=game.teams[0],list=tracks(game),posts=game.posts,clock=game.clock
+  const ground=selection.filter(u=>u.hp>0&&!u.t&&!u.d.b&&!u.d.air)
+  const lead=ground[0],probe=s.beacon
+  const wait=at=>Math.max(0,Math.ceil((at||0)-clock))
+  const cost=(at,e,label)=>wait(at)?wait(at)+'s cooldown':label+' · '+e+' E'
+  const flag=p=>p.contested?'Contested':p.owner===null?(p.progress?Math.round(p.progress*25)+'%':'Neutral'):
+    (p.owner?'Hostile':'Online')+(p.claim===null?' · '+wait(p.until)+'s':'')
+  const aim={x:clamp(Math.round(point.x),2,178),z:clamp(Math.round(point.z),2,178)}
+  const focus=p=>{panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z);hud()}
+  dashboard('Reconnaissance',`
+  <div class="radarLine"><b>${game.map.name}</b><span>${ground.length} ground units selected</span><strong>${Math.floor(s.e)} E</strong></div>
+  <div class="radarGrid">
+    <section><canvas id="radar" width="720" height="720" aria-label="Tap to aim a 32 metre scan"></canvas>
+    <div class="radarLine"><small>Tap to aim · 32 m radius</small><b id="aimCoords"></b></div>
+    <div class="radarActions"><button id="remote" ${wait(s.scanAt)||s.e<300?'disabled':''}>${cost(s.scanAt,300,'Scan')}</button><button id="seeAim">View ↗</button></div>
+    <div class="radarFeedback" role="status">${feedback||'Red outlines the enemy base. Amber squares are past sightings.'}</div></section>
+    <section><div class="radarLine"><b>Watchposts</b><small>${posts.filter(p=>p.owner===0).length} / 2 online</small></div>
+    <p>Hold the ring with ground units for 4 s. Vision lasts 15 s after leaving. Enemies cut the feed.</p>
+    ${posts.map((p,i)=>`<div class="postRow"><button data-watch="${i}"><b>${p.name} ${i+1} ↗</b><small>${p.range} m · ${flag(p)}</small></button><button data-send="${i}" ${lead?'':'disabled'}>Send ${Math.min(5,ground.length)||''}</button></div>`).join('')}
+    <div class="radarLine"><b>Sensor probe</b><small>${probe?wait(probe.until)+'s active':lead?lead.d.name+' #'+lead.id:'Select a ground unit'}</small></div>
+    <p>Plant at the lead unit for 45 s of vision within ${s.f===2?34:26} m. Burn the probe to silence enemy units within 12 m for 5 s.</p>
+    <div class="radarActions">${probe?`<button id="burnProbe">Trigger EMP</button><button id="findProbe">View probe ↗</button>`:`<button id="dropProbe" ${!lead||s.e<160||wait(s.probeAt)?'disabled':''}>${cost(s.probeAt,160,'Deploy')}</button><button id="pickScout">Forces ↗</button>`}</div>
+    </section>
+  </div>
+  <div class="radarLine"><b>Contacts · ${list.length}</b><span>Mark for +20% damage for 12 s</span></div>
+  <div class="trackList">${list.map((p,i)=>`<div class="postRow"><button data-track="${i}"><b>${p.d.name} #${p.id} ↗</b><small>${p.unit?'Live · '+Math.ceil(p.unit.hp)+' HP':'Last seen '+Math.ceil(clock-p.time)+'s ago'} · ${Math.round(p.x)}, ${Math.round(p.z)}</small></button>
+  <button data-mark="${i}" ${!p.unit||wait(s.markAt)||s.e<200?'disabled':''}>${!p.unit?'Signal lost':p.unit.marked>clock?'Marked · '+wait(p.unit.marked)+'s':cost(s.markAt,200,'Mark')}</button></div>`).join('')||'<p>No contacts. Aim at the enemy base and scan to reveal targets.</p>'}</div>`)
+  panel.classList.add('reconPanel')
+  const canvas=$('radar'),c=canvas.getContext('2d')
+  function draw(){
+    c.setTransform(4,0,0,4,0,0)
+    c.drawImage(chart(game.map),0,0,180,180)
+    c.fillStyle='#04122495';c.fillRect(0,0,180,180)
+    c.lineWidth=.38;c.strokeStyle='#e4ffff40'
+    for(let i=0;i<180;i+=30)for(let j=0;j<180;j+=30)c.strokeRect(i,j,30,30)
+    for(const p of sensors(game,0)){
+      c.fillStyle='#59e9ff42';c.beginPath();c.arc(p.x,p.z,p.range,0,Math.PI*2);c.fill()
+    }
+    for(const u of s.army){c.fillStyle=ground.includes(u)?'#ffffff':'#ffcb55';c.fillRect(u.x-1.1,u.z-1.1,2.2,2.2)}
+    for(const p of list){
+      c.fillStyle='#ff5c4b';c.strokeStyle='#ffca83';c.lineWidth=.8
+      if(p.unit)c.fillRect(p.x-1.5,p.z-1.5,3,3)
+      else c.strokeRect(p.x-1.5,p.z-1.5,3,3)
+    }
+    for(const [x,z,color] of [[32,148,'#ffcd44'],[148,32,'#ff6952']]){
+      c.strokeStyle=color;c.lineWidth=1.15;c.strokeRect(x-4,z-4,8,8)
+    }
+    paintPosts(c,posts)
+    if(probe)paintPosts(c,[probe])
+    c.strokeStyle='#bafaff';c.lineWidth=1;c.beginPath();c.arc(aim.x,aim.z,32,0,Math.PI*2);c.stroke()
+    c.fillStyle='white';c.fillRect(aim.x-4,aim.z-.35,8,.7);c.fillRect(aim.x-.35,aim.z-4,.7,8)
+    $('aimCoords').textContent=aim.x+' / '+aim.z
+  }
+  draw()
+  canvas.onclick=e=>{
+    const r=canvas.getBoundingClientRect()
+    aim.x=clamp(Math.round((e.clientX-r.left)*180/r.width),2,178)
+    aim.z=clamp(Math.round((e.clientY-r.top)*180/r.height),2,178)
+    draw()
+  }
+  $('remote').onclick=()=>{if(game.scan(0,aim))reconBoard(aim,'Scan active for 12 s. Check Contacts below.')}
+  $('seeAim').onclick=()=>focus(aim)
+  if(probe){
+    $('burnProbe').onclick=()=>{if(discharge(game,0)){focus(probe);notice('EMP discharged · 12 m radius')}}
+    $('findProbe').onclick=()=>focus(probe)
+  }else{
+    $('dropProbe').onclick=()=>{if(deploy(game,0,lead))reconBoard(lead,'Probe deployed at '+lead.d.name+' #'+lead.id)}
+    $('pickScout').onclick=()=>forceBoard('Ground')
+  }
+  for(const b of panel.querySelectorAll('[data-watch]'))b.onclick=()=>focus(posts[b.dataset.watch])
+  for(const b of panel.querySelectorAll('[data-send]'))b.onclick=()=>{
+    const p=posts[b.dataset.send],squad=ground.sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,5)
+    game.order(squad,p);choose(squad);focus(p);notice('Squad en route to '+p.name)
+  }
+  for(const b of panel.querySelectorAll('[data-track]'))b.onclick=()=>focus(list[b.dataset.track])
+  for(const b of panel.querySelectorAll('[data-mark]'))b.onclick=()=>{
+    const p=list[b.dataset.mark]
+    if(designate(game,0,p.unit))reconBoard(p,p.d.name+' marked. Damage increased for 12 s.')
+  }
+}
+
+
 function objectiveBoard(){
- const m=game.map
+ const m=game.map,hub=m.crown,center=game.relays[0]
+ const ground=selection.filter(v=>!v.d.b&&!v.d.air&&v.hp>0)
+ const state=center.contested?'Contested':holder(game)===0?'Friendly field':holder(game)===1?'Enemy field':center.owner===null?'Neutral':'Unoccupied'
  const rows=[
+  ...game.pads.map((p,i)=>({p,name:p.name+' '+(i+1),sub:p.contested?'Contested':p.loading?'Rearming · '+Math.floor(p.loading*100)+'%':'Rearm · +25% fire rate for 20 s',color:'#65efdb'})),
   ...game.signals.map((p,i)=>({p,name:p.name+' '+(i+1),sub:signalStatus(p),color:'#ffa1f0'})),
-  ...game.relays.map((p,i)=>({p,name:'Relay '+(i+1),sub:p.owner===null?'Neutral':p.owner===0?'Friendly':'Hostile',color:p.owner===0?'#ffcf71':p.owner===1?'#ff8476':'#c6d5db'})),
+  ...game.relays.map((p,i)=>({p,name:i?'Relay '+(i+1):hub.name,sub:p.contested?'Contested':p.owner===null?'Neutral':p.owner===0?'Friendly':'Hostile',color:p.owner===0?'#ffcf71':p.owner===1?'#ff8476':'#c6d5db'})),
   ...m.cover.map((p,i)=>({p,name:p.name+' '+(i+1),sub:'Ground cover · −15% damage',color:'#92ecac'})),
   ...game.stations.map((p,i)=>({p,name:p.landmark+' '+(i+1),sub:p.type+' station',color:'#cfa8ff'})),
   ...m.vents.map((p,i)=>({p,name:p.name+' '+(i+1),sub:'+'+p.output+' E/s',color:'#ffb86b'}))
  ]
- dashboard('Battlefield objectives',`<div class="airChart"><canvas id="objectiveChart"></canvas><div><h3>${m.name}</h3><p>${game.teams[0].owned}/3 relays controlled</p><small>Choose a site to center the map.</small></div></div><div class="objectiveList">${rows.map((r,i)=>`<button data-site="${i}"><i style="background:${r.color}"></i><span><b>${r.name}</b><small>${r.sub}</small></span><strong>${r.p.x}, ${r.p.z} ↗</strong></button>`).join('')}</div>`)
+ dashboard('Battlefield objectives',`<div class="crownBrief" style="--hub:${hub.color}"><canvas id="objectiveChart"></canvas><div><small>${m.name} / ${state}</small>
+ <h3>${hub.name}</h3><b>${hub.bonus} · ${hub.radius} m</b>
+ <p>Capture in 6 s. Keep ground units inside the 8 m ring to power the field.</p>
+ <div class="crownMeter"><i style="width:${100*Math.abs(center.influence)}%;background:${center.influence<0?'#f76f66':'#ffd473'}"></i></div>
+ <small>${Math.floor(100*Math.abs(center.influence))}% control · ${game.teams[0].owned}/3 relays</small></div></div>
+ <div class="commands"><button id="focusCenter">Center camera</button><button id="sendCenter" ${ground.length?'':'disabled'}>Send ground squad · ${ground.length}</button></div>
+ <button class="jumpLink reconLink" id="goRecon"><span>◎ Reconnaissance · ${tracks(game).length} contacts</span><strong>${game.posts.filter(p=>p.owner===0).length}/2 online ↗</strong></button>
+ <button class="jumpLink" id="goGates" ><span>Transit gates · ${m.gates[0].name}</span><strong>A ↔ B &nbsp; ${Math.round(dist(...m.gates))} m</strong></button>
+ <div class="flightTabs" id="siteFilter">${['All','Relays','Supply','Support'].map(x=>`<button data-sites="${x}">${x}</button>`).join('')}</div>
+ <div class="objectiveList">${rows.map((r,i)=>`<button data-site="${i}"><i style="background:${r.color}"></i><span><b>${r.name}</b><small>${r.sub}</small></span><strong>${r.p.x}, ${r.p.z} ↗</strong></button>`).join('')}</div>`)
+ $('goRecon').onclick=()=>reconBoard()
+ $('goGates').onclick=gateBoard
  preview($('objectiveChart'),m)
+ const focus=()=>{panel.close();$('play').classList.remove('enlarged');view.moveto(center.x,center.z)}
+ $('focusCenter').onclick=focus
+ $('sendCenter').onclick=()=>{
+   const ordered=[...ground].sort((a,b)=>dist(a,center)-dist(b,center))
+   game.order(ordered.slice(0,5),center)
+   if(ordered.length>5)game.order(ordered.slice(5),center,null,false,true)
+   focus();choose(ground);notice('Ground squad dispatched to '+hub.name)
+ }
+ const sections={All:()=>true,Relays:p=>game.relays.includes(p)||game.signals.includes(p),
+    Supply:p=>game.pads.includes(p)||m.vents.includes(p),Support:p=>game.stations.includes(p)||m.cover.includes(p)}
+ for(const btn of panel.querySelectorAll('[data-sites]'))btn.onclick=()=>{
+   for(const b of panel.querySelectorAll('[data-sites]'))b.classList.toggle('active',b===btn)
+   for(const b of panel.querySelectorAll('[data-site]'))b.hidden=!sections[btn.dataset.sites](rows[+b.dataset.site].p)
+   panel.querySelector('.objectiveList').scrollTop=0
+ }
+ panel.querySelector('[data-sites]').click()
  for(const b of panel.querySelectorAll('[data-site]'))b.onclick=()=>{const p=rows[+b.dataset.site].p;panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z)}
 }
 function fundingBoard(){
@@ -522,18 +811,22 @@ function fundingBoard(){
  $('backNetwork').onclick=network
 }
 
-function forceBoard(filter = 'All') {
+function forceBoard(filter = 'All',line='',term='') {
   const team = game.teams[0],
     mobile = team.army.filter((v) => !v.d.b && v.hp > 0)
   const options = {
     All: () => true,
     Air: (v) => v.d.air,
     Ground: (v) => !v.d.air,
-    Idle: (v) => !v.orders.length,
+    Idle: (v) => !v.orders.length&&!v.braced&&!v.service&&!v.salvage,
+    Critical: v=>v.hp<=v.d.hp*.3,
+    Veterans: v=>v.rank>0,
     Damaged: (v) => v.hp < v.d.hp,
   }
-  const list = mobile.filter(options[filter])
+  const list = mobile.filter(options[filter]).sort((a,b)=>a.hp/a.d.hp-b.hp/b.d.hp)
   const status = (u) =>
+    u.braced?'Braced':u.salvage?'Salvaging':u.service?'Field service':
+    u.orders[0]?.escort&&!u.d.air?'Guard · '+u.orders[0].escort.d.name:
     u.burnUntil > game.clock
       ? 'Boost · ' + Math.ceil(u.burnUntil - game.clock) + 's'
       : u.orders[0]?.escort
@@ -547,17 +840,21 @@ function forceBoard(filter = 'All') {
               : 'Idle'
   dashboard(
     'Forces',
-    `<div class="flightTabs">${Object.entries(options)
+    `<div class="forcePulse">${[['Deployed',mobile.length],['Critical',mobile.filter(options.Critical).length],['Veterans',mobile.filter(options.Veterans).length]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    <button class="jumpLink" id="workshop" ${mobile.length?'':'disabled'}><span>Nexus workshop · ${refits[team.f][0]}</span><strong>${mobile.filter(u=>u.refit).length} refitted ↗</strong></button>
+    <div class="flightTabs">${Object.entries(options)
       .map(
         ([n, test]) =>
           `<button data-roster="${n}" class="${n === filter ? 'active' : ''}">${n} <b>${mobile.filter(test).length}</b></button>`,
       )
       .join('')}</div>
- <div class="flightList">${list.map((u) => `<button data-focus="${u.id}">${thumb(u.d)}<span><b>${u.d.name} · ${u.id}</b><small>${u.d.role} / ${status(u)}</small></span><span>${Math.ceil(u.hp)} / ${u.d.hp}<i style="--life:${(100 * u.hp) / u.d.hp}%"></i></span></button>`).join('') || '<p>No matching units. Build a Flight deck to train aircraft.</p>'}</div>
+ <div class="intelSearch"><select class="scopeSelect" id="forceLine" aria-label="Filter by factory"><option value="">All lines</option>${lines.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select><input id="forceFind"  type="search" placeholder="Find name, role or unit number" aria-label="Search deployed units"><small id="found"></small></div>
+ <div class="flightList">${list.map((u) => `<button data-focus="${u.id}">${thumb(u.d)}<span><b>${u.d.name} · ${u.id}${u.refit?' ◆':''}</b><small>${u.d.role} / ${status(u)}</small></span><span>${Math.ceil(u.hp)} / ${u.d.hp}<i style="--life:${(100 * u.hp) / u.d.hp}%"></i></span></button>`).join('') || '<p>No matching units. Build a Flight deck to train aircraft.</p>'}</div>
  <div class="commands"><button id="take" ${list.length ? '' : 'disabled'}>Select ${list.length} ${list.length === 1 ? 'unit' : 'units'}</button><button id="airOps">Flight control</button></div>`,
   )
+  $('workshop').onclick=()=>hangar(selection.find(v=>!v.d.b)?.id)
   for (const b of panel.querySelectorAll('[data-roster]'))
-    b.onclick = () => forceBoard(b.dataset.roster)
+    b.onclick = () => forceBoard(b.dataset.roster,$('forceLine').value,$('forceFind').value)
   const focus = (units) => {
     panel.close()
     choose(units)
@@ -565,7 +862,19 @@ function forceBoard(filter = 'All') {
   }
   for (const b of panel.querySelectorAll('[data-focus]'))
     b.onclick = () => focus([list.find((u) => u.id === +b.dataset.focus)])
-  $('take').onclick = () => focus(list)
+  let matching=list
+  $('forceLine').value=line
+  $('forceFind').value=term
+  $('forceLine').onchange=$('forceFind').oninput=()=>{
+    const query=$('forceFind').value.toLowerCase().trim()
+    matching=list.filter(u=>(!$('forceLine').value||u.d.line===+$('forceLine').value)&&(u.d.name+' '+u.d.role+' '+u.id).toLowerCase().includes(query))
+    for(const b of panel.querySelectorAll('[data-focus]'))b.hidden=!matching.some(u=>u.id===+b.dataset.focus)
+    $('take').disabled=!matching.length
+    $('take').textContent='Select '+matching.length+' unit'+(matching.length===1?'':'s')
+    $('found').textContent=matching.length+' / '+list.length
+  }
+  $('forceFind').oninput()
+  $('take').onclick = () => focus(matching)
   $('airOps').onclick = () => flightControl(mobile.filter((u) => u.d.air))
 }
 function flightControl(wing) {
@@ -619,17 +928,36 @@ function flightControl(wing) {
 }
 
 function manage(u) {
+  const wait=Math.ceil((u.patchUntil||0)-game.clock)
+  const repair=Math.min(Math.ceil(u.d.hp*.22),Math.ceil(u.d.hp-u.hp))
+  const canPay=game.teams[0].m>=75&&game.teams[0].e>=180
   const d = u.d,
     vent = game.map.vents.find((p) => dist(u, p) < 3)
   dashboard(
     d.name,
-    `<div class="specHead">${d.i === 20 ? svg('home') : thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
+    `<div class="specHead">${thumb(d)}<div><small>${d.role} · ${Math.ceil(u.hp)} / ${d.hp} HP</small><h3>${d.trait}</h3><p>${d.info}</p></div></div>
  <p>${vision(u)} m sight ${d.range ? ' · ' + Number(d.range.toFixed(1)) + ' m range' : ''} ${is(u, 7) ? ' · +' + (64 + (vent?.output || 0)) + ' E/s' : ''}${is(u, 8) ? ' · +' + (u.conversion ?? 0).toFixed(1) + ' M/s' : ''}</p>
+ <div class="patchRow"><div><b>Integrity · ${Math.ceil(u.hp/d.hp*100)}%</b><progress max="${d.hp}" value="${u.hp}"></progress><small>75 M · 180 E / 60 s recharge</small></div><button id="patch" ${wait>0||!repair||!canPay?'disabled':''}>${wait>0?'Ready in '+wait+' s':!repair?'Full health':!canPay?'Low resources':'Repair +'+repair+' HP'}</button></div>
  <div class="wingRow system" style="--accent:${factions[d.f].color}"><span><b>${systems[d.f][0]}</b><small>${systems[d.f][1]}</small></span><button id="link" ${u.linked ? 'disabled' : ''}>${u.linked ? 'Installed' : 'Install · 120 M / 250 E'}</button></div>
+ ${factory(u)?`<section class="logPanel"><div class="logTitle">Deployment orders <small>New units only</small></div>
+ <div class="logControls"><label>Target priority<select id="trainFocus">${priorities.map((p,i)=>`<option value="${i}">${p}</option>`).join('')}</select></label>
+ <button id="trainRetreat" aria-pressed="${!!u.dispatch?.fallback}">Auto-retreat · ${u.dispatch?.fallback?'On':'Off'}</button></div><small>Applies on deployment. Retreat triggers at 30% health.</small><button class="jumpLink" id="autoRoute"><span>Deployment patrol</span><strong>${u.deployLoop?.length?u.deployLoop.length+' stops':'Plot route'} ↗</strong></button></section>`:''}
  <div class="commands"><button id="inspect">3D view</button>${d.dmg ? '<button id="aim">Target · ' + priorities[u.priority] + '</button>' : ''}
  ${d.i === 20 ? '' : `<button id="harden" ${u.fortified ? 'disabled' : ''}>${u.fortified ? 'Fortified · 25% less damage' : 'Fortify · 100 M / 150 E'}</button><button id="retire" ${u.queue.length ? 'disabled' : ''}>${u.queue.length ? 'Empty queue to recycle' : 'Recycle'}</button>`}</div>
  <p id="feedback">${u.fortified ? 'Armor reinforcement active.' : d.i !== 20 ? 'Fortification reduces incoming damage by 25%.' : 'The Nexus must survive.'}</p>`,
   )
+  $('patch').onclick=()=>{if(game.patch(u)){hud();manage(u)}}
+  if(factory(u)){
+    $('autoRoute').onclick=()=>circuitPlanner([u],u)
+    const focus=$('trainFocus')
+    focus.value=u.dispatch?.priority??0
+    focus.onchange=()=>game.configureBay(u,+focus.value,!!u.dispatch?.fallback)
+    $('trainRetreat').onclick=()=>{
+      game.configureBay(u,+focus.value,!u.dispatch?.fallback)
+      $('trainRetreat').textContent='Auto-retreat · '+(u.dispatch.fallback?'On':'Off')
+      $('trainRetreat').setAttribute('aria-pressed',u.dispatch.fallback)
+    }
+  }
   $('link').onclick = () => {
     if (game.link(u)) {
       manage(u)
@@ -652,10 +980,11 @@ function manage(u) {
   if ($('retire')) $('retire').onclick = () => retire(u)
 }
 
+let query='',catalogScope=false,ceiling=''
 function intel() {
   const book = books[choice],
     buildings = group === 5
-  const list = buildings
+  const list = catalogScope?[...book.units,...book.buildings]:buildings
     ? book.buildings
     : book.units.filter((v) => v.line === group)
   const dps = (v) => (v.reload ? v.dmg / v.reload : 0)
@@ -664,7 +993,7 @@ function intel() {
     `<div class="factionsBar">${factions.map((f) => `<button data-f="${f.id}" style="--f:${f.color}" class="${choice === f.id ? 'on' : ''}">${f.name}</button>`).join('')}</div>
  <div class="row"><div class="tabs">${[...lines, 'Buildings'].map((v, i) => `<button class="${group === i ? 'on' : ''}" data-g="${i}">${v}</button>`).join('')}</div>
  <select id="sort" aria-label="Sort assets"><option value="catalog">Factory order</option><option value="damage">Highest DPS</option><option value="hp">Highest HP</option><option value="m">Lowest metal</option><option value="range">Longest range</option></select></div>
- <div class="intelSearch"><input id="assetSearch" type="search" placeholder="Find a unit or building in this category" aria-label="Search assets"><small id="assetCount"></small></div><div class="intelList"></div><small>Bars compare assets within this category. DPS is direct damage per second.</small>`,
+ <div class="intelSearch"><button id="fullRoster" aria-pressed="${catalogScope}">All 55</button><input id="assetSearch" type="search" placeholder="${catalogScope?'Search this faction':'Find a unit or building in this category'}" aria-label="Search assets"><small id="assetCount"></small></div><div class="rosterBudget"><b>${factions[choice].style}</b><span>${factions[choice].bonus}</span><label>Max metal <input id="metalLimit" type="number" min="0" max="99999" placeholder="Any"></label></div><div class="intelList"></div><small>Bars compare assets within the current roster. DPS is direct damage per second.</small>`,
   )
   panel.classList.add('intelligence')
   for (const el of panel.querySelectorAll('[data-f]'))
@@ -675,14 +1004,21 @@ function intel() {
     }
   for (const el of panel.querySelectorAll('[data-g]'))
     el.onclick = () => {
+      catalogScope=false;query=''
       group = +el.dataset.g
       intel()
     }
+  $('assetSearch').value=query
+  if(catalogScope)panel.querySelector('[data-g].on')?.classList.remove('on')
+  $('fullRoster').onclick=()=>{catalogScope=!catalogScope;intel()}
   $('sort').value = ranking
-  $('assetSearch').oninput=$('sort').onchange = () => {
+  $('metalLimit').value=ceiling
+  $('metalLimit').oninput=$('assetSearch').oninput=$('sort').onchange = () => {
+    ceiling=$('metalLimit').value
+    query=$('assetSearch').value
     ranking = $('sort').value
     const stat = (v, k) => (k === 'damage' ? dps(v) : v[k] || 0)
-    const sorted = list.filter(v=>(v.name+' '+v.role+' '+(v.info||v.gun)).toLowerCase().includes($('assetSearch').value.toLowerCase().trim()))
+    const sorted = list.filter(v=>(!ceiling||v.m<=+ceiling)&&(v.name+' '+v.role+' '+(v.info||v.gun)+' '+v.trait+' '+(v.b?'Buildings':lines[v.line])).toLowerCase().includes($('assetSearch').value.toLowerCase().trim()))
     $('assetCount').textContent=sorted.length+'/'+list.length
     if (ranking !== 'catalog')
       sorted.sort(
@@ -690,6 +1026,10 @@ function intel() {
           (ranking === 'm' ? 1 : -1) * (stat(a, ranking) - stat(b, ranking)),
       )
     const container = panel.querySelector('.intelList')
+    if(!sorted.length){
+      container.innerHTML='<p>No matching designs. Try raising the metal limit or clearing your search.</p>'
+      return
+    }
     container.innerHTML = sorted
       .map(
         (v) =>
@@ -715,7 +1055,7 @@ function intel() {
           v.role + ' · ' + (v.info || v.gun)
         el.querySelector('p').insertAdjacentHTML(
           'afterend',
-          '<b class="seeModel">3D view ↗</b>',
+          '<b class="seeModel">'+(v.b?'Building':lines[v.line])+' · 3D ↗</b>',
         )
         el.onclick = () => openViewer(v, intel)
         el.onkeydown = (e) => {
@@ -726,7 +1066,7 @@ function intel() {
         }
       }
     }
-    if(!sorted.length)container.innerHTML='<p>No matching assets in this category.</p>'
+    if(!sorted.length)container.innerHTML='<p>No matches. Try All 55 or change the search.</p>'
     container.scrollTop = 0
   }
   $('sort').onchange()
@@ -746,6 +1086,34 @@ $('options').innerHTML = options
 Array.from($('options').children).forEach(
   (el, i) => (el.onclick = options[i][2]),
 )
+const slot='oow3030.checkpoint.v9'
+function updateContinue(){
+  $('continueBattle')?.remove()
+  let saved
+  try{
+    const raw=localStorage.getItem(slot)
+    if(!raw)return
+    saved=restore(raw)
+  }catch{return}
+  const button=document.createElement('button')
+  button.id='continueBattle'
+  button.innerHTML=svg('next')+'Continue'+svg('right')
+  button.title=saved.game.map.name+' · '+factions[saved.game.teams[0].f].name
+  button.onclick=()=>{
+    const raw=localStorage.getItem(slot)
+    let data
+    try{data=restore(raw)}catch{show('Checkpoint unavailable','<p>This save could not be opened.</p>',true);return}
+    const g=data.game
+    show('Continue skirmish',`<div class="airChart"><canvas id="savedChart"></canvas><div><small>${factions[g.teams[0].f].name} / ${Math.floor(g.clock/60)}:${String(Math.floor(g.clock%60)).padStart(2,'0')}</small><h3>${g.map.name}</h3><p>${g.teams[0].count} units · ${g.teams[0].kills} kills</p></div></div><p>Restores your saved battle in planning mode. Select Run to advance time.</p><button class="primary" id="loadBattle">Load checkpoint</button>`,true)
+    preview($('savedChart'),g.map)
+    $('loadBattle').onclick=()=>{
+      choice=g.teams[0].f;enemy=g.teams[1].f;mode=g.mode;level=g.level;mapId=g.map.id
+      start(data)
+    }
+  }
+  $('options').prepend(button)
+}
+updateContinue()
 let noticeTime = 0,
   lastKey = '',
   pointer,
@@ -777,7 +1145,8 @@ function home() {
   view.moveto(u.x + 4, u.z - 5)
   choose([u])
 }
-async function start() {
+async function start(data) {
+  const saved=data?.game?data:null
   const button = $('deploy')
   if (button) {
     button.disabled = true
@@ -798,7 +1167,7 @@ async function start() {
     return
   }
   if (!panel.open) return
-  game = new Battle(
+  game = saved?.game??new Battle(
     choice,
     enemy < 0 ? (choice + 1 + Math.floor(Math.random() * 3)) % 4 : enemy,
     level,
@@ -806,10 +1175,10 @@ async function start() {
     mapId,
     mode,
   )
-  planning = false
+  planning = !!saved
   view.coverage = false
   $('play').classList.remove('enlarged')
-  squads = [[], [], []]
+  squads = saved?.groups??[[], [], []]
   batch = 1
   panel.close()
   $('home').hidden = true
@@ -884,13 +1253,22 @@ async function start() {
     ' Nexus</strong> ↗ &nbsp; <span id="held"></span>'
   tab = 0
   acc = 0
-  notice('Select the Assembly bay to train units')
-  home()
+  if(saved){
+    const {x,z,span}=saved.camera
+    view.span=clamp(span,19,142)
+    view.moveto(x,z)
+    choose(saved.selection.filter(u=>u.hp>0))
+    notice('Checkpoint restored · Run to resume')
+  }else{
+    notice('Select the Assembly bay to train units')
+    home()
+  }
   sound(120, 0.65, 0.1, 390)
 }
 function quit() {
   game = null
   panel.close()
+  updateContinue()
   $('home').hidden = false
   $('play').hidden = true
   view.reset()
@@ -928,10 +1306,50 @@ function budget() {
   dashboard(
     'Resource budget',
     `<section class="budget">${item('Metal', s.m, s.cap, s.mi, s.dm ?? s.mi)}${item('Energy', s.e, s.cap * 2, s.ei, s.de ?? s.ei)}</section>
+ <section class="logPanel"><div class="logTitle">Energy reserve <small id="protected"></small></div>
+ <div class="reserveSet">${['Off','Scan','Strike','Both'].map((label,i)=>`<button data-reserve="${[0,300,800,1100][i]}">${label}<b>${[0,300,800,1100][i]} E</b></button>`).join('')}</div>
+ <small>Limits factory and construction spending. Manual actions can still draw on the reserve.</small></section>
  <p>Production running at ${Math.round((s.rate ?? 1) * 100)}% · ${s.owned}/3 relays</p><p>Forecast at current demand. Hold a factory to free resources for other projects.</p><div class="commands"><button id="network">View factories →</button><button id="funding">Priorities</button></div>`,
   )
+  function refreshReserve(){
+    $('protected').textContent=Math.floor(Math.min(s.e,s.reserve))+' / '+s.reserve+' E held'
+    for(const b of panel.querySelectorAll('[data-reserve]')){
+      b.setAttribute('aria-pressed', +b.dataset.reserve===s.reserve)
+      b.onclick=()=>{game.setReserve(0,+b.dataset.reserve);refreshReserve()}
+    }
+  }
+  refreshReserve()
   $('network').onclick = network
   $('funding').onclick=fundingBoard
+}
+function reinforcements(index=0,n=3,message=''){
+  const s=game.teams[0]
+  const bays=game.all.filter(u=>!u.t&&u.hp>0&&!u.site&&factory(u)&&!u.hold)
+  const list=s.book.units.filter(d=>bays.some(u=>u.d.i===d.line))
+  const d=list.find(v=>v.i===index)||list[0]
+  if(!d)return network()
+  const active=bays.filter(u=>u.d.i===d.line)
+  const space=active.reduce((a,u)=>a+12-u.queue.length,0),amount=Math.min(n,space)
+  dashboard('Reinforcements',`<section class="logPanel">
+    <div class="logTitle">Production order <small>${active.length} active · ${space} slots</small></div>
+    <div class="orderPreview">${thumb(d)}<div><small>${lines[d.line]} / ${d.role}</small>
+    <select id="requestType" aria-label="Reinforcement type">${list.map(v=>`<option value="${v.i}">${v.name} · ${v.role}</option>`).join('')}</select>
+    <p>${amount*d.m} metal · ${amount*d.e} energy</p></div></div>
+    <div class="reserveSet">${[1,3,5,10].map(q=>`<button data-size="${q}" aria-pressed="${q===n}">× ${q}</button>`).join('')}</div>
+    <small>Jobs go to the matching factory with the earliest projected completion. Each factory uses its own rally point and deployment orders.</small>
+    </section>
+    <div class="logRows">${active.map((u,i)=>`<div><span>${u.d.name} #${u.id}</span><progress max="12" value="${u.queue.length}"></progress><b>${u.queue.length}/12</b></div>`).join('')}</div>
+    <p role="status">${message|| (space<n?'Limited by available queue space.':'Resources are spent during production.')}</p>
+    <div class="commands"><button id="toNetwork">Factories</button><button class="primary" id="sendRequest" ${amount?'':'disabled'}>Queue ${amount} × ${d.name}</button></div>`)
+  $('requestType').value=d.i
+  $('requestType').onchange=e=>reinforcements(+e.target.value,n)
+  for(const b of panel.querySelectorAll('[data-size]'))b.onclick=()=>reinforcements(d.i,+b.dataset.size)
+  $('toNetwork').onclick=network
+  $('sendRequest').onclick=()=>{
+    const added=game.distribute(0,d,n)
+    hud()
+    reinforcements(d.i,n,added+' × '+d.name+' queued.')
+  }
 }
 function network() {
   const s = game.teams[0],
@@ -941,16 +1359,19 @@ function network() {
   dashboard(
     'Production network',
     `<p>${s.count} / 100 units &nbsp; · &nbsp; ${bays.filter((v) => !v.queue.length).length} idle factories &nbsp; · &nbsp; ${bays.filter((v) => v.hold).length} on hold</p>
+ <button id="jobTransfer" class="jumpLink" ${bays.length?'':'disabled'}><span>Transfer production</span><strong>${bays.reduce((n,v)=>n+v.queue.length,0)} jobs ↗</strong></button>
  <section class="network">${
    bays
      .map((u, i) => {
        const j = u.queue[0]
-       return `<button data-bay="${i}">${thumb(u.d)}<div><b>${u.d.name}</b><small>${u.hold ? 'On hold' : !j ? 'Idle' : u.surgeUntil > game.clock ? 'Overdrive' : 'Training'} ${j ? ' · ' + j.d.name + ' ' + Math.floor(100 * j.p) + '%' : ''}</small><i style="--fill:${100 * (j?.p || 0)}%"></i></div><strong>${u.queue.length}/12 ↗</strong></button>`
+       return `<button data-bay="${i}">${thumb(u.d)}<div><b>${u.d.name}</b><small>${u.hold ? 'On hold' : !j ? 'Idle' : u.surgeUntil > game.clock ? 'Overdrive' : 'Training'} ${j ? ' · ' + j.d.name + ' ' + Math.floor(100 * j.p) + '% · '+Math.ceil(game.finishTime(u))+' s queue' : ''}</small><i style="--fill:${100 * (j?.p || 0)}%"></i></div><strong>${u.queue.length}/12 ↗</strong></button>`
      })
      .join('') || '<p>Build a factory from the Nexus.</p>'
- }</section><div class="commands"><button id="funding">Production priorities</button></div><p>Choose a factory to center the camera and open its queue.</p>`,
+ }</section><div class="commands"><button id="request" class="primary" ${bays.some(b=>!b.hold)?'':'disabled'}>Reinforcements</button><button id="funding">Production priorities</button></div><p>Choose a factory to center the camera and open its queue.</p>`,
   )
   $('funding').onclick=fundingBoard
+  $('jobTransfer').onclick=()=>dispatchBoard()
+  $('request').onclick=()=>reinforcements()
   for (const b of panel.querySelectorAll('[data-bay]'))
     b.onclick = () => {
       panel.close()
@@ -973,13 +1394,14 @@ function pause() {
     <div class="rivals"><small>${factions[game.teams[0].f].name} · YOU</small><small>${factions[game.teams[1].f].name} · AI</small></div><div class="versus">${Object.entries(
       {
         kills: 'Kills',
-        ...(game.mode === 'control' ? { score: 'Control seconds' } : {}),
+        ...(game.mode === 'control' ? { score: 'Control seconds' } : game.mode==='crown'?{score:'Crown seconds'}:{}),
         trained: 'Units produced',
         built: 'Sites built',
         captured: 'Relays taken',
         salvaged: 'Metal salvaged',
         intercepted: 'Rockets stopped',
         crates: 'Supplies taken',
+        reloads: 'Units rearmed',
       },
     )
       .map(
@@ -988,6 +1410,7 @@ function pause() {
           <i style="--split:${game.teams[0][k] + game.teams[1][k] ? (game.teams[0][k] / (game.teams[0][k] + game.teams[1][k])) * 100 : 50}%;opacity:${game.teams[0][k] + game.teams[1][k] ? 1 : 0.17}"></i></div>`,
       )
       .join('')}</div>
+ ${done?'':`<section class="logPanel saveStrip"><div><b>Local checkpoint</b><small id="saveInfo" role="status">One save in this browser. Replaces the previous checkpoint.</small></div><button id="saveBattle">Save battle</button></section>`}
  <div class="row">${done ? '' : '<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done ? 'Rematch' : 'Resume'}</button></div>`,
     true,
     done ? quit : resume,
@@ -998,7 +1421,7 @@ function pause() {
     : () => {
         show(
           'Leave skirmish?',
-          '<p>The current battle will be lost.</p><div class="row"><button id="stay">Back</button><button id="exit">Leave battle</button></div>',
+          '<p>Unsaved progress will be lost. Your last checkpoint stays in this browser.</p><div class="row"><button id="stay">Back</button><button id="exit">Leave battle</button></div>',
           true,
           pause,
         )
@@ -1006,6 +1429,15 @@ function pause() {
         $('exit').onclick = quit
       }
   if (!done) {
+    $('saveBattle').onclick=()=>{
+      try{
+        const {x,z,span}=view
+        localStorage.setItem(slot,checkpoint(game,squads,selection,{x,z,span}))
+        $('saveInfo').textContent='Saved · '+game.map.name+' / '+clock()+'. Use Continue on the main menu.'
+        $('saveBattle').textContent='Saved ✓'
+        $('saveBattle').disabled=true
+      }catch{$('saveInfo').textContent='Save failed. Check available browser storage before leaving.'}
+    }
     $('help').onclick = manual
     $('prefs').onclick = settings
   }
@@ -1020,7 +1452,13 @@ function hud() {
   }
   $('metal').innerHTML = meter(s.m, s.actualM ?? s.mi, s.cap, 'Metal')
   $('energy').innerHTML = meter(s.e, s.actualE ?? s.ei, s.cap * 2, 'Energy')
-  if (game.mode !== 'control')
+  $('objective').classList.toggle('crownScore',game.mode==='crown')
+  if(game.mode==='crown'){
+    const r=game.relays[0]
+    const state=r.contested?'Contested':holder(game)===0?'Scoring':holder(game)===1?'Hostile':'Paused'
+    $('objective').innerHTML=`<b>Crown</b> <strong>${Math.floor(s.score)}</strong> / <em>${Math.floor(game.teams[1].score)}</em> · 60 s <span>${state}</span>`
+  }
+  if (game.mode === 'nexus')
     $('held').textContent = 'Relays ' + s.owned + '/3'
   if (game.mode === 'control')
     $('objective').innerHTML =
@@ -1318,6 +1756,7 @@ function hud() {
       for (const a of selection) {
         a.orders = []
         a.braced=a.salvage=a.service=false
+        a.deployLoop=[]
         a.rally = null
         a.waypoints = []
       }
@@ -1394,7 +1833,8 @@ function hud() {
           ? 'Ready ' + wait + 's'
           : 'Boost · 400 E'
     $('boost').classList.toggle('on', remain > 0)
-    $('boost').disabled = wait > 0
+    $('boost').disabled = wait > 0||s.count>=100
+    if(s.count>=100&&wait<=0)$('boost').textContent='Unit cap reached'
   }
   if ($('silent')) {
     const n = selection.filter((v) => v.hp < v.d.hp * 0.5).length
@@ -1431,7 +1871,7 @@ function hud() {
         u.rank * 10 +
         '% damage · ' +
         Math.round(game.reach(u)) +
-        ' m reach'+(u.braced?' · Braced':'')+(u.salvage?' · Salvage sweep':'')+(u.service?' · Field service':'')+(u.fallback?' · Auto-retreat':'')+(inCover(game.map,u)?' · In cover':'')
+        ' m reach'+(u.refit?' · '+refits[d.f][0]:'')+(powered(game,u,game.map.crown.type)?' · '+game.map.crown.bonus:'')+(u.orders[0]?.escort?' · Guarding '+u.orders[0].escort.d.name:'')+(u.primedUntil>game.clock?' · Rapid fire '+Math.ceil(u.primedUntil-game.clock)+'s':'')+(u.braced?' · Braced':'')+(u.salvage?' · Salvage sweep':'')+(u.service?' · Field service':'')+(u.fallback?' · Auto-retreat':'')+(inCover(game.map,u)?' · In cover':'')
   }
   if (u && d?.b && !u.site && !factory(u) && !is(u, 20) && !place) {
     const hint = $('orders').querySelector('.hint')
@@ -1636,6 +2076,7 @@ window.onkeydown = (e) => {
   if (!e.repeat && e.code === 'KeyM') $('expand').click()
   if (!e.repeat && e.code === 'KeyB') $('facilities').click()
   if(!e.repeat&&e.code==='KeyU')protocolBoard()
+  if(!e.repeat&&e.code==='KeyN')reconBoard()
   if(!e.repeat&&e.code==='KeyO')objectiveBoard()
   if (!e.repeat && e.code === 'KeyC') $('coverage').click()
   if (e.code === 'KeyF') $('attack')?.click()

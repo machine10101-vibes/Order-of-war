@@ -1,3 +1,7 @@
+import {seesPoint,sensors,tracks,paintPosts} from './recon.js'
+import {paintGates} from "./gates.js"
+import {holder,paintCrown} from './crown.js'
+import {paintPads} from './depots.js'
 import {paintSignals} from './signals.js'
 import {paintCover,inCover} from './tactics.js'
 import { vision, drawLanes } from './flight.js'
@@ -187,8 +191,16 @@ export class View {
         if (m) m.visible = false
         continue
       }
+      // Swap only the buffers on zoom. Keep the same object and joint transforms.
+      const close=this.pref.quality>1 && s*d.r>(d.b?(m?.fine?33:41):(m?.fine?17:21))
+      if(m && m.fine!==close){
+        const next=model(d,close)
+        m.children.forEach((part,j)=>part.geometry=next.children[j].geometry)
+        m.fine=close
+      }
       if (!m) {
-        m = model(d)
+        m = model(d,close)
+        m.fine=close
         this.models.set(u, m)
         this.scene.add(m)
       }
@@ -281,9 +293,8 @@ export class View {
     fog.fillStyle = '#090e15'
     fog.fillRect(0, 0, 180, 180)
     fog.globalCompositeOperation = 'destination-out'
-    for (const u of active
-      ? [...game.teams[0].army, { ...pulse, d: { vision: 32 } }]
-      : game.teams[0].army) {
+    const sources=sensors(game,0)
+    for (const u of [...game.teams[0].army,...sources.map(p=>({...p,d:{vision:p.range}}))]) {
       const r = vision(u),
         g = fog.createRadialGradient(u.x, u.z, r * 0.74, u.x, u.z, r)
       g.addColorStop(0, 'black')
@@ -312,6 +323,31 @@ export class View {
         a[1] - s * 23,
       )
     }
+    const memory=tracks(game).filter(t=>!t.unit)
+    c.save()
+    c.textAlign='center'
+    c.font='bold 13px Raj'
+    for(const p of memory){
+      const [x,y]=this.project(p)
+      c.strokeStyle='#ffbb82'
+      c.setLineDash([4,3]);c.strokeRect(x-8,y-8,16,16);c.setLineDash([])
+      c.fillStyle='#ffdfb0'
+      c.fillText('? '+Math.ceil(game.clock-p.time)+'s',x,y-12)
+    }
+    const beacon=game.teams[0].beacon
+    for(const p of [...game.posts,...(beacon?[beacon]:[])]){
+      const [x,y]=this.project(p)
+      const color=p.contested?'#f48763':p.owner===0?gold:p.owner===1?red:'#61ffe7'
+      if(this.coverage&&(p.owner===0||p===beacon))ring(c,x,y,p.range*s,color,1.3,true)
+      ring(c,x,y,(p===beacon?12:7)*s,color,1.4)
+      if(this.span>83&&!this.coverage)continue
+      const status=p===beacon?'PROBE  '+Math.ceil(p.until-game.clock)+'s':p.name.toUpperCase()+' / '+
+        (p.contested?'BLOCKED':p.owner!==null?(p.claim===null?Math.ceil(p.until-game.clock)+'s':'ONLINE'):p.progress?Math.floor(p.progress*25)+'%':p.range+' m')
+      const w=c.measureText(status).width+14
+      c.fillStyle='#09141ee0';c.fillRect(x-w/2,y+7*s,w,19)
+      c.fillStyle=color;c.fillText(status,x,y+7*s+14)
+    }
+    c.restore()
     const showSky = this.coverage || selection.some((u) => u.d.air || is(u, 3))
     if (showSky) {
       c.save()
@@ -328,6 +364,38 @@ export class View {
         c.lineWidth = 1.5
         c.stroke()
         c.setLineDash([])
+      }
+      c.restore()
+    }
+    for(const p of game.map.gates){
+      const [x,y]=this.project(p)
+      const wait=Math.ceil((game.teams[0].jumpReady||0)-game.clock)
+      c.save()
+      ring(c,x,y,8*s,wait>0?'#a8adbc':'#92caff',1.6,true)
+      if(this.span<85||this.coverage){
+        const label=p.name.toUpperCase()+'  /  '+(p.i?'B':'A')+(wait>0?'  ·  '+wait+'s':'')
+        c.font='bold 13px Raj'
+        c.textAlign='center'
+        const width=c.measureText(label).width+18
+        c.fillStyle='#0c182bee';c.fillRect(x-width/2,y-8*s-20,width,19)
+        c.fillStyle='#c1e8ff';c.fillText(label,x,y-8*s-6)
+      }
+      c.restore()
+    }
+    for(const p of game.pads){
+      const [x,y]=this.project(p)
+      const col=p.contested?'#ffac68':p.team===0?gold:p.team===1?red:'#68ffea'
+      c.save()
+      ring(c,x,y,p.radius*s,col,1.45,true)
+      if(this.span<90||this.coverage){
+        c.font='bold 13px Raj'
+        c.textAlign='center'
+        const label=p.contested?'CONTESTED':p.loading?'REARM '+Math.floor(100*p.loading)+'%':'REARM'
+        const w=c.measureText(label).width+14
+        c.fillStyle='#07141cee'
+        c.fillRect(x-w/2,y-6*s-18,w,18)
+        c.fillStyle=col
+        c.fillText(label,x,y-6*s-5)
       }
       c.restore()
     }
@@ -430,6 +498,13 @@ export class View {
         ring(c, ...this.project(r), s * 14, gold, 1.7, true)
       const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
       const [x, y] = this.project(r)
+      if(r===game.relays[0]){
+        const p=game.map.crown
+        c.save()
+        c.setLineDash([9,6])
+        ring(c,x,y,p.radius*s,holder(game)===null?p.color:col,1.65,holder(game)!==null)
+        c.restore()
+      }
       ring(c, x, y, 8 * s, col, 1.4, true)
       c.beginPath()
       c.ellipse(
@@ -444,14 +519,22 @@ export class View {
       c.strokeStyle = r.influence > 0 ? gold : red
       c.lineWidth = 4
       c.stroke()
-      const tag =
-        r.owner === null ? 'RELAY' : r.owner ? 'HOSTILE' : 'HELD  +5 M  +8 E'
-      c.font = 'bold 13px Raj'
-      c.textAlign = 'center'
-      c.fillStyle = '#10161dea'
-      c.fillRect(x - 49, y - 4.4 * s - 23, 98, 20)
-      c.fillStyle = col
-      c.fillText(tag, x, y - 4.4 * s - 9)
+      const crown=r===game.relays[0]
+      const status=r.contested?'CONTESTED':r.owner===null?(r.influence?Math.floor(Math.abs(r.influence)*100)+'%':'NEUTRAL'):r.owner?'HOSTILE':'HELD'
+      const tag=(crown?game.map.crown.name.toUpperCase():'RELAY')+'  /  '+status
+      c.font='bold 13px Raj'
+      c.textAlign='center'
+      const labelW=c.measureText(tag).width+15,labelY=y-(crown?7.7:4.4)*s-9
+      c.fillStyle='#10161dea'
+      c.fillRect(x-labelW/2,labelY-14,labelW,20)
+      c.fillStyle=r.contested?'#ff976e':col
+      c.fillText(tag,x,labelY)
+      if(crown&&holder(game)!==null&&this.span<95){
+        c.fillStyle='#0b151ee6'
+        c.fillRect(x-74,y+6.6*s,148,18)
+        c.fillStyle=game.map.crown.color
+        c.fillText(game.map.crown.bonus,x,y+6.6*s+13)
+      }
     }
     for (const p of veins) {
       if (game.all.some((u) => u.visible && is(u, 5) && dist(u, p) < 3))
@@ -476,13 +559,12 @@ export class View {
         c.fillStyle = '#91ffc1'
         c.font = '13px Raj'
         c.textAlign = 'center'
-        c.fillText('SUPPLY', x, y - 3 * s - 6)
+        c.fillText(crate.m==null?'SUPPLY':Math.ceil(crate.m)+'M '+Math.ceil(crate.e)+'E', x, y - 3 * s - 6)
       }
     }
     for (const p of game.scrap) {
       if (
-        !game.scanned(0, p) &&
-        !game.teams[0].army.some((u) => dist(u, p) < vision(u))
+        !seesPoint(game,0,p)
       )
         continue
       const [x, y] = this.project(p)
@@ -603,12 +685,23 @@ export class View {
         sel = selection.includes(u),
         col = u.t ? red : gold
       const r = d.r * s
+      if(u.marked>game.clock||u.jammed>game.clock){
+        c.save()
+        c.strokeStyle=u.marked>game.clock?'#ff704d':'#6cffff'
+        c.lineWidth=2
+        c.strokeRect(x-r-4,y-r-4,2*r+8,2*r+8)
+        c.textAlign='center';c.font='bold 13px Raj'
+        c.fillStyle='#041018';c.fillRect(x-42,y-r-38,84,18)
+        c.fillStyle=c.strokeStyle
+        c.fillText((u.marked>game.clock?'LOCK '+Math.ceil(u.marked-game.clock)+'s ':'')+(u.jammed>game.clock?'EMP':''),x,y-r-24)
+        c.restore()
+      }
       if (sel) {
         ring(c, x, y, r * 1.48, col, 2)
         if (d.range && selection.length === 1)
           ring(c, x, y, s * game.reach(u), '#ffe5a345')
         let start = [x, y]
-        for (const o of u.rally
+        for (const o of u.deployLoop?.length ? u.deployLoop : u.rally
           ? [u.rally, ...(u.waypoints || [])]
           : u.orders) {
           const end = this.project(o.target?.visible ? o.target : o)
@@ -653,7 +746,7 @@ export class View {
         c.fillRect(x - 10, Y - 9, 20, 4)
       }
       if (
-        u.rank ||
+        u.primedUntil>game.clock || u.rank ||
         u.silent ||
         u.surgeUntil > game.clock ||
         (sel &&
@@ -668,6 +761,7 @@ export class View {
             : sel && u.orders[0]?.escort
               ? 'ESCORT'
               : '',
+          u.primedUntil>game.clock?'RAPID '+Math.ceil(u.primedUntil-game.clock)+'s':'',
           u.rank ? 'R' + u.rank : '',
           u.silent ? (w < 650 || this.span > 40 ? 'II' : 'HOLD FIRE') : '',
           u.surgeUntil > game.clock ? 'OVERDRIVE' : '',
@@ -863,6 +957,15 @@ export class View {
     paintHeat(map, game.map.vents)
     paintCover(map,game.map.cover)
     paintSignals(map,game.signals)
+    paintPads(map,game.pads)
+    paintCrown(map,game.map.crown)
+    paintGates(map,game.map.gates)
+    paintPosts(map,game.posts)
+    map.save()
+    if(game.teams[0].beacon)paintPosts(map,[game.teams[0].beacon])
+    map.strokeStyle='#ffbf78';map.lineWidth=1
+    for(const p of memory)map.strokeRect(p.x-2,p.z-2,4,4)
+    map.restore()
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

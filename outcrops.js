@@ -1,0 +1,116 @@
+import * as T from './assets/three.js'
+import {strata} from './geology.js'
+
+// Baked vertex colours carry the mineral bands and the dark undersides of boughs.
+function shape(draw) {
+  const vertices=[],colors=[]
+  const tri=(a,b,c,tint)=>{
+    vertices.push(...a,...b,...c)
+    const color=new T.Color(tint)
+    for(let i=0;i<3;i++) colors.push(color.r,color.g,color.b)
+  }
+  draw(tri)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.computeVertexNormals()
+  return g
+}
+export function crag(angular=false) {
+  return shape(tri=>{
+    const rings=angular?[[-.36,1],[.18,.91],[.6,.81],[.94,.72],[1,.62]]:
+      [[-.36,1],[.21,.95],[.38,.78],[.45,.89],[.74,.81],[.94,.64],[1,.45]]
+    const n=angular?6:8
+    let last
+    for(const [j,[y,r]] of rings.entries()){
+      const row=Array.from({length:n},(_,i)=>{
+        const a=i*2*Math.PI/n
+        const size=r*(1+.14*Math.sin(23*i)+.074*Math.sin(i+j*2))
+        return [size*Math.cos(a)+y*.16,y+.065*Math.cos(9*i+j*.6),size*Math.sin(a)]
+      })
+      for(let i=0;i<n;i++){
+        const k=(i+1)%n
+        if(last){
+          const color=[0,0xa5a4a0,0xdbd7d1,0x999190,0xe2dad4,0xc1b6ac,0xf7f4ed][j]
+          tri(last[i],row[i],row[k],color)
+          tri(row[k],last[k],last[i],color)
+        }
+        if(j===rings.length-1)tri(row[i],[.16,1.02,0],row[k],0xffffff)
+      }
+      last=row
+    }
+  })
+}
+export function canopy(tree){
+  return shape(tri=>{
+    if(tree)for(let i=0;i<5;i++){
+      const foot=a=>[.034*Math.cos(a),-.14,.034*Math.sin(a)]
+      tri(foot(i*1.257),[0,.8,0],foot((i+1)*1.257),0x896443)
+    }
+    for(let i=0;i<(tree?33:9);i++){
+      const t=i/(tree?33:9),a=i*2.4,c=Math.cos(a),s=Math.sin(a)
+      const r=tree?.31*(1-t*.84)*(.89+.15*Math.sin(i*4)):.52*(1-t*.9)
+      const w=tree?r*.52:.069
+      const h=tree?.16+.76*t:0
+      const top=[0,tree?h+.15:-.12,0]
+      const toe=[r*c,tree?h-.083*(1-t):.44+t*.58,r*s]
+      const left=[r*.53*c-s*w,h,r*.53*s+c*w],right=[r*.53*c+s*w,h,r*.53*s-c*w]
+      const tone=tree?(i%3===0?0xb1ba99:t>.6?0xfdfbd6:0xd9e2cb):0xfffcd6
+      tri(top,left,toe,tone)
+      tri(top,toe,right,0x98ac88)
+    }
+  })
+}
+
+const rockColors=[0x845443,0x9fd2e0,0x473c3d,0x666b50,0xe8ded3,0xb55432,
+  0xbdd7e7,0x3d3336,0x657055,0xb16233,0xe6d1c6,0xb1673b,0x78c2d6,0x503f3a,0x76724e,0x895338]
+export function scatter(m,layers,put,rand){
+  const {rocks,ridges,trees,tufts,scree}=layers
+  const [, , , , ,wind,density]=strata[m.id]
+  const ice=m.biome==='Tundra',ash=m.biome==='Volcanic',salt=m.biome==='Salt'
+  const woods=m.biome==='Forest',desert=m.biome==='Desert'
+  const sites=[...m.vents,...m.stations,...m.signals,...m.pads,...m.gates,...m.posts,
+    ...m.veins,...m.route.caches,...m.relays,...m.cover]
+  const clear=(x,z,r)=> m.route.offset(x,z)>3.82+r &&
+    !sites.some(p=>(x-p.x)**2+(z-p.z)**2<(4.4+r)**2) &&
+    (x-32)**2+(z-148)**2>(16+r)**2 && (x-148)**2+(z-32)**2>(16+r)**2
+  const col=new T.Color()
+  const add=(mesh,x,z,w,h,d,color,angle,lean=0)=>{
+    if(mesh.count>=mesh.instanceMatrix.count || !clear(x,z,w))return
+    put(mesh,x,m.height(x,z)-.05*h,z,w,h,d,col.set(color).multiplyScalar(.53+rand()*.64),angle,lean)
+  }
+  for(let i=0;i<820*density;i++){
+    const X=rand()*198-9,Z=rand()*198-9
+    const edge=Math.min(X,Z,180-X,180-Z)<5
+    const y=m.height(X,Z)
+    const high=y>1.45||edge
+    const size=edge?2.2+rand()*2.6:high?.66+rand()*1.28:.18+rand()*.48
+    const w=wind+(rand()-.5)*1.72
+    if(!clear(X,Z,.25))continue
+    if(woods){
+      const cluster=Math.sin(X*.18+Z*.23)+Math.sin(Z*.39+X*.051)
+      if(cluster>.23||edge||high)for(let j=0;j<6;j++){
+        const h=(.86+rand()**2*3.68)*(edge?1.41:y<-2?.68:1)
+        add(trees,X+rand()*7-3.5,Z+rand()*7-3.5,h,h,h,
+          [0x215237,0x3e6535,0x638036,0x294e38,0x789244][(rand()*5)|0],rand()*6)
+      }
+    }else if(high||rand()<(ice?.19:salt?.067:.1)){
+      const count=ash?6:ice?4:3
+      for(let j=0;j<count;j++){
+        const scale=size*(1-j/(count+1)),r=scale*(ice?.42:ash?.53:salt?.32:1.06)
+        const h=scale*(.71+rand()*.92)*(ice?1.53:desert?.71:m.id===5?1.8:1)
+        add(ice||ash||salt?ridges:rocks,X+size*(.57*j*Math.cos(w)+rand()-.5),Z+size*(.57*j*Math.sin(w)+rand()-.5),
+          r,h,r*(ice?1.9:1.04),rockColors[m.id],w+rand()*.46,ice||salt?rand()*.55-.275:0)
+      }
+    }
+    for(let j=0;j<6;j++){
+      const x=X+rand()*6-3,z=Z+rand()*6-3
+      const r=(rand()**3+.18)*Math.min(size,.83)
+      add(scree,x,z,r,r*(rand()*.52+.34),r*.77,rockColors[m.id],rand()*6)
+      if(woods||desert||m.biome==='Badlands'){
+        const s=(woods?.27:.16)+rand()*.46
+        add(tufts,x+.33,z+.16,s,s,s,woods?0x91a748:0xe1b562,rand()*6)
+      }
+    }
+  }
+}

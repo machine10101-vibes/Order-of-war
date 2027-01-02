@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { maps, pigment } from './maps.js'
+import { relief, strata } from './geology.js'
+import { Landscape } from './landscape.js'
+import * as T from './assets/three.js'
+
+test('Each theatre has its own erosion, lighting and reversible orientation',()=>{
+  assert.equal(maps.length,16)
+  assert.equal(strata.length,maps.length)
+  assert.equal(new Set(maps.map(m=>m.palette.join())).size,maps.length)
+  const profiles=new Set()
+  for (const m of maps){
+    const samples=[]
+    for(let x=-90;x<=90;x+=7)for(let z=-90;z<=90;z+=9){
+      const t=relief(m.id,x,z,3.7)
+      assert.ok(Math.abs(t-relief(m.id,-x,-z,3.7))<1e-8)
+      samples.push(t.toFixed(2))
+      assert.ok(pigment(m,x+90,z+90).every(v=>v>=0&&v<=255))
+    }
+    profiles.add(samples.join())
+  }
+  assert.equal(profiles.size,16)
+})
+
+test('All 16 rendered floors follow simulation height and keep roads and objectives clear',()=>{
+  const land=new Landscape(new T.Scene(),new T.Texture())
+  const meshes=[land.rocks,land.scree,land.tufts,land.ridges,land.trees]
+  const pos=land.floor.geometry.attributes.position
+  const matrix=new T.Matrix4()
+  const snapshot=()=>meshes.map(mesh=>mesh.instanceMatrix.array.slice(0,mesh.count*16))
+  land.set(maps[0])
+  const first=snapshot()
+  for(const m of maps){
+    land.set(m)
+    assert.equal(pos.count,309*309)
+    for(let i=0;i<pos.count;i+=37){
+      assert.ok(Math.abs(pos.getY(i)-m.height(pos.getX(i),pos.getZ(i)))<1e-5)
+    }
+    assert.ok(land.scree.count>0)
+    assert.equal(land.trees.count>0,m.biome==='Forest')
+    for(const mesh of meshes){
+      assert.ok(mesh.count<=mesh.instanceMatrix.count)
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,matrix)
+        const x=matrix.elements[12],z=matrix.elements[14]
+        assert.ok(m.route.offset(x,z)>3.81)
+        for(const p of [...m.relays,...m.stations,...m.vents,...m.veins])
+          assert.ok((x-p.x)**2+(z-p.z)**2>4.39**2)
+      }
+    }
+  }
+  land.set(maps[0])
+  assert.deepEqual(snapshot(),first)
+})

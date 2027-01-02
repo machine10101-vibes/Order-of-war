@@ -1,23 +1,19 @@
+import {assemble} from './assemblies.js'
+import {foundry,finishPart} from './foundry.js'
+import {optics} from "./optics.js"
+import {rigs} from "./rigs.js"
+import {greaves,livery} from './insignia.js'
+import {outfit} from './outfit.js'
 import {hardware} from './hardware.js'
 import {groundframe} from './groundframes.js'
-import {fixtures} from './fixtures.js'
+import {facility} from './facility.js'
 import { airframe } from './airframes.js'
-import { architecture, doctrines } from './architecture.js'
+import { doctrines } from './architecture.js'
 import * as T from './assets/three.js'
 import { factions } from './catalog.js'
 // Parts are baked into vertex-colored meshes per moving joint. All copies share the buffers.
-import { armorMap } from './surfaces.js'
-const templates = new Map()
-const surface = armorMap()
-const alloy = new T.MeshStandardMaterial({
-  map: surface,
-  bumpMap: surface,
-  bumpScale: 0.055,
-  vertexColors: true,
-  roughness: 0.48,
-  metalness: 0.19,
-  flatShading: true,
-})
+
+const detailed = new Map(), tactical = new Map()
 const dark = 0x272b32,
   black = 0x101319,
   steel = 0x737985,
@@ -51,14 +47,38 @@ const shapes = [
   new T.CylinderGeometry(0.17, 0.55, 1, 6),
   new T.IcosahedronGeometry(0.6, 0),
 ]
-export function model(d) {
+// Tapered armor has a setback leading edge and a raked upper surface.
+function wedge(){
+  const g=slab()
+  const a=g.attributes.position
+  for(let n=0;n<a.count;n++){
+    const y=a.getY(n)+.5,z=a.getZ(n)+.5
+    a.setXYZ(n,a.getX(n)*(1-.28*z-.18*y),a.getY(n)*(1-.28*z),a.getZ(n)-y*.21)
+  }
+  g.computeVertexNormals()
+  return g
+}
+shapes.push(wedge(),new T.SphereGeometry(.5,14,8))
+// The building kit uses circular collars with open centers, narrow pipework,
+// tapered bulkheads and smoothly wound ceramic fins.
+const pipe=new T.CylinderGeometry(.5,.5,1,8)
+const hoop=new T.TorusGeometry(.446,.054,6,32).rotateX(Math.PI/2)
+const coarse=new T.TorusGeometry(.446,.054,4,16).rotateX(Math.PI/2)
+const bell=new T.CylinderGeometry(.325,.5,1,18)
+const bridge=new T.CylinderGeometry(.5,.32,1,16)
+const sphere=new T.SphereGeometry(.5,10,6)
+const round=new T.CylinderGeometry(.487,.5,1,20)
+const smooth=new T.IcosahedronGeometry(.566,1)
+export function model(d,close=true) {
+  const templates=close?detailed:tactical
+  let finish=[],serial=0
   if (templates.has(d)) return templates.get(d).clone()
   const root = new T.Group()
   const { i, f } = d,
     c = factions[f].color,
     plate = d.b
       ? doctrines[f].paint
-      : [0xc1b59d, 0x48444a, 0xdde8ea, 0x53604a][f]
+      : [0xb6a282, 0x584a52, 0xd3e6ed, 0x657453][f]
   const glow = new T.Color(c).multiplyScalar(2.7)
   let pos = [],
     norm = [],
@@ -68,7 +88,12 @@ export function model(d) {
     m = new T.Matrix4(),
     n = new T.Matrix3()
   function part(type, col, x, y, z, w, h, l, rx = 0, ry = 0, rz = 0) {
-    const { attributes: a, index } = shapes[type]
+    const shape=type===7?(close?hoop:coarse):type===8?bell:type===9?bridge:
+      d.b&&type===1&&w<.12?pipe:d.b&&type===6&&!close?sphere:
+      close&&type===1&&w>.125?round:type===4&&(!d.b||close)?smooth:shapes[type]
+    const { attributes: a, index } = shape
+    const kind=col===0xf6f5dd?5:col===glow?1:col===black||col===dark?2:col===steel||col===silver?3:col===0x184067||col===0x153651||col===0x12496a?4:0
+    serial++
     const color = new T.Color(col)
     m.makeRotationFromEuler(new T.Euler(rx, ry, rz))
       .scale(v.set(w, h, l))
@@ -78,15 +103,13 @@ export function model(d) {
       const k = index ? index.getX(j) : j
       v.fromBufferAttribute(a.position, k).applyMatrix4(m)
       pos.push(v.x, v.y, v.z)
-      const { x: px, y: py, z: pz } = v
+      const py = v.y
       v.fromBufferAttribute(a.normal, k).applyMatrix3(n).normalize()
       norm.push(v.x, v.y, v.z)
-      const axis = Math.abs(v.y) > 0.65 ? 1 : Math.abs(v.x) > 0.65 ? 0 : 2
-      uv.push(
-        0.86 * (axis === 0 ? pz : px) + 0.45,
-        0.86 * (axis === 1 ? pz : py) + 0.13,
-      )
-      colors.push(color.r, color.g, color.b)
+      finishPart(a,k,type,serial+i*17+f*23,f*(d.b?21:35)+i,w,h,l,kind,uv,finish)
+      // Recessed underplates are darker. Leave emissive panels untinted.
+      const fade=col===glow?1:d.b?Math.min(1,.54+.27*Math.min(1.25,Math.max(0,py))+.2*v.y+.08*Math.abs(v.x)):Math.min(1,.69+.18*Math.max(0,py+(d.air?.6:0))+.15*Math.max(0,v.y))
+      colors.push(color.r*fade, color.g*fade, color.b*fade)
     }
   }
   const box = (...a) => part(0, ...a),
@@ -94,6 +117,7 @@ export function model(d) {
     bar = (...a) => part(2, ...a),
     spike = (...a) => part(3, ...a)
   function joint(name) {
+    if(!d.b)assemble(d,name,{bar,box,tube,spike,part,plate,c,glow,dark,steel,silver,black},close)
     const g = new T.BufferGeometry()
     for (const [k, a] of Object.entries({
       position: pos,
@@ -103,7 +127,9 @@ export function model(d) {
       g.setAttribute(k, new T.Float32BufferAttribute(a, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     uv = []
-    const mesh = new T.Mesh(g, alloy)
+    g.setAttribute('finish',new T.Float32BufferAttribute(finish,4))
+    finish=[]
+    const mesh = new T.Mesh(g,foundry(!!d.b))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.name = name
     root.add(mesh)
@@ -150,504 +176,13 @@ export function model(d) {
   const sides = [-1, 1],
     k = i % 7
   if (d.b) {
-    architecture(d, {
-      bar,
-      box,
-      tube,
-      spike,
-      part,
-      glow,
-      c,
-      plate,
-      dark,
-      black,
-      steel,
-      silver,
-    })
-    // Bury the lower skirt into sloped terrain. Raised footings and rail lights stay visible.
-    box(black, 0, -0.24, 0, 2.02, 0.48, 2.02)
-    const core = i === 20,
-      fort = i >= 10 && i <= 14
-    box(black, 0, 0.03, 0, 2.08, 0.34, 2.08)
-    box(steel, 0, 0.21, 0, 1.98, 0.14, 1.98)
-    box(dark, 0, 0.36, 0, 1.86, 0.23, 1.86)
-    for (const a of sides)
-      for (const b of sides) {
-        box(plate, a * 0.83, 0.37, b * 0.83, 0.37, 0.55, 0.37)
-        bar(c, a * 0.83, 0.65, b * 0.83, 0.16, 0.022, 0.29)
-        bar(glow, a * 0.83, 0.51, b * 1.02, 0.2, 0.04, 0.03)
-      }
-    if (core || i < 5) {
-      const h = core ? 1.12 : 0.62
-      box(black, 0, 0.51, 0, 1.58, 0.32, 1.65)
-      for (const a of sides) {
-        box(plate, a * 0.67, 0.54 + h * 0.4, 0, 0.49, h, 1.65)
-        box(dark, a * 0.67, 0.62 + h * 0.73, -0.38, 0.54, 0.45, 0.75)
-        vent(a * 0.67, 0.86 + h * 0.73, -0.38, 0.38)
-        box(c, a * 0.67, 0.55 + h * 0.9, 0.39, 0.49, 0.065, 0.26)
-        for (let j = 0; j < 4; j++)
-          bar(steel, a * 0.67, 0.51 + j * 0.1, 0.87, 0.36, 0.045, 0.045)
-        for (let j = 0; j < 2; j++) {
-          const x = a * (0.57 + j * 0.19),
-            l = (core ? 0.9 : 0.4) + j * 0.26
-          tube(black, x, 1 + h * 0.7 + l * 0.5, -0.62, 0.046, l, 0.046)
-          tube(glow, x, 1 + h * 0.7 + l, -0.62, 0.06, 0.05, 0.06)
-        }
-      }
-      for (const a of sides) {
-        box(dark, a * 0.99, 0.45, 0, 0.23, 0.47, 1.61)
-        for (let j = -2; j <= 2; j++) {
-          box(
-            plate,
-            a * 1.02,
-            0.65,
-            j * 0.29,
-            0.21,
-            0.24,
-            0.22,
-            0,
-            0,
-            -a * 0.28,
-          )
-          bar(j % 2 ? glow : steel, a * 1.02, 0.78, j * 0.29, 0.11, 0.025, 0.13)
-        }
-        tube(black, a * 0.94, 0.89, -0.65, 0.28, 1.29, 0.28)
-        for (let j = 0; j < 4; j++)
-          tube(
-            j === 3 ? c : steel,
-            a * 0.94,
-            1.1 + j * 0.15,
-            -0.65,
-            0.31,
-            0.08,
-            0.31,
-          )
-        bar(black, a * 0.72, 0.28, 1.05, 0.55, 0.19, 0.11)
-        for (let j = 0; j < 5; j++)
-          bar(
-            j % 2 ? glow : c,
-            a * (0.51 + j * 0.105),
-            0.29,
-            1.115,
-            0.06,
-            0.15,
-            0.02,
-            0,
-            0,
-            0.43,
-          )
-      }
-      if (core) {
-        if (f === 0)
-          for (const a of sides) box(plate, 0, 1.68, a * 0.9, 1.18, 0.43, 0.4)
-        if (f === 1)
-          for (const a of sides)
-            spike(
-              plate,
-              a * 0.48,
-              2.18,
-              -0.3,
-              0.32,
-              2.3,
-              0.63,
-              -0.41,
-              0,
-              -a * 0.2,
-            )
-        if (f === 2)
-          for (let j = 0; j < 10; j++) {
-            const a = (j * Math.PI) / 5
-            box(
-              silver,
-              0.67 * Math.sin(a),
-              2.84,
-              0.67 * Math.cos(a),
-              0.37,
-              0.14,
-              0.29,
-              0,
-              a,
-            )
-            bar(
-              glow,
-              0.69 * Math.sin(a),
-              2.94,
-              0.69 * Math.cos(a),
-              0.27,
-              0.08,
-              0.19,
-              0,
-              a,
-            )
-          }
-        if (f === 3)
-          for (let j = 0; j < 6; j++) {
-            const a = (j * Math.PI) / 3
-            part(
-              4,
-              plate,
-              0.5 * Math.sin(a),
-              2.18,
-              0.5 * Math.cos(a),
-              0.63,
-              1.26,
-              0.63,
-              0,
-              a,
-              0.28,
-            )
-            part(
-              4,
-              glow,
-              0.5 * Math.sin(a),
-              2.78,
-              0.5 * Math.cos(a),
-              0.24,
-              0.29,
-              0.24,
-            )
-          }
+    facility(d,{part,bar,box,spike,tube,joint,plate,c,glow,steel,black,dark,silver},close)
+    if(pos.length)joint('hull')
+    templates.set(d,root)
+    return root.clone()
+  }
+  if (d.air) {
 
-        for (const a of sides) {
-          box(dark, a * 0.78, 1.36, 0.58, 0.46, 0.94, 0.56)
-          box(plate, a * 0.78, 1.85, 0.58, 0.51, 0.12, 0.61)
-          tube(black, a * 0.78, 1.96, 0.58, 0.43, 0.12, 0.43)
-          for (let j = 0; j < 5; j++)
-            bar(steel, a * 0.78, 2.04, 0.58, 0.36, 0.04, 0.032, 0, j * 0.63)
-          tube(c, a * 0.78, 2.07, 0.58, 0.12, 0.08, 0.12)
-          for (let j = 0; j < 5; j++)
-            bar(
-              j === 2 ? glow : steel,
-              a * 0.78,
-              1.13 + j * 0.14,
-              0.878,
-              0.34,
-              0.053,
-              0.04,
-            )
-        }
-        for (let j = 0; j < 8; j++) {
-          const a = (j * Math.PI) / 4
-          box(
-            dark,
-            0.43 * Math.sin(a),
-            2.21,
-            0.43 * Math.cos(a),
-            0.23,
-            0.24,
-            0.13,
-            0,
-            a,
-          )
-          bar(
-            glow,
-            0.43 * Math.sin(a),
-            2.35,
-            0.43 * Math.cos(a),
-            0.12,
-            0.03,
-            0.08,
-            0,
-            a,
-          )
-        }
-        tube(black, 0, 2.24, 0, 0.36, 0.16, 0.36)
-        tube(glow, 0, 2.35, 0, 0.28, 0.08, 0.28)
-        tube(dark, 0, 1.07, 0, 1.37, 1.16, 1.37)
-        for (let j = 0; j < 3; j++) {
-          tube(
-            glow,
-            0,
-            1.52 + j * 0.21,
-            0,
-            1.1 - j * 0.12,
-            0.07,
-            1.1 - j * 0.12,
-          )
-          tube(
-            plate,
-            0,
-            1.61 + j * 0.21,
-            0,
-            1.21 - j * 0.12,
-            0.16,
-            1.21 - j * 0.12,
-          )
-        }
-        for (let j = 0; j < 12; j++) {
-          const a = (j * Math.PI) / 6
-          const x = Math.sin(a),
-            z = Math.cos(a)
-          box(
-            j % 3 === 0 ? c : steel,
-            x * 0.68,
-            1.09,
-            z * 0.68,
-            0.14,
-            0.81,
-            0.1,
-            0,
-            a,
-          )
-          bar(glow, x * 0.75, 1.16, z * 0.75, 0.045, 0.38, 0.04, 0, a)
-          box(steel, x * 0.47, 2.1, z * 0.47, 0.19, 0.08, 0.21, 0, a)
-        }
-        tube(black, 0, 2.12, 0, 0.61, 0.1, 0.61)
-        tube(glow, 0, 2.19, 0, 0.36, 0.08, 0.36)
-        for (let j = 0; j < 5; j++)
-          bar(steel, 0, 0.63 - j * 0.09, 0.64 + j * 0.11, 0.83, 0.12, 0.16)
-      } else {
-        box(plate, 0, 0.95, -0.31, 1.2, 0.57, 0.91)
-        bar(black, 0, 0.75, 0.18, 0.86, 0.56, 0.07)
-        bar(glow, 0, 0.94, 0.23, 0.66, 0.046, 0.04)
-        for (const a of sides) bar(c, a * 0.34, 0.69, 0.59, 0.055, 0.03, 0.78)
-        for (let j = 0; j <= i; j++)
-          bar(c, (j - i * 0.5) * 0.16, 1.25, -0.3, 0.082, 0.045, 0.52, 0, 0.24)
-        for (const a of sides) {
-          for (let j = 0; j < 4; j++)
-            bar(
-              j % 2 ? black : c,
-              a * 0.68,
-              1.16,
-              0.72 - j * 0.065,
-              0.34,
-              0.053,
-              0.042,
-              0,
-              0.14,
-            )
-          bar(glow, a * 0.41, 0.75, 0.249, 0.04, 0.39, 0.03)
-        }
-        if (i === 1)
-          for (const a of sides) {
-            tube(steel, a * 0.52, 1.5, -0.48, 0.36, 0.82, 0.36)
-            tube(black, a * 0.52, 1.93, -0.48, 0.29, 0.06, 0.29)
-            tube(c, a * 0.52, 1.77, -0.48, 0.38, 0.08, 0.38)
-            box(plate, a * 0.53, 1.39, 0.36, 0.4, 0.36, 0.89)
-          }
-        if (i === 2) {
-          for (const a of sides) {
-            box(dark, a * 0.74, 1.58, 0, 0.36, 2, 0.51)
-            bar(c, a * 0.74, 1.85, 0.27, 0.12, 1.21, 0.06)
-            bar(steel, a * 0.74, 2.45, -0.23, 0.27, 0.22, 1.02)
-          }
-          box(plate, 0, 2.44, -0.52, 1.8, 0.39, 0.41)
-          bar(black, 0, 2.17, -0.52, 0.13, 0.64, 0.09)
-        }
-        if (i === 3) {
-          tube(black, 0, 1.4, 0, 2, 0.26, 2)
-          tube(steel, 0, 1.55, 0, 1.83, 0.05, 1.83)
-          tube(dark, 0, 1.59, 0, 1.59, 0.05, 1.59)
-          for (const a of sides) bar(c, a * 0.29, 1.63, 0, 0.12, 0.03, 0.95)
-          bar(c, 0, 1.63, 0, 0.58, 0.03, 0.15)
-        }
-        if (i === 4) {
-          box(black, 0, 1.48, -0.18, 1.14, 0.66, 1.3)
-          for (const a of sides)
-            for (let j = 0; j < 3; j++) {
-              const z = (j - 1) * 0.42 - 0.15
-              tube(steel, a * 0.33, 1.9, z, 0.45, 0.5, 0.45)
-              tube(black, a * 0.33, 2.17, z, 0.36, 0.09, 0.36)
-              tube(c, a * 0.33, 2.23, z, 0.17, 0.05, 0.17)
-            }
-        }
-        if (i === 4) for (const a of sides) pod(a * 0.33, 1.4, -0.39)
-      }
-    } else if (fort) {
-      tube(dark, 0, 0.75, 0, 1.48, 0.65, 1.48)
-      tube(c, 0, 1.08, 0, 1.36, 0.11, 1.36)
-      tube(black, 0, 1.17, 0, 1.44, 0.12, 1.44)
-      for (let j = 0; j < 12; j++) {
-        const a = (j * Math.PI) / 6
-        box(
-          j % 3 === 0 ? c : steel,
-          0.72 * Math.sin(a),
-          0.87,
-          0.72 * Math.cos(a),
-          0.27,
-          0.44,
-          0.19,
-          0,
-          a,
-        )
-      }
-      joint('base')
-      for (const a of sides) {
-        box(dark, a * 0.6, 1.53, -0.08, 0.31, 0.59, 1.14, 0, 0, a * 0.14)
-        box(plate, a * 0.62, 1.67, -0.04, 0.24, 0.44, 0.92, 0, 0, a * 0.14)
-        for (let j = 0; j < 3; j++)
-          bar(
-            j === 1 ? c : black,
-            a * 0.62,
-            1.9,
-            0.21 - j * 0.23,
-            0.215,
-            0.035,
-            0.14,
-          )
-        tube(steel, a * 0.74, 1.53, 0.17, 0.36, 0.15, 0.36, 0, 0, Math.PI / 2)
-        tube(glow, a * 0.82, 1.53, 0.17, 0.2, 0.035, 0.2, 0, 0, Math.PI / 2)
-        box(black, a * 0.42, 1.67, -0.63, 0.27, 0.41, 0.36)
-        bar(c, a * 0.42, 1.88, -0.63, 0.21, 0.05, 0.3)
-      }
-      box(black, 0, 1.91, 0.31, 0.58, 0.19, 0.27)
-      bar(glow, 0, 1.96, 0.45, 0.4, 0.08, 0.035)
-      for (let j = -1; j <= 1; j++)
-        bar(steel, j * 0.19, 2.02, 0.31, 0.035, 0.05, 0.26)
-      box(plate, 0, 1.51, 0, 1.22, 0.6, 1.1)
-      vent(0, 1.84, -0.17)
-      if (i === 14) {
-        // Vertical launch cells with separate blast caps.
-        for (const a of sides) {
-          box(black, a * 0.43, 1.98, -0.06, 0.8, 0.79, 1.51, -0.22)
-          for (let j = 0; j < 3; j++) {
-            const z = (j - 1) * 0.47
-            tube(steel, a * 0.43, 2.35 + 0.2 * z, z, 0.44, 0.32, 0.44, -0.22)
-            tube(black, a * 0.43, 2.53 + 0.2 * z, z, 0.33, 0.08, 0.33, -0.22)
-            spike(c, a * 0.43, 2.66 + 0.2 * z, z, 0.26, 0.29, 0.26, -0.22)
-          }
-        }
-      } else if (i === 13) {
-        for (const a of sides) pod(a * 0.59, 1.84, 0)
-        tube(black, 0, 2.24, 0, 0.24, 0.97, 0.24)
-        for (let j = -3; j <= 3; j++) {
-          const x = j * 0.21
-          box(
-            plate,
-            x,
-            2.64,
-            -0.09 + x * x * 0.46,
-            0.174,
-            0.63,
-            0.12,
-            0.26,
-            -x * 0.8,
-          )
-          bar(
-            glow,
-            x,
-            2.67,
-            0.018 + x * x * 0.46,
-            0.15,
-            0.09,
-            0.06,
-            0.26,
-            -x * 0.8,
-          )
-        }
-      } else
-        for (let j = 0; j < [2, 1, 4][i - 10]; j++)
-          gun(
-            (j - ([2, 1, 4][i - 10] - 1) * 0.5) * 0.26,
-            1.52,
-            0.38,
-            i === 11 ? 2 : 1.03,
-            i === 11 ? 0.29 : 0.16,
-          )
-      joint('turret')
-    } else if (i === 6) {
-      tube(steel, 0, 0.84, 0, 0.58, 0.76, 0.58)
-      tube(c, 0, 1.14, 0, 0.64, 0.12, 0.64)
-      box(plate, 0, 1.32, 0, 0.29, 0.39, 1.95)
-      for (let j = -3; j <= 3; j++)
-        bar(j % 2 ? dark : glow, 0, 1.53, j * 0.24, 0.19, 0.03, 0.15)
-      for (const a of sides) {
-        bar(steel, a * 0.73, 1.13, 0, 1.18, 0.13, 0.19, 0, 0, a * 0.15)
-        bar(black, a * 0.92, 1.41, 0, 1.45, 0.15, 2.09, 0.29)
-        for (let j = 0; j < 6; j++)
-          for (let k = 0; k < 4; k++) {
-            const z = 0.8 - j * 0.33
-            bar(
-              [0x1b4273, 0x225399, 0x306aab][(j + k) % 3],
-              a * (0.41 + k * 0.34),
-              1.51 - z * 0.3,
-              z,
-              0.325,
-              0.045,
-              0.318,
-              0.29,
-            )
-            bar(
-              0x80add2,
-              a * (0.41 + k * 0.34),
-              1.54 - z * 0.3,
-              z,
-              0.014,
-              0.012,
-              0.308,
-              0.29,
-            )
-          }
-        for (const edge of [0.21, 1.62])
-          bar(silver, edge * a, 1.5, 0, 0.055, 0.08, 2.11, 0.29)
-        bar(glow, 1.61 * a, 1.55, 0, 0.025, 0.035, 1.35, 0.29)
-        for (const j of sides)
-          bar(
-            steel,
-            a * 0.92,
-            1.48 + j * 0.29,
-            -j * 0.99,
-            1.47,
-            0.09,
-            0.045,
-            0.29,
-          )
-      }
-    } else if (i === 19) {
-      box(plate, 0, 0.96, 0, 1.97, 1.21, 1.97)
-      bar(c, 0, 1.59, 0, 1.75, 0.05, 0.41)
-    } else if (i === 15 || i === 5 || i === 18) {
-      for (let j = 0; j < 4; j++)
-        tube(
-          j === 2 ? c : plate,
-          0,
-          0.64 + j * 0.32,
-          0,
-          1.44 - j * 0.21,
-          0.29,
-          1.44 - j * 0.21,
-        )
-      joint('base')
-      if (i === 15) {
-        bar(dark, 0, 2.26, 0, 0.16, 1.6, 0.15)
-        box(plate, 0, 2.93, 0, 2.12, 0.72, 0.27, 0.41)
-        bar(glow, 0, 2.98, 0.17, 1.86, 0.11, 0.07)
-      } else
-        for (let j = 0; j < 3; j++)
-          bar(
-            dark,
-            0,
-            1.91,
-            0,
-            i === 5 ? 1.4 : 1.93,
-            0.22,
-            0.17,
-            0,
-            (j * Math.PI) / 3,
-          )
-      joint('spin')
-    } else {
-      const h = i === 7 ? 2.16 : 1.15
-      for (let j = 0; j < (i === 9 ? 4 : 3); j++) {
-        const a = (j * Math.PI * 2) / (i === 9 ? 4 : 3) + 0.77,
-          x = Math.cos(a) * 0.59,
-          z = Math.sin(a) * 0.59
-        tube(dark, x, 0.56 + h * 0.46, z, 0.77, h, 0.77)
-        for (let b = 0; b < 4; b++)
-          tube(b % 2 ? plate : c, x, 0.53 + h * 0.29 * b, z, 0.81, 0.14, 0.81)
-        tube(black, x, 0.54 + h, z, 0.49, 0.1, 0.49)
-        tube(i === 16 ? 0x68ffad : glow, x, 0.6 + h, z, 0.33, 0.09, 0.33)
-      }
-      if (i === 16)
-        for (let j = 0; j < 2; j++)
-          bar(0x54ff9b, 0, 2.09, 0, 0.32, 0.11, 1.52, 0, (j * Math.PI) / 2)
-      if (i === 9)
-        for (let j = -2; j <= 2; j++)
-          box(j === 0 ? c : plate, j * 0.34, 1.85, 0, 0.3, 0.2, 1.62)
-      if (i === 17 || i === 8)
-        spike(plate, 0, 1.5, 0, 0.84, i === 17 ? 2.6 : 1.7, 0.84)
-    }
-  } else if (d.air) {
     airframe(d, {
       box,
       tube,
@@ -690,6 +225,7 @@ export function model(d) {
           -0.32,
         )
       bar(steel, a * 0.48, 0.88, -0.21, 0.13, 0.81, 0.13, 0.24)
+      greaves(d,a,{box,bar,tube,spike,part,plate,c,glow,dark,black,steel})
       joint(a < 0 ? 'left' : 'right')
     }
     tube(black, 0, 1.33, 0, 0.83, 0.61, 0.83)
@@ -891,8 +427,11 @@ export function model(d) {
             -a * 0.86,
           )
   }
+  optics(d,{box,bar,tube,spike,part,plate,c,glow,black,dark,steel,silver})
+  rigs(d,{box,bar,tube,spike,part,plate,c,glow,black,dark,steel,silver})
+  livery(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   hardware(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
-  if(d.b)fixtures(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
+  outfit(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   if (pos.length) joint('hull')
   templates.set(d, root)
   return root.clone()

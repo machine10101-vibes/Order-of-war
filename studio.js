@@ -16,8 +16,9 @@ function createRig() {
   key.position.set(-4, 8, 6)
   rim.position.set(2, 4, -5)
   key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.bias = -0.0006
+  key.shadow.mapSize.set(1536, 1536)
+  key.shadow.normalBias = .006
+  key.shadow.bias = -0.00012
   scene.add(key, rim, new T.HemisphereLight(0xf3faff, 0x908580, 1.65))
   const base = new T.Mesh(
     new T.CylinderGeometry(2.35, 2.4, 0.16, 64),
@@ -61,6 +62,15 @@ export function inspect(host, d) {
   const bounds = new T.Box3().setFromObject(subject),
     y = d.air ? 0.23 : bounds.max.y * 0.46
   if (d.air) subject.position.y = 0.64
+  // Bound a full rotation, including long barrels and angled side pylons.
+  const envelope=d.b ? new T.Sphere(new T.Vector3(0,y,0),0) : null
+  if(envelope){
+    const v=new T.Vector3()
+    for(const node of subject.children){
+      const a=node.geometry.attributes.position
+      for(let j=0;j<a.count;j++)envelope.radius=Math.max(envelope.radius,v.fromBufferAttribute(a,j).distanceTo(envelope.center))
+    }
+  }
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label', d.name + ' model. Drag to rotate.')
   host.replaceChildren(canvas)
@@ -79,7 +89,7 @@ export function inspect(host, d) {
     if (!w || !h) return
     renderer.setSize(w, h, false)
     const size =
-      Math.max(
+      envelope ? envelope.radius*1.055*Math.max(1,h/w)/zoom : Math.max(
         d.air ? 2.55 : 2.19,
         bounds.max.y * 0.68,
         Math.max(Math.abs(bounds.min.z),bounds.max.z,Math.abs(bounds.min.x),bounds.max.x)*1.07*Math.min(1,Math.sin(pitch)+.14),

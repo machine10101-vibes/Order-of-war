@@ -1,16 +1,13 @@
+import {strata,relief} from './geology.js'
+import {posts,paintPosts} from "./recon.js"
+import {gateways,paintGates} from "./gates.js"
+import {crown,paintCrown} from './crown.js'
+import {depots,paintPads} from './depots.js'
 import {signals,paintSignals} from './signals.js'
 import {coverSites,paintCover} from './tactics.js'
 import { airspace, drawLanes } from './flight.js'
 import { theatre, paintTrail, paintCaches } from './routes.js'
 // Coordinates are in battlefield metres. Paired landmarks rotate 180° around the center.
-const themes = {
-  Desert: ['#654632', '#cca570', '#f6e6be', 0xffdfbb, 0xacefff],
-  Tundra: ['#234363', '#92bcce', '#ffffff', 0xe4f8ff, 0x73eaff],
-  Volcanic: ['#271e2a', '#62545a', '#fc7334', 0xffbb87, 0xff7644],
-  Forest: ['#193533', '#798c50', '#d9d692', 0xffedc6, 0x95f979],
-  Salt: ['#3e5360', '#b8aa95', '#fffbed', 0xfff7eb, 0xbefaff],
-  Badlands: ['#502231', '#bf6042', '#ecb979', 0xffd3ae, 0xffb756],
-}
 const sq = (n) => n * n
 const pair = ([x, z]) => [
   { x, z },
@@ -363,7 +360,9 @@ export const maps = plans.map(
               19,
           ),
         )
+        const shoulder = Math.min(1, Math.max(0, (route.offset(x,z)-3.5)/5))
         grid[(z + 14) * 209 + x + 14] =
+          relief(id,x-90,z-90,y)*apron*shoulder*shoulder*(3-2*shoulder) +
           y * apron * (0.68 + 0.32 * Math.min(1, route.offset(x, z) / 7)) +
           0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
           0.32 * sin((x + z) * 0.11)
@@ -405,9 +404,9 @@ export const maps = plans.map(
         v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
       )
     }
-    const towers=signals(id)
+    const towers=signals(id),pads=depots(id),gates=gateways(id),lookouts=posts(id)
     // Level each platform and grade the approaches on the same grid used for line of sight.
-    for(const p of towers){
+    for(const p of [...towers,...pads,...gates,...lookouts]){
       const y=height(p.x,p.z)
       for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
         const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
@@ -415,13 +414,20 @@ export const maps = plans.map(
         grid[j]=y+(grid[j]-y)*a*a*(3-2*a)
       }
     }
-    const palette = themes[biome]
+    const hub=crown(id)
+    const target=height(90,90)+hub.rise
+    for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
+      const k=(104+z)*209+104+x
+      const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-5)/8))
+      grid[k]=target+(grid[k]-target)*a*a*(3-2*a)
+    }
+    const palette = strata[id].slice(0,5)
     return {
       id,
       name,
       biome,
       hint,
-      sky: airspace(id),cover,signals:towers,
+      posts:lookouts,gates,crown:hub,sky: airspace(id),cover,signals:towers,pads,
       veins,
       relays,
       height,
@@ -442,14 +448,15 @@ export function pigment(m, x, z) {
   const band =
     sin(x * 0.22 + z * 0.17 + sin(z * 0.24) * 1.8) * 0.12 +
     cos(z * 0.21 - x * 0.12) * 0.09
-  const k = 0.51 + band + h * 0.116
+  const k = 0.52 + band*.71 + h * 0.109 +
+    .048 * sin(.68*x+.35*z+cos(.54*z)) + .052 * cos(.47*z-.54*x)
   return k < 0.6 ? mix(dark, mid, k / 0.6) : mix(mid, light, (k - 0.6) * 1.7)
 }
 const cache = new Map()
 export function chart(m) {
   if (cache.has(m.id)) return cache.get(m.id)
   const canvas = document.createElement('canvas'),
-    n = 240
+    n = 432
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d'),
     pixels = ctx.createImageData(n, n)
@@ -457,29 +464,31 @@ export function chart(m) {
     const x = ((i % n) * 180) / n,
       z = (Math.floor(i / n) * 180) / n
     const h = m.height(x, z),
-      sun = 1 + (m.height(x + 1, z + 1) - h) * 0.75
+      sun = 1 + (m.height(x + 1, z + 1) - h) * 0.5
     const v =
       (Math.floor(h * 0.8) !== Math.floor(m.height(x + 0.8, z + 0.8) * 0.8)
-        ? 0.72
+        ? 0.85
         : 1) * sun
     pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
   }
   ctx.putImageData(pixels, 0, 0)
-  ctx.scale(4 / 3, 4 / 3)
+  ctx.scale(n / 180, n / 180)
   paintTrail(ctx, m)
   cache.set(m.id, canvas)
   return canvas
 }
 export function preview(canvas, m) {
-  canvas.width = canvas.height = 240
+  const n = chart(m).width
+  canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d')
   ctx.drawImage(chart(m), 0, 0)
   ctx.fillStyle = '#0a131e33'
-  ctx.fillRect(0, 0, 240, 240)
-  ctx.scale(4 / 3, 4 / 3)
+  ctx.fillRect(0, 0, n, n)
+  ctx.scale(n / 180, n / 180)
   drawLanes(ctx, m.sky)
   paintCover(ctx,m.cover)
   paintSignals(ctx,m.signals)
+  paintPads(ctx,m.pads)
   for (const p of m.veins) {
     ctx.fillStyle = '#82f9ff'
     ctx.strokeStyle = '#182735'
@@ -501,6 +510,9 @@ export function preview(canvas, m) {
     ctx.strokeRect(-5, -5, 10, 10)
     ctx.restore()
   }
+  paintCrown(ctx,m.crown)
+  paintGates(ctx,m.gates)
+  paintPosts(ctx,m.posts)
   for (const [x, z, col] of [
     [32, 148, '#ffcd44'],
     [148, 32, '#ff4d4d'],

@@ -37,10 +37,10 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 
 - `catalog.js` defines faction traits, equipment and price curves. `battle.js` runs combat, local steering, scouting, salvage, resource flow and AI on a 50 ms step.
 - `models.js`, `surfaces.js` and `view.js` build and render the battlefield. `app.js` handles touch, keyboard, HUD, menu and audio.
-- `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
+- The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.8.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.13.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -59,7 +59,7 @@ Run `node --test tactics.test.js` for the new command and battlefield coverage.
 - Select **Forces** (R) to focus an individual, find idle or damaged units or select an entire group. **Flight control** in this panel commands your full fleet. For a smaller wing, select aircraft in the field and press **Flight**. Time pauses inside these panels.
 - The cyan lines in the briefing, flight panel and tactical map show two mirrored corridors per map. Air units within 6 m get +35% speed either way. Select aircraft or activate **Grid** to show the lanes. The lane buttons replace aircraft orders with five points from your own base toward the opposing Nexus. These orders start back at the friendly end even for aircraft already deployed.
 - **Afterburn** gives +60% speed for 6 seconds, recharging 30 seconds from activation. It applies to all ready aircraft in the wing at 60 energy each. Speed modifiers multiply. **Escort** follows a friendly mobile leader. New orders, Stop or loss of the leader end the escort.
-- **Retreat** splits a group by each unit’s closest compatible service facility. Aircraft can also return to a completed Flight deck, which restores 12 HP/s to its nearest damaged friendly aircraft within 11 m. Units without a suitable facility retreat to the Nexus. Repair drones prioritize aircraft and use leftover repair power on other allies.
+- **Retreat** splits a group by each unit’s closest compatible service facility. Aircraft can also return to a completed Flight deck, which restores 12 HP/s (15 for Aether) to the most damaged aircraft by percentage within 11 m. Units without a suitable facility retreat to a stationary mechanic or the Nexus. Repair drones prioritize aircraft and use leftover repair power on other allies.
 - **Manage** installs an optional, permanent faction system on any completed building, including the Nexus, for 120 metal and 250 energy. Bastion Last stand reduces incoming damage by 20% when hit at half health or below. Vesper Launch field gives nearby allies +18% movement within 12 m, once even when multiple fields overlap. Aether Far lens extends vision and strike authorization by 14 m. Mire Regrowth adds 6 HP/s after 6 seconds without damage. These stack with the faction traits below.
 - Interceptors test the entire missile path each tick. Blast damage to secondary targets decreases from 72% to 24% of the base hit across the blast radius. AI flight decks add interceptors on even waves when hostile aircraft are visible. AI bases install faction systems with spare resources.
 
@@ -139,3 +139,57 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - Redesigned equipment on walkers, aircraft, ground vehicles and structures, with shared components and distinct final geometry. Bastion airframes gain 12% HP and Aether units gain 6 m of sight. Four mobile names changed to avoid duplication with structures. Parallax became Astrolabe, Ripper became Shredder, Scythe became Reaver, and Carapace became Shellback.
 - Corrected stale construction blockers and builders, repeated cancellation refunds, overlong column spacing, sweep visibility under scans and resource rates in the HUD. The economy forecast remains a projection of requested demand.
 - Run `node --test signals.test.js` for the release checks, including distinct names and model positions across 224 assets.
+
+## Forward logistics · 0.9.0
+
+- **Save battle** from Pause creates a single checkpoint in local browser storage. A subsequent save replaces that slot. Use **Continue** on the main menu and choose **Load checkpoint**. The restored skirmish begins in planning mode. Press **Run** to advance. Stay in the same browser profile on the same origin. Private browsing, clearing site data, or moving a standalone HTML file can remove access to the save.
+- **Reinforcements** opens from unit capacity in the top bar. Order 1, 3, 5 or 10 units across matching factories. Each job goes to the earliest projected completion at full funding, accounting for boost duration. Disabled, unfinished and full queues are skipped. Select a factory and open **Manage** to set target priority and auto-retreat for future deployments. The individual factory rally point still applies.
+- **Energy reserve** opens from either resource counter. Protect 300, 800 or 1,100 energy from automatic production spending. Manual orders can spend the reserve. Production resumes when energy exceeds the threshold.
+- Each map has two rearm pads connected to the main route by speed-boosting service roads. See **Sites** for the locations. An armed ground unit that stays inside the 7 m ring for three uninterrupted seconds without enemy ground forces gains a 25% faster firing rate for 20 seconds, even after leaving. A contest resets loading. Both armies can use a pad. The Nexus AI stages eligible escorts before an attack.
+- **Faction intel** offers **All 55** to search a whole faction by line, role, trait or name and preserves the search on return from inspection. The geometry pass adds faction-specific walker optics, vehicle noses, engine clusters, transfer gates and structure equipment, baked into existing model buffers. See `outfit.js` for the component definitions.
+- Caches retain excess resources, airfields share healing by damage percentage, patrol orders preserve factory waypoints, destroyed boosters stop accelerating production immediately and cancelled foundations release pursuing attackers.
+- Run `npm test` for the full suite. The new checks in `logistics.test.js` include deterministic checkpoint continuation, rearm timing, route access, factory settings and order allocation.
+
+## Crown operations · 0.10.0
+
+- Choose **Crown** to win by holding the center for a total of 60 seconds or by destroying the enemy Nexus. Send ground units into the 8 m capture circle. An empty or contested center pauses the clock and shuts down the field.
+- In all three modes, open **Sites** to check the central landmark, select a category or send a selected ground squad. Each map has its own tower, graded terrain and field radius. The field gives friendly ground units extra movement speed, armor, repair or range.
+- Use **Forces** to find units by name, role or number. Filter by health or veteran status, then select the group. In **Tactics**, pick a ground leader to guard or plot a repeating route with two to six stops.
+- Select a completed structure and choose **Manage** to restore up to 22% health for 75 metal and 180 energy. Each structure has its own 60-second cooldown.
+- The models now carry faction-specific chest and leg equipment, side armor, aircraft sensors and foundations. Existing doctrine bonuses still apply.
+
+## Transit gates · 0.11.0
+
+- Search maps by gate name or filter by Crown field. Each battlefield has one linked pair, marked A and B.
+- Select ground units and open **Sites → Transit gates**. Send up to five units to an entrance. After arrival open the panel again to jump for 80 energy per unit, with a 35-second cooldown per army. Enemies in the entrance or a blocked landing prevent travel. Veteran and Brutal Nexus opponents can use the gates to flank.
+- Choose **Forces → Nexus workshop** within 24 m of your core to refit a unit once. Bastion takes 12% less damage, Vesper moves 16% faster, Aether sees 6 m farther and Mire heals 3 HP/s after six damage-free seconds. Recycling requires confirmation and available storage.
+- Open **Unit capacity → Transfer production** to reassign a job to another operational factory of the same type. It keeps the progress paid for. The new factory sets its deployment orders.
+- Choose a factory and use **Manage → Deployment patrol** to draw a repeating path for future units. Use rally restores the previous rally path. A fresh rally order or Stop clears the automatic patrol.
+- The models add role-specific forearm weapons, wingtip equipment, roof fittings and exterior service bays. All 224 models are checked for distinct name, valid coordinates, different geometry and a faction trait.
+
+## Reconnaissance · 0.12.0
+
+- Open **Sites → Reconnaissance** or press **N**. The panel pauses the battle. Tap the map to aim a 32 m orbital scan or select View to move the camera. The original HUD scan still centers on the camera.
+- Hold a turquoise watchpost with a ground unit for four continuous seconds to illuminate 34–44 m. The feed stays up for 15 seconds after departure. Enemy ground units cut it immediately. Each map has a mirrored pair. Search the map picker by post name or filter by sensor range.
+- Select ground units and press **Deploy** to leave a probe at the lead unit for 160 energy. It sees 26 m (34 m for Aether) for 45 seconds. One active probe per team. A 30-second cooldown starts on deployment.
+- **Trigger EMP** consumes the probe. Enemy mobile weapons and mobile missile interceptors within 12 m stop firing for five seconds. Movement, repair beams, buildings and projectiles already in flight remain active.
+- Mark a live contact for 200 energy. Incoming damage increases by 20% for 12 seconds, with a 35-second army cooldown. A mark does not provide sight. The radar saves last-known coordinates for up to 30 seconds. Scouting an empty location clears its marker. Veteran and Brutal enemies can mark your units. They can also scout posts during Nexus matches.
+- **Faction intel** supports a metal ceiling and **Forces** lets you combine a production line with search and readiness filters. Units and structures have faction-specific sensor hardware. The atlas covers the 220 buildable designs. The four starting cores also use the updated meshes.
+- The first patrol point now determines a new unit's exit direction. Aircraft form escort slots immediately. The closest ready interceptor engages first. Wreckage rendering, salvage orders and sensor coverage share a visibility check.
+- Run `node --test recon.test.js` for the new regression checks and `npm test` for the full suite.
+
+## Unit refit
+
+All four factions share the original role chassis. Updated geometry uses the existing animation pivots. The new assemblies include separate vehicle running gear, walker pistons, aircraft compressors and faction-specific protection. A shared 2,048 px procedural surface sheet adds unit ID plates, fasteners and paint wear. Detailed parts use a second cached geometry set on close zoom at high quality. Tactical zoom and performance mode use lighter geometry with the same material. The intel viewer always uses the detailed set. Stats and save format are unchanged.
+
+
+## Building refit
+
+The 84 facilities use the faction and site parameters in `architecture.js` and the model kit in `facility.js`. The 2,048 px surface sheet has a separate strip of 84 ID plates. All structures have cached close and tactical geometry. Keep the base and rotating assemblies in the same order at both levels, since the battlefield swaps their buffers on zoom. The five defensive mounts turn independently. The radar, drill and accelerator use a separate rotor. Use New skirmish to inspect the Nexus and switch factions, or select a building in Faction intel for a closer view. Existing balance values, costs, footprints and saved skirmishes are unchanged.
+
+## Terrain and environments · 0.13.0
+
+- Each of the 16 maps has a distinct relief profile and palette. Slopes, road shoulders and the graded pads use the same height field as movement and line of sight.
+- The 308 × 308 terrain mesh combines the ground texture with a procedural, mipmapped surface tile. Wind, slope, altitude and fractures determine the appearance of sand, blue ice, volcanic seams, forest soil, salt and sandstone.
+- Rocks, ice fins, conifers and grass are seeded scenery. Shallow brine, glowing seams and ice are visual surface treatments. They do not block movement or inflict damage.
+- The map picker, patrol planner and gate displays share 432 × 432 tactical previews.
