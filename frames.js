@@ -19,6 +19,9 @@ export function frame(g,t){
     const {id,x,z,hp,angle,walk,cool,moved,vx,vz,rank,marked,jammed,braced,linked,fortified,refit,hurt,primedUntil,burnUntil}=u
     const data=u.t===t?{...u,orders:u.orders.map(order),rally:order(u.rally),waypoints:u.waypoints?.map(order),queue:u.queue.map(job)}:
       {id,x,z,hp,angle,walk,cool,moved,vx,vz,rank,marked,jammed,braced,linked,fortified,refit,hurt,primedUntil,burnUntil,orders:[],queue:[]}
+    // Two repairers can heal one another. Never embed their live object
+    // graph (including target orders) in a JSON snapshot.
+    if (data.repairing) data.repairing = data.repairing.id
     delete data.sight
     units.push({...data,site:job(u.site),d:u.d.i,b:!!u.d.b,t:local(u.t),visible:true,seen:u.t!==t})
   }
@@ -62,6 +65,8 @@ export function applyFrame(g,f){
   }
   for(const [i,u] of old)if(!next.has(i))u.hp=0
   g.all=[...next.values()]
+  // Accept both ID references and older snapshots with embedded patients.
+  for(const u of g.all)if(u.repairing)u.repairing=next.get(u.repairing.id??u.repairing)
   for(const u of g.all)for(const o of [...u.orders,u.rally,...u.waypoints||[]])if(o){
     o.target=next.get(o.target);o.escort=next.get(o.escort)
   }

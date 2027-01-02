@@ -1,9 +1,11 @@
 // Run from a local browser to regenerate the HUD atlas after changing models.
 import * as T from './assets/three.js'
-import { books } from './catalog.js'
+import { books, BIODOME } from './catalog.js'
 import { model } from './models.js'
+// The Nexus is slot 55 of each faction. Biodomes have their own sprite sheet.
+export const atlasEntries = books.flatMap(b=>[...b.units,...b.structures.slice(0,BIODOME)])
 export function atlas() {
-  const size = 128
+  const size = 160
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setSize(size, size)
   const scene = new T.Scene(),
@@ -15,10 +17,9 @@ export function atlas() {
   scene.add(light, rim, new T.HemisphereLight(0xffffff, 0xd7c4ac, 1.8))
   const canvas = document.createElement('canvas')
   canvas.width = size * 11
-  canvas.height = size * 20
+  canvas.height = size * Math.ceil(atlasEntries.length / 11)
   const ctx = canvas.getContext('2d')
-  books
-    .flatMap((b) => [...b.units, ...b.buildings])
+  atlasEntries
     .forEach((d, i) => {
       const o = model(d)
       const box = new T.Box3().setFromObject(o)

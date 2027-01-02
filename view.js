@@ -990,8 +990,6 @@ export class View {
       map.strokeStyle = p.danger ? red : gold
       map.stroke()
     }
-    map.strokeStyle = red
-    map.strokeRect(142, 26, 12, 12)
     map.strokeStyle = 'white'
     map.strokeRect(-left / s, -top / s / tilt, w / s, h / s / tilt)
   }

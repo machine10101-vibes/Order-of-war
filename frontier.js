@@ -131,7 +131,9 @@ export function expand(src){
     lanes.push([point(56,304),point(46,191+bend),point(125+bend,100),point(215,58),point(304,56)])
   }
   m.sky={name:src.sky.name,lanes,contains:p=>lanes.some(line=>line.some((v,i)=>i>0&&segmentDistance(p,line[i-1],v)<=6))}
-  m.route={...src.route,caches,points:[...trails[0],...trails[1].slice(0,-1).reverse()],spurs,offset:roads(spurs)}
+  let roadDistance
+  m.route={...src.route,caches,points:[...trails[0],...trails[1].slice(0,-1).reverse()],spurs,
+    offset:(x,z)=>(roadDistance??=roads(spurs))(x,z)}
   let data
   m.height=(x,z)=>sample((data??=watershed(src,m)).grid,x,z)
   m.moisture=(x,z)=>sample((data??=watershed(src,m)).humidity,x,z)/255

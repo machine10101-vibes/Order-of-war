@@ -936,7 +936,7 @@ function objectiveBoard(){
  const rows=[
   ...game.pads.map((p,i)=>({p,name:p.name+' '+(i+1),sub:p.contested?'Contested':p.loading?'Rearming · '+Math.floor(p.loading*100)+'%':'Rearm · +25% fire rate for 20 s',color:'#65efdb'})),
   ...game.signals.map((p,i)=>({p,name:p.name+' '+(i+1),sub:signalStatus(p),color:'#ffa1f0'})),
-  ...game.relays.map((p,i)=>({p,name:i?'Relay '+(i+1):hub.name,sub:p.contested?'Contested':p.owner===null?'Neutral':p.owner===0?'Friendly':'Hostile',color:p.owner===0?'#ffcf71':p.owner===1?'#ff8476':'#c6d5db'})),
+  ...game.relays.map((p,i)=>({p,name:i?'Relay '+(i+1):hub.name,sub:p.contested?'Contested':p.owner===null?'Neutral':p.owner===0?'Friendly':'Hostile',color:teams[p.owner]??'#c6d5db'})),
   ...m.cover.map((p,i)=>({p,name:p.name+' '+(i+1),sub:'Ground cover · −15% damage',color:'#92ecac'})),
   ...game.stations.map((p,i)=>({p,name:p.landmark+' '+(i+1),sub:p.type+' station',color:'#cfa8ff'})),
   ...m.vents.map((p,i)=>({p,name:p.name+' '+(i+1),sub:'+'+p.output+' E/s',color:'#ffb86b'}))
@@ -1059,7 +1059,7 @@ function flightControl(wing) {
   )
   dashboard(
     'Flight control',
-    `<div class="airChart"><canvas id="skyChart"></canvas><div><small>${game.map.name} / ${wing.length} aircraft</small><h3>${sky.name}</h3><p>The cyan lanes give +35% airspeed within 6 m. Routes start near your Nexus and end near the enemy base.</p></div></div>
+    `<div class="airChart"><canvas id="skyChart"></canvas><div><small>${game.map.name} / ${wing.length} aircraft</small><h3>${sky.name}</h3><p>The cyan lanes give +35% airspeed within 6 m. Each route starts at the end nearest your lead aircraft.</p></div></div>
  ${
    wing.length
      ? `<div class="commands">${sky.lanes.map((_,i)=>`<button data-lane="${i}">Lane ${i+1}</button>`).join('')}<button id="returnAir">Retreat</button></div>
@@ -1067,7 +1067,7 @@ function flightControl(wing) {
  <div class="wingRow"><select aria-label="Escort leader" id="pilot">${leaders.map((v) => `<option value="${v.id}">${v.d.name} · ${v.id} / ${Math.ceil((v.hp / v.d.hp) * 100)}%</option>`).join('')}</select><button id="guard" ${leaders.length ? '' : 'disabled'}>Escort</button></div>`
      : '<p>Train aircraft from a Flight deck to fly these routes.</p>'
  }
- <small>Flight decks service one aircraft within 11 m at 12 HP/s.</small>`,
+ <small>Flight decks share ${team.f===2?15:12} HP/s among damaged aircraft within 11 m, prioritizing the lowest health percentage.</small>`,
   )
   gamePreview($('skyChart'),game)
   if (!wing.length) return
@@ -1122,7 +1122,7 @@ function manage(u) {
     focus.value=u.dispatch?.priority??0
     focus.onchange=()=>game.configureBay(u,+focus.value,!!u.dispatch?.fallback)
     $('trainRetreat').onclick=()=>{
-      game.configureBay(u,+focus.value,!u.dispatch?.fallback)
+      if(!game.configureBay(u,+focus.value,!u.dispatch?.fallback))return directory()
       $('trainRetreat').textContent='Auto-retreat · '+(u.dispatch.fallback?'On':'Off')
       $('trainRetreat').setAttribute('aria-pressed',u.dispatch.fallback)
     }
@@ -1901,7 +1901,7 @@ function hud() {
     }
     $('clear').onclick = () => choose(place ? selection : [])
     $('stop').onclick = () => {
-      extra(game,'stop',selection)
+      if(selection.length)extra(game,'stop',selection)
       place = null
       attack = patrolMode = targeting = false
       hud()
@@ -2044,7 +2044,7 @@ function hud() {
       Math.floor(job.p * 100) +
       '%'
   }
-  const prog = document.querySelector('progress')
+  const prog = $('orders').querySelector('progress')
   if (prog && job) prog.value = job.p
 }
 function issueStrike(p, right) {
@@ -2060,9 +2060,12 @@ function issueStrike(p, right) {
 function tap(x, y, right, shift) {
   const p = view.point(x, y),
     hit = view.pick(game, x, y)
+  // The camera can see past the perimeter. Keep movement packets inside
+  // the same bounds used by the simulation without relocating buildings.
+  const dest = { x: clamp(p.x,0,game.size), z: clamp(p.z,0,game.size) }
   if (targeting) return issueStrike(p, right)
   if (patrolMode) {
-    if (!right) game.patrol(selection, p)
+    if (!right) game.patrol(selection, dest)
     patrolMode = false
     hud()
     notice(right ? 'Patrol canceled' : 'Patrol started')
@@ -2078,7 +2081,10 @@ function tap(x, y, right, shift) {
       notice(err, true)
       return
     }
-    game.build(0, place, p)
+    if (!game.build(0, place, p)) {
+      notice('Construction unavailable',true)
+      return
+    }
     sound(490, 0.26)
     notice('Construction started')
     if (!shift) place = null
@@ -2091,7 +2097,7 @@ function tap(x, y, right, shift) {
     sound()
   } else if (selection.some((u) => !u.d.b || factory(u))) {
     const target = hit?.t ? hit : null
-    game.order(selection, p, target, shift || chain, attack)
+    game.order(selection, dest, target, shift || chain, attack)
     if (attack) notice('Attack move confirmed')
     attack = false
     sound(280, 0.12, 0.055, 510)
@@ -2201,7 +2207,7 @@ $('map').onpointermove = (e) => {
 }
 window.onresize = () => view?.resize()
 window.onkeydown = (e) => {
-  if (!game || panel.open) return
+  if (!game || panel.open || game.end !== null) return
   keys[e.code] = true
   if (e.code === 'Escape') {
     e.preventDefault()
@@ -2266,7 +2272,12 @@ function loop(now) {
       hudTime = now + 150
     }
     view.render(game, selection, place, pointer, drag, targeting)
-    if (game.end !== null) pause()
+  }
+  // Multiplayer keeps running while a dashboard is open. Resolve the
+  // match immediately so stale controls cannot keep spending resources.
+  if (game && game.end !== null && (!panel.open || !panel.classList.contains('results'))) {
+    pause()
+    panel.classList.add('results')
   }
   requestAnimationFrame(loop)
 }
