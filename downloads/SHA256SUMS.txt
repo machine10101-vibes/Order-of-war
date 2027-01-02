@@ -1,0 +1,2 @@
+98a26ccfce21eaec74cf2b672b248ad162da0b989bfae3f3a68a9d0e80531fd7  Order-of-War-0.14.0.apk
+44be2700177667bb2661513886c9fbe75d0125b0e698bec26ecd96de948ff063  Order-of-War-0.14.0.exe

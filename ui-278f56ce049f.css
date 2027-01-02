@@ -2720,3 +2720,39 @@ dialog.reconPanel{width:min(840px,95vw);padding:clamp(14px,2vw,26px);background:
  .theatreFilters select{flex:1 1 30%}
  .theatreFilters #lookup{flex:1 1 65%}
 }
+
+/* Offline editions are offered on the web menu only. */
+#downloads {
+  position:absolute; right:3.2%; bottom:max(11%,56px); display:flex;
+  background:#0c1117e8; border:1px solid #ffffff45;
+  box-shadow:0 8px 30px #0005;
+}
+#downloads a {
+  display:flex; align-items:center; gap:13px; padding:13px 20px;
+  color:#f5f5ed; text-decoration:none; text-transform:uppercase;
+  font:20px/1 Barlow; letter-spacing:.05em;
+}
+#downloads a+a { border-left:1px solid #fff3 }
+#downloads a:is(:hover,:focus-visible){ background:#342818; outline:1px solid var(--gold) }
+#downloads svg {width:24px; height:24px; color:var(--gold)}
+#downloads small {display:block; font:600 11px/1.1 Raj; letter-spacing:.07em; margin-top:5px; color:#ffcf76}
+@media(max-width:850px),(max-height:570px){
+  #downloads a {font-size:17px; gap:8px; padding:9px 12px}
+  #downloads svg {width:19px;height:19px}
+  #downloads small {font-size:10px; margin-top:3px}
+}
+@media(max-width:720px) and (orientation:landscape){
+  #downloads {flex-direction:column;bottom:max(13%,55px)}
+  #downloads a+a {border-left:0; border-top:1px solid #fff3}
+}
+@media (orientation:portrait){
+  #home:has(#downloads) #menu {top:auto; bottom:19%; transform:none; width:86%;left:7%}
+  #home:has(#downloads) #options {width:100%;gap:min(1.15vh,10px)}
+  #home:has(#downloads) #options button {height:clamp(36px,6.1vh,60px)}
+  #home:has(#downloads) h1 {margin-bottom:3vh}
+  #downloads {left:7%; right:7%; bottom:8.3%;height:clamp(42px,7.8vh,74px)}
+  #downloads a {flex:1; padding:5px; justify-content:center}
+  #downloads small {letter-spacing:.015em}
+  #home:has(#downloads) footer {bottom:2.4%;left:7%}
+  #place {display:none}
+}

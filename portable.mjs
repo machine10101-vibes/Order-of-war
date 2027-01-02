@@ -14,6 +14,7 @@ const licenses = ['three', 'rajdhani', 'barlow-condensed']
   .map((n) => read('assets/' + n + '-LICENSE.txt', 'utf8'))
   .join('\n')
 let html = read('index.html', 'utf8')
+  .replace(/<nav id="downloads"[\s\S]*?<\/nav>/,'')
   .replace(/<script type="importmap"[^>]*>[\s\S]*?<\/script>/, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
   .replace(
