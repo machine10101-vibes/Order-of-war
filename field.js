@@ -78,6 +78,17 @@ export class Field {
         }
       }
     }
+    for(const p of m.cover){
+      const a=p.angle
+      for(let j=-2;j<=2;j++){
+        const x=p.x+Math.cos(a)*j*2.14-Math.sin(a)*5.9,z=p.z-Math.sin(a)*j*2.14-Math.cos(a)*5.9
+        const y=m.height(x,z)
+        this.part(this.blocks,0x343b42,x,y+.22,z,2.02,.56,1.22,a)
+        this.part(this.blocks,0x788b84,x,y+.64,z,1.88,.41,.61,a)
+        this.part(this.light,0x85efa0,x,y+.89,z,.55,.055,.10,a)
+        this.part(this.blocks,0x4c5152,x,y+.1,z,2.13,.18,2.5,a)
+      }
+    }
     this.fixed = [this.blocks.count, this.light.count]
   }
   update(game) {

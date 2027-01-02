@@ -1,3 +1,4 @@
+import {paintCover,inCover} from './tactics.js'
 import { vision, drawLanes } from './flight.js'
 import { Field } from './field.js'
 import { paintCaches } from './routes.js'
@@ -329,6 +330,11 @@ export class View {
       }
       c.restore()
     }
+    for(const p of game.map.cover){
+      const [x,y]=this.project(p)
+      c.setLineDash([5,4]);ring(c,x,y,p.radius*s,'#83eaa5',1.4,true);c.setLineDash([])
+      if(this.span<65||this.coverage){c.fillStyle='#b7f9ce';c.font='bold 13px Raj';c.textAlign='center';c.fillText('COVER · −15%',x,y-p.radius*s*.77-5)}
+    }
     for (const p of game.map.vents) {
       if (game.all.some((u) => u.visible && is(u, 7) && dist(p, u) < 3))
         continue
@@ -624,6 +630,10 @@ export class View {
           if (d.f === 2) ring(c, x, y, s * vision(u), blue, 1.7)
         }
       }
+      if(u.braced||inCover(game.map,u)){
+       ring(c,x,y,r*1.3,'#98f5b2',2)
+       if(u.braced){c.fillStyle='#98f5b2';c.fillRect(x-r*.6,Y-7,r*1.2,3)}
+      }
       if (u.fortified) {
         ring(c, x, y, r * 1.6, '#67ffdc', 2)
         c.fillStyle = '#62ecc9'
@@ -838,6 +848,7 @@ export class View {
     if (showSky) drawLanes(map, game.map.sky)
     paintStations(map, game.stations)
     paintHeat(map, game.map.vents)
+    paintCover(map,game.map.cover)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

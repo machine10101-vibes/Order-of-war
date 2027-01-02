@@ -1,3 +1,5 @@
+import {groundframe} from './groundframes.js'
+import {fixtures} from './fixtures.js'
 import { airframe } from './airframes.js'
 import { architecture, doctrines } from './architecture.js'
 import * as T from './assets/three.js'
@@ -819,100 +821,9 @@ export function model(d) {
         spike(plate, a * 1.2, 1.8, -0.4, 0.36, 1.65, 0.56, -0.48, 0, -a * 0.38)
     }
   } else {
-    // Track shoes, bolt heads and segmented fenders.
-    if (d.line !== 0)
-      for (const a of sides) {
-        for (let j = 0; j < 10; j++) {
-          const z = j * 0.213 - 0.96
-          bar(j % 2 ? dark : steel, a * 0.985, 0.32, z, 0.073, 0.51, 0.146)
-          bar(steel, a * 0.75, 0.52, z, 0.52, 0.11, 0.057)
-        }
-        for (let j = 0; j < 4; j++) {
-          box(
-            j === 2 ? c : plate,
-            a * 1.02,
-            0.64,
-            j * 0.51 - 0.77,
-            0.15,
-            0.43,
-            0.46,
-            0,
-            0,
-            -a * 0.16,
-          )
-          tube(
-            black,
-            a * 1.1,
-            0.66,
-            j * 0.51 - 0.77,
-            0.12,
-            0.048,
-            0.12,
-            0,
-            0,
-            1.57,
-          )
-        }
-        box(dark, a * 0.79, 1, -0.68, 0.49, 0.3, 0.64)
-        vent(a * 0.79, 1.17, -0.68, 0.37)
-        bar(glow, a * 0.79, 0.74, 1.17, 0.28, 0.054, 0.065)
-      }
-    const siege = d.line === 4
-    for (const a of sides) {
-      box(black, a * 0.75, 0.38, 0, 0.43, 0.6, 2.18)
-      for (let j = -2; j <= 2; j++)
-        tube(steel, a * 0.91, 0.36, j * 0.39, 0.34, 0.16, 0.34, 0, 0, 1.57)
-      box(plate, a * 0.75, 0.72, 0, 0.51, 0.21, 2.23)
-      bar(c, a * 0.75, 0.85, 0.58, 0.41, 0.05, 0.22)
-      vent(a * 0.75, 0.86, -0.59, 0.38)
-    }
-    box(dark, 0, 0.68, 0, 1.39, 0.69, 1.96)
-    box(plate, 0, 0.92, 0.52, 1.19, 0.31, 0.93, -0.2)
-    if (d.line === 1 || siege) {
-      joint('tracks')
-      tube(black, 0, 1.04, 0, 1.53, 0.3, 1.53)
-      for (const a of sides) {
-        box(
-          plate,
-          a * 0.56,
-          1.3,
-          0.03,
-          0.39,
-          0.44,
-          1.25,
-          0,
-          a * 0.11,
-          -a * 0.15,
-        )
-        bar(c, a * 0.55, 1.54, 0.15, 0.15, 0.034, 0.75, 0, a * 0.11)
-        for (let j = 0; j < 3; j++)
-          bar(black, a * 0.6, 1.34, 0.7 - j * 0.24, 0.25, 0.13, 0.094)
-      }
-      tube(dark, -0.21, 1.57, -0.23, 0.58, 0.25, 0.58)
-      tube(steel, -0.21, 1.72, -0.23, 0.43, 0.078, 0.43)
-      box(black, 0.24, 1.68, 0.16, 0.29, 0.32, 0.44)
-      bar(glow, 0.24, 1.73, 0.4, 0.22, 0.067, 0.028)
-      bar(steel, -0.56, 1.86, -0.54, 0.036, 1.05, 0.036)
-      tube(glow, -0.56, 2.4, -0.54, 0.06, 0.1, 0.06)
-    }
-    box(dark, 0, 1.19, 0, 1.16, 0.51, 1.2)
-    box(c, 0, 1.45, 0, 0.74, 0.05, 0.65)
-    if (i === 0 || d.gun === 'repair')
-      for (const a of sides)
-        bar(0x70ffb6, 0, 1.52, 0, 0.57, 0.05, 0.15, 0, a * 0.785)
-    else if (d.gun === 'missile' || d.gun === 'intercept')
-      for (const a of sides) pod(a * 0.39, 1.48, 0)
-    else
-      for (let j = 0; j < (k % 3) + 1; j++)
-        gun(
-          (j - (k % 3) * 0.5) * 0.32,
-          1.23,
-          0.5,
-          siege ? 2.34 : 1 + k * 0.12,
-          0.19,
-        )
+    groundframe(d,{box,bar,tube,part,spike,gun,pod,joint,vent,plate,glow,c,black,dark,steel,silver})
   }
-  if (!d.b && !d.air) {
+  if (!d.b && !d.air && (d.line===2||i===34)) {
     if (i === 0)
       for (const a of sides) {
         bar(steel, a * 0.52, 1.49, 0.52, 0.13, 0.15, 1.46, -0.48)
@@ -979,6 +890,7 @@ export function model(d) {
             -a * 0.86,
           )
   }
+  if(d.b)fixtures(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   if (pos.length) joint('hull')
   templates.set(d, root)
   return root.clone()
