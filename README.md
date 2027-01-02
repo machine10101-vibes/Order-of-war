@@ -1,15 +1,21 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. The multiplayer preview runs on Node. The [published Pages build](https://machine10101-vibes.github.io/Order-of-war/) and downloadable 0.15.0 clients predate this preview.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). The [published Pages build](https://machine10101-vibes.github.io/Order-of-war/) and downloadable 0.15.0 clients predate this preview.
 
-## Frontiers multiplayer preview
+## Online multiplayer
 
-1. With Node 22.4 or later, run `npm install` and `npm start`. Open [localhost:8133](http://localhost:8133) in a WebGL 2 browser. A static file server supports offline battles only.
-2. Select **Online multiplayer → Create room**. Choose a faction, map, win condition and starting corner. Share the invitation link or eight-character room code with up to three guests using the same server. Each commander can change to a vacant corner and unclaimed faction.
-3. Leave **Fill empty seats with AI** off for two to four humans. Turn it on to add AI to all open seats at launch. Humans always have priority before launch. Only the host can launch or change this setting.
-4. Online time keeps running while viewing menus. Refresh the same tab and choose **Reconnect to your room** within 60 seconds of a match disconnect or 15 seconds in the lobby. Leaving a running match surrenders that army. AI never takes over a dropped player.
+Select **Online multiplayer** to connect. The green status shows the current connection and number of commanders online. Set a callsign or keep the automatically assigned one. Callsigns identify sessions and do not require registration.
 
-The Node service serves the browser client, `/healthz` and the `/rooms` WebSocket on one port. It owns the simulation at 20 steps per second, checks player orders and sends visibility-filtered snapshots at 10 Hz. Use one process per service. Rooms are in memory and end on a server restart. Idle lobbies expire after 30 minutes and a match has a three-hour limit. The Render Blueprint selects the free plan and manual deployments to avoid interrupting battles on each push. Open the deployed service URL to play. Static Pages and native clients require a separately configured, verified service hostname and a new build.
+- **Quick match** queues four humans in arrival order. See the number waiting and elapsed time, or choose **Leave queue** to withdraw. At four, the server starts a Nexus battle on a random map with distinct starting positions and random factions. AI never enters the public queue.
+- **Create room** lets you choose the battlefield, faction, corner and victory condition. Invite a player from the list of available callsigns, copy an invitation link, or share the eight-character code. The recipient can accept or decline an invitation. Players who are queued, setting up a match or already in a room are excluded from direct invitations.
+- **Fill empty seats with AI** is off by default. Leave it off for two to four humans, or enable it to add AI opponents in every unused slot when the host launches.
+- Time continues during online menus. Refresh the same tab and choose **Reconnect to your room** within 60 seconds of a match disconnect or 15 seconds in a custom room. Leaving a running battle surrenders your army. AI never takes over a dropped player.
+
+## Multiplayer development
+
+With Node 22.4 or later, run `npm install` and `npm start`. Open [localhost:8133](http://localhost:8133) in a WebGL 2 browser. Localhost uses its own server for testing, while the Pages build and portable HTML connect to the hosted server.
+
+The Node service serves the browser client, `/healthz` and the `/rooms` WebSocket on one port. It owns the simulation at 20 steps per second, checks player orders and sends visibility-filtered snapshots at 10 Hz. Use one process per service. Rooms are in memory and end on a server restart. Idle lobbies expire after 30 minutes and a match has a three-hour limit. The Render Blueprint selects the free plan and manual deployments to avoid interrupting battles on each push. Open the deployed service URL to play.
 
 Run `npm test` for the full suite or `node --test frontier.test.js rooms.test.js` to exercise the expanded maps and multiplayer sockets.
 

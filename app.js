@@ -301,35 +301,128 @@ function bindGroup(i, save) {
   hud()
 }
 let players=4,first=0,leaveRoom,hosting=false,fill=false
-function enterRoom(request){
-  leaveRoom?.()
-  leaveRoom=connect(request,{
-    show,exit:()=>{leaveRoom=null;online()},notice:(msg,bad)=>{if(game)notice(msg,bad)},
-    onError:msg=>{if(game)quit();leaveRoom=null;online(msg)},
-    onStart:async g=>{
-      choice=g.teams[0].f;mapId=g.map.id;level=g.level;mode=g.mode
-      await start({online:g})
-    }
-  })
+let queueClock,offerClock
+function stopHall(){
+  clearInterval(queueClock);clearTimeout(offerClock)
 }
-function online(issue=''){
+panel.addEventListener('close',()=>{
+  if(panel.open)return
+  stopHall()
+  if(!game&&leaveRoom){leaveRoom();leaveRoom=null}
+})
+function enterRoom(request){
+  if(!leaveRoom?.send(request)){
+    if($('joinIssue'))$('joinIssue').textContent='Connecting… Try again in a moment.'
+    if($('goal'))$('goal').textContent='Connecting… Try again in a moment.'
+    return
+  }
+  stopHall()
+  show('Joining room','<p id="roomStatus">Waiting for the server…</p>',true,()=>{leaveRoom?.();leaveRoom=null;online()})
+}
+function online(issue='',failed=false){
+  stopHall();leaveRoom?.();leaveRoom=null
   hosting=false
   const invite=new URLSearchParams(location.search).get('room')
   const ticket=session()
   show('Online multiplayer',`<div class="onlineHome">
-    <p>2–4 commanders · Free for all</p>
-    <button id="hostGame" class="primary">Create room ${svg('next')}</button>
-    <small>Choose a battlefield, faction and victory condition. AI is optional.</small>
-    <form id="joinForm"><label for="inviteCode">Room code</label><div><input id="inviteCode" autocomplete="off" maxlength="8" placeholder="8 characters"><button id="joinGame">Join room</button></div></form>
-    ${ticket?'<button id="rejoin">Reconnect to your room</button>':''}
+    <div class="serverLine"><span id="serverState" role="status">Connecting to Order of War…</span><button id="retryServer" hidden>Retry</button></div>
+    <form id="pilotForm"><label for="pilotName">Your callsign</label><div><input id="pilotName" aria-label="Your callsign" placeholder="Assign automatically" autocomplete="off" maxlength="16"><button disabled id="savePilot">Set name</button></div></form>
+    <section id="inviteOffer" hidden><strong id="offerTitle"></strong><div class="row"><button id="declineOffer">Decline</button><button class="primary" id="acceptOffer">Accept</button></div></section>
+    ${ticket?'<button id="rejoin" disabled>Reconnect to your room</button>':''}
+    <div class="matchTypes">
+      <section class="quickPlay"><small>Public · 4 humans</small><h3>Quick match</h3>
+        <p>Random map · Nexus victory. <br>Starts when four players queue.</p>
+        <div class="queueMeter"><span id="waitingCount">0 / 4 waiting</span><time id="waitTime"></time></div>
+        <div id="queueSlots"><i></i><i></i><i></i><i></i></div>
+        <button class="primary" id="queueGame" disabled>Join queue</button>
+      </section>
+      <section class="customPlay"><small>Private · Optional AI</small><h3>Custom game</h3>
+        <p>Choose your map and rules. Invite players or share a code.</p>
+        <button id="hostGame" disabled>Create room ${svg('next')}</button>
+        <form id="joinForm"><label for="inviteCode">Room code</label><div><input id="inviteCode" autocomplete="off" maxlength="8" placeholder="8 characters"><button id="joinGame" disabled>Join</button></div></form>
+      </section>
+    </div>
     <p id="joinIssue" role="status"></p>
-  </div>`,true)
+  </div>`,false)
+  panel.classList.add('hallDialog')
   if(invite&&/^[a-f0-9]{8}$/i.test(invite))$('inviteCode').value=invite
   $('joinIssue').textContent=typeof issue==='string'?issue:''
-  $('hostGame').onclick=()=>{hosting=true;setup()}
+  let name='',queued=false,ready=false
+  try{name=localStorage.getItem('order3030.name')||''}catch{}
+  $('pilotName').value=name
+  const status=(label,ok=false)=>{
+    ready=ok
+    if(!$('serverState'))return
+    $('serverState').textContent=label
+    $('serverState').classList.toggle('connected',ok)
+    for(const id of ['hostGame','rejoin','joinGame','savePilot','inviteCode','pilotName'])if($(id))$(id).disabled=!ok||queued
+    $('queueGame').disabled=!ok
+  }
+  $('retryServer').onclick=()=>online()
+  if(failed){status('Offline');$('retryServer').hidden=false;return}
+  status('Connecting to Order of War…')
+  function onHall(h){
+    if(!$('serverState'))return
+    queued=h.queued
+    status('Connected · '+h.online+' online',true)
+    if(document.activeElement!==$('pilotName'))$('pilotName').value=h.name
+    try{localStorage.setItem('order3030.name',h.name)}catch{}
+    $('waitingCount').textContent=Math.min(h.waiting,4)+' / 4 waiting'
+    ;[...$('queueSlots').children].forEach((e,i)=>e.classList.toggle('filled',i<h.waiting))
+    $('queueGame').textContent=queued?'Leave queue':'Join queue'
+    $('queueGame').classList.toggle('searching',queued)
+    $('queueGame').setAttribute('aria-pressed',String(queued))
+    clearInterval(queueClock)
+    $('waitTime').textContent=''
+    if(queued){
+      $('inviteOffer').hidden=true
+      const since=Date.now()-1000*h.elapsed
+      const tick=()=>{
+        const s=Math.floor((Date.now()-since)/1000)
+        if($('waitTime'))$('waitTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+      }
+      tick();queueClock=setInterval(tick,1000)
+    }
+  }
+  function onOffer(msg){
+    const offer=$('inviteOffer')
+    if(!offer||queued)return
+    offer.dataset.code=msg.code
+    offer.hidden=false
+    $('offerTitle').textContent=msg.from+' invited you to '+maps[msg.map].name+' · '+msg.mode
+    $('acceptOffer').onclick=()=>enterRoom({op:'join',code:msg.code,f:choice})
+    $('declineOffer').onclick=()=>{
+      leaveRoom.send({op:'decline',code:msg.code,sender:msg.sender})
+      offer.hidden=true
+    }
+    clearTimeout(offerClock);offerClock=setTimeout(()=>offer.hidden=true,60000)
+  }
+  leaveRoom=connect({
+    name,show,onHall,onOffer,onStatus:status,
+    exit:()=>{leaveRoom=null;online()},notice:(msg,bad)=>{if(game)notice(msg,bad)},
+    onError:msg=>{if(game)quit();leaveRoom=null;online(msg,msg.startsWith('Connection lost')||msg.startsWith('This browser'))},
+    onStart:async g=>{
+      stopHall()
+      choice=g.teams[0].f;mapId=g.map.id;level=g.level;mode=g.mode
+      await start({online:g})
+    }
+  })
+  $('pilotForm').onsubmit=e=>{
+    e.preventDefault()
+    if(!ready||queued)return
+    $('pilotName').blur()
+    $('joinIssue').textContent=''
+    leaveRoom.send({op:'name',name:$('pilotName').value.trim()})
+  }
+  $('queueGame').onclick=()=>{
+    $('joinIssue').textContent=''
+    leaveRoom.send({op:queued?'cancelQueue':'queue'})
+  }
+  $('hostGame').onclick=()=>{leaveRoom.send({op:'setup'});hosting=true;setup()}
   if(ticket)$('rejoin').onclick=()=>enterRoom(ticket)
   $('joinForm').onsubmit=e=>{
     e.preventDefault()
+    if(!ready||queued)return
     const code=$('inviteCode').value.trim().toUpperCase()
     if(!/^[A-F0-9]{8}$/.test(code)){$('joinIssue').textContent='Enter the eight-character room code.';return}
     enterRoom({op:'join',code,f:choice})
@@ -1459,7 +1552,7 @@ function pause() {
     done ? (game.end===0?'Victory':'Defeat') : game.network?'Live match':'Skirmish paused',
     `<p>${game.reason?game.reason+' · ':''}${game.map.name} · ${clock()} ${game.network?' · Room '+game.room+(done?'':' · Time continues'):''}</p>
     <div class="standings">${game.teams.map((s,i)=>`<section style="--side:${teams[i]}">
-    <b>${factions[s.f].name}</b><small>${i===0?'You':s.ai?'AI':'Human'} · ${corners[game.slots[i]]} · ${s.out?'Out':game.end===i?'Winner':Math.floor(s.score)+' s'}</small>
+    <b>${factions[s.f].name}</b><small>${i===0?'You':s.ai?'AI':s.pilot||'Human'} · ${corners[game.slots[i]]} · ${s.out?'Out':game.end===i?'Winner':Math.floor(s.score)+' s'}</small>
     <div>${Object.entries({kills:'Kills',trained:'Trained',built:'Built',salvaged:'Salvaged',captured:'Relays',uses:'Commands',intercepted:'Intercepted',crates:'Crates',reloads:'Rearmed'}).map(([k,label])=>`<span>${label} <b>${Math.floor(s[k]||0)}</b></span>`).join('')}</div></section>`).join('')}</div>
     ${done||game.network?'':'<section class="logPanel saveStrip"><div><b>Local checkpoint</b><small id="saveInfo" role="status">One save in this browser. Replaces the previous checkpoint.</small></div><button id="saveBattle">Save battle</button></section>'}
     <div class="row">${done?'':'<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done?(game.network?'Online rooms':'Rematch'):'Resume'}</button></div>`,

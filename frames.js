@@ -24,8 +24,8 @@ export function frame(g,t){
   }
   const teams=ids.map((i)=>{
     const {book,army,fields,shields,boost,core,raiders,...data}=g.teams[i]
-    const {f,out,ai,score,kills,trained,built,salvaged,captured,uses,intercepted,crates,reloads}=data
-    return {...(i===t?data:{f,out,ai,score,kills,trained,built,salvaged,captured,uses,intercepted,crates,reloads}),core:core.id}
+    const {pilot,f,out,ai,score,kills,trained,built,salvaged,captured,uses,intercepted,crates,reloads}=data
+    return {...(i===t?data:{pilot,f,out,ai,score,kills,trained,built,salvaged,captured,uses,intercepted,crates,reloads}),core:core.id}
   })
   const sites=list=>list.map(p=>({...p,influence:p.influence==null?undefined:Math.abs(p.influence)*(p.claim===t?1:-1),owner:local(p.owner),occupant:local(p.occupant),claim:local(p.claim),team:local(p.team)}))
   const shots=g.shots.filter(q=>visible(q.u)&&visible(q.v)).map(q=>({...q,u:q.u.id,v:q.v.id}))
