@@ -1,3 +1,4 @@
+import {depots,paintPads} from './depots.js'
 import {signals,paintSignals} from './signals.js'
 import {coverSites,paintCover} from './tactics.js'
 import { airspace, drawLanes } from './flight.js'
@@ -405,9 +406,9 @@ export const maps = plans.map(
         v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
       )
     }
-    const towers=signals(id)
+    const towers=signals(id),pads=depots(id)
     // Level each platform and grade the approaches on the same grid used for line of sight.
-    for(const p of towers){
+    for(const p of [...towers,...pads]){
       const y=height(p.x,p.z)
       for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
         const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
@@ -421,7 +422,7 @@ export const maps = plans.map(
       name,
       biome,
       hint,
-      sky: airspace(id),cover,signals:towers,
+      sky: airspace(id),cover,signals:towers,pads,
       veins,
       relays,
       height,
@@ -480,6 +481,7 @@ export function preview(canvas, m) {
   drawLanes(ctx, m.sky)
   paintCover(ctx,m.cover)
   paintSignals(ctx,m.signals)
+  paintPads(ctx,m.pads)
   for (const p of m.veins) {
     ctx.fillStyle = '#82f9ff'
     ctx.strokeStyle = '#182735'

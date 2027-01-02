@@ -1,3 +1,4 @@
+import {paintPads} from './depots.js'
 import {paintSignals} from './signals.js'
 import {paintCover,inCover} from './tactics.js'
 import { vision, drawLanes } from './flight.js'
@@ -331,6 +332,23 @@ export class View {
       }
       c.restore()
     }
+    for(const p of game.pads){
+      const [x,y]=this.project(p)
+      const col=p.contested?'#ffac68':p.team===0?gold:p.team===1?red:'#68ffea'
+      c.save()
+      ring(c,x,y,p.radius*s,col,1.45,true)
+      if(this.span<90||this.coverage){
+        c.font='bold 13px Raj'
+        c.textAlign='center'
+        const label=p.contested?'CONTESTED':p.loading?'REARM '+Math.floor(100*p.loading)+'%':'REARM'
+        const w=c.measureText(label).width+14
+        c.fillStyle='#07141cee'
+        c.fillRect(x-w/2,y-6*s-18,w,18)
+        c.fillStyle=col
+        c.fillText(label,x,y-6*s-5)
+      }
+      c.restore()
+    }
     for(const p of game.signals){
       const [x,y]=this.project(p)
       const col=p.contested?'#ffa475':p.owner===0?gold:p.owner===1?red:'#ffa1f0'
@@ -476,7 +494,7 @@ export class View {
         c.fillStyle = '#91ffc1'
         c.font = '13px Raj'
         c.textAlign = 'center'
-        c.fillText('SUPPLY', x, y - 3 * s - 6)
+        c.fillText(crate.m==null?'SUPPLY':Math.ceil(crate.m)+'M '+Math.ceil(crate.e)+'E', x, y - 3 * s - 6)
       }
     }
     for (const p of game.scrap) {
@@ -653,7 +671,7 @@ export class View {
         c.fillRect(x - 10, Y - 9, 20, 4)
       }
       if (
-        u.rank ||
+        u.primedUntil>game.clock || u.rank ||
         u.silent ||
         u.surgeUntil > game.clock ||
         (sel &&
@@ -668,6 +686,7 @@ export class View {
             : sel && u.orders[0]?.escort
               ? 'ESCORT'
               : '',
+          u.primedUntil>game.clock?'RAPID '+Math.ceil(u.primedUntil-game.clock)+'s':'',
           u.rank ? 'R' + u.rank : '',
           u.silent ? (w < 650 || this.span > 40 ? 'II' : 'HOLD FIRE') : '',
           u.surgeUntil > game.clock ? 'OVERDRIVE' : '',
@@ -863,6 +882,7 @@ export class View {
     paintHeat(map, game.map.vents)
     paintCover(map,game.map.cover)
     paintSignals(map,game.signals)
+    paintPads(map,game.pads)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

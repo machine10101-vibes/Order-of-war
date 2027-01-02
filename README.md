@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.8.0 has 16 battlefields, three difficulty settings and local skirmishes. It has no multiplayer, campaign or mid-match saves. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.9.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -139,3 +139,13 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - Redesigned equipment on walkers, aircraft, ground vehicles and structures, with shared components and distinct final geometry. Bastion airframes gain 12% HP and Aether units gain 6 m of sight. Four mobile names changed to avoid duplication with structures. Parallax became Astrolabe, Ripper became Shredder, Scythe became Reaver, and Carapace became Shellback.
 - Corrected stale construction blockers and builders, repeated cancellation refunds, overlong column spacing, sweep visibility under scans and resource rates in the HUD. The economy forecast remains a projection of requested demand.
 - Run `node --test signals.test.js` for the release checks, including distinct names and model positions across 224 assets.
+
+## Forward logistics · 0.9.0
+
+- **Save battle** from Pause creates a single checkpoint in local browser storage. A subsequent save replaces that slot. Use **Continue** on the main menu and choose **Load checkpoint**. The restored skirmish begins in planning mode. Press **Run** to advance. Stay in the same browser profile on the same origin. Private browsing, clearing site data, or moving a standalone HTML file can remove access to the save.
+- **Reinforcements** opens from unit capacity in the top bar. Order 1, 3, 5 or 10 units across matching factories. Each job goes to the shortest queue by remaining base training time. Disabled, unfinished and full queues are skipped. Select a factory and open **Manage** to set target priority and auto-retreat for future deployments. The individual factory rally point still applies.
+- **Energy reserve** opens from either resource counter. Protect 300, 800 or 1,100 energy from automatic production spending. Manual orders can spend the reserve. Production resumes when energy exceeds the threshold.
+- Each map has two rearm pads connected to the main route by speed-boosting service roads. See **Sites** for the locations. An armed ground unit that stays inside the 7 m ring for three uninterrupted seconds without enemy ground forces gains a 25% faster firing rate for 20 seconds, even after leaving. A contest resets loading. Both armies can use a pad. The Nexus AI stages eligible escorts before an attack.
+- **Faction intel** offers **All 55** to search a whole faction by line, role, trait or name and preserves the search on return from inspection. The geometry pass adds faction-specific walker optics, vehicle noses, engine clusters, transfer gates and structure equipment, baked into existing model buffers. See `outfit.js` for the component definitions.
+- Caches retain excess resources, airfields share healing by damage percentage, patrol orders preserve factory waypoints, destroyed boosters stop accelerating production immediately and cancelled foundations release pursuing attackers.
+- Run `npm test` for the full suite. The new checks in `logistics.test.js` include deterministic checkpoint continuation, rearm timing, route access, factory settings and order allocation.

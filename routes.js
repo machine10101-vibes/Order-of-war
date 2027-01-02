@@ -1,3 +1,4 @@
+import {depots} from './depots.js'
 // A hand-plotted convoy trail per theatre, mirrored for the opposing start.
 // The third control point is a contested cache. Later points cut through the main ridge.
 const layouts = [
@@ -171,11 +172,14 @@ export function theatre(id) {
   const mirror = (p) => ({ x: 180 - p.x, z: 180 - p.z })
   const points = [...trail, { x: 90, z: 90 }, ...trail.map(mirror).reverse()]
   const caches = [trail[2], mirror(trail[2])]
+  // A short service road branches off the main route at each home approach.
+  const exits=[1,1,1,0,0,0,1,0,0,0,0,0,1,0,0,0]
+  const junction=trail[exits[id]]
+  const spurs=depots(id).map((p,i)=>[i?mirror(junction):junction,p])
+  const segments=points.slice(1).map((p,i)=>[points[i],p])
   const distance = new Float32Array(181 * 181).fill(100)
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
-      b = points[i],
-      dx = b.x - a.x,
+  for (const [a,b] of [...segments,...spurs]) {
+    const dx = b.x - a.x,
       dz = b.z - a.z
     for (let z = Math.min(a.z, b.z) - 8; z <= Math.max(a.z, b.z) + 8; z++)
       for (let x = Math.min(a.x, b.x) - 8; x <= Math.max(a.x, b.x) + 8; x++) {
@@ -202,13 +206,17 @@ export function theatre(id) {
       v * ((1 - u) * distance[i + 181] + u * distance[i + 182])
     )
   }
-  return { name, points, caches, tip, offset }
+  return { name, points, caches, tip, offset, spurs }
 }
 export function paintTrail(ctx, m) {
   ctx.save()
   ctx.beginPath()
   for (const p of m.route.points) ctx.lineTo(p.x, p.z)
-  ctx.lineJoin = 'round'
+  for(const [a,b] of m.route.spurs){
+    ctx.moveTo(a.x,a.z)
+    ctx.lineTo(b.x,b.z)
+  }
+  ctx.lineJoin = 'round' 
   ctx.lineCap = 'round'
   ctx.strokeStyle = '#131922a3'
   ctx.lineWidth = 3.2

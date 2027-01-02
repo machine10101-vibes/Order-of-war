@@ -1,3 +1,4 @@
+import {outfit} from './outfit.js'
 import {hardware} from './hardware.js'
 import {groundframe} from './groundframes.js'
 import {fixtures} from './fixtures.js'
@@ -892,6 +893,7 @@ export function model(d) {
           )
   }
   hardware(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
+  outfit(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   if(d.b)fixtures(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   if (pos.length) joint('hull')
   templates.set(d, root)

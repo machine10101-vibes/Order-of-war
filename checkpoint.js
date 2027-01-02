@@ -1,0 +1,45 @@
+import {Battle} from './battle.js'
+import {books} from './catalog.js'
+import {maps} from './maps.js'
+
+// Reference table preserves shared targets, in-flight ordnance and escort cycles.
+// Definitions are rebound to the catalog so model and terrain caches stay shared.
+const fixed = [...maps,...books,...books.flatMap(b=>[...b.units,...b.buildings,b.core])]
+const keys = new Map(fixed.map((v,i)=>[v,-1-i]))
+export function checkpoint(game,groups=[],selection=[],camera={}) {
+ if(game.end!==null)throw Error('Battle finished')
+ const ids=new Map(keys),nodes=[]
+ function encode(v) {
+   if(typeof v==='number'&&!Number.isFinite(v))return {number:String(v)}
+   if(!v||typeof v!=='object')return v
+   if(!ids.has(v)){
+     ids.set(v,nodes.length)
+     const node=Array.isArray(v)?[]:{}
+     nodes.push(node)
+     for(const [k,x] of Object.entries(v))if(typeof x!=='function'&&x!==undefined)node[k]=encode(x)
+   }
+   return {ref:ids.get(v)}
+ }
+ const root=encode({game,groups,selection,camera})
+ return JSON.stringify({version:9,root,nodes})
+}
+export function restore(raw) {
+ const {version,root,nodes}=JSON.parse(raw)
+ if(version!==9||!Array.isArray(nodes))throw Error('Incompatible checkpoint')
+ function decode(v) {
+   if(!v||typeof v!=='object')return v
+   if(v.number==='-Infinity')return -Infinity
+   if(v.number==='Infinity')return Infinity
+   if(!Number.isInteger(v.ref))throw Error('Invalid reference')
+   const obj=v.ref<0?fixed[-1-v.ref]:nodes[v.ref]
+   if(!obj)throw Error('Missing object')
+   return obj
+ }
+ for(const node of nodes)for(const k of Object.keys(node))node[k]=decode(node[k])
+ const data=decode(root),g=data.game
+ if(!maps.includes(g.map)||g.end!==null||g.teams.length!==2||
+   g.teams.some(s=>s.book!==books[s.f]||!g.all.includes(s.core))||
+   g.all.some(u=>!keys.has(u.d))||!Number.isFinite(g.clock))throw Error('Invalid checkpoint')
+ Object.setPrototypeOf(g,Battle.prototype)
+ return data
+}

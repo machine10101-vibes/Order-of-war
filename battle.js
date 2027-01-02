@@ -1,3 +1,4 @@
+import {reloadPads} from './depots.js'
 import {fireProtocol,updateSignals} from './signals.js'
 import {inCover} from './tactics.js'
 import { segmentDistance, vision } from './flight.js'
@@ -44,7 +45,7 @@ export class Battle {
     mapId = 0,
     mode = 'nexus',
   ) {
-    this.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    this.seed=seed
     this.map = maps[mapId] ?? maps[0]
     this.relays = this.map.relays.map((p) => ({
       ...p,
@@ -53,6 +54,7 @@ export class Battle {
     }))
     this.stations = this.map.stations.map((p) => ({ ...p, owner: null }))
     this.signals=this.map.signals.map(p=>({...p,owner:null,claim:null,progress:0}))
+    this.pads=this.map.pads.map(p=>({...p,team:null}))
     this.mode = mode
     this.alerts = []
     this.caches = this.map.route.caches.map((p) => ({ ...p, taken: false }))
@@ -72,6 +74,7 @@ export class Battle {
     this.teams = [f, rival].map((f) => ({
       f,
       book: books[f],
+      reloads:0, reserve:0,
       charge:100, until:0, uplinks:0, uses:0,
       m: 950,
       e: 1450,
@@ -105,6 +108,35 @@ export class Battle {
       spawn(u[1], 50, 133)
     })
     this.refresh()
+  }
+  random() {
+    this.seed=(this.seed*16807)%2147483647
+    return this.seed/2147483647
+  }
+  setReserve(t,amount) {
+    if(![0,300,800,1100].includes(amount))return false
+    this.teams[t].reserve=amount
+    this.refresh()
+    return true
+  }
+  configureBay(u,priority,fallback){
+    if(!this.all.includes(u)||!ready(u)||!factory(u)||![0,1,2].includes(priority))return false
+    u.dispatch={priority,fallback:!!fallback}
+    return true
+  }
+  // Dispatch each order to the ready factory with the shortest outstanding workload.
+  distribute(t,d,count){
+    const s=this.teams[t]
+    if(!s.book.units.includes(d)||!Number.isInteger(count)||count<1||count>100)return 0
+    const bays=this.all.filter(u=>u.t===t&&ready(u)&&factory(u)&&u.d.i===d.line&&!u.hold)
+    const work=u=>u.queue.reduce((sum,j)=>sum+j.d.time*(1-j.p),0)
+    let accepted=0
+    while(accepted<count){
+      const bay=bays.filter(u=>u.queue.length<12).sort((a,b)=>work(a)-work(b)||a.id-b.id)[0]
+      if(!bay||!this.train(bay,d))break
+      accepted++
+    }
+    return accepted
   }
   add(t, d, x, z) {
     let u = {
@@ -165,7 +197,7 @@ export class Battle {
       s.mi = 11 + 5 * s.owned
       s.ei = 25 + 8 * s.owned
       let room = Math.max(0, s.cap - s.m),
-        power = Math.max(0, s.e - 60)
+        power = Math.max(0, s.e - Math.max(60,s.reserve))
       for (const u of s.army) {
         if (is(u, 5))
           s.mi += this.map.veins.some((v) => dist(u, v) < 3) ? 16 : 7
@@ -374,6 +406,7 @@ export class Battle {
   }
   objectives(dt) {
     updateSignals(this,dt)
+    reloadPads(this,dt)
     this.updateStations(dt)
     this.alerts = this.alerts.filter((a) => a.until > this.clock)
     for (const c of this.caches) {
@@ -384,11 +417,17 @@ export class Battle {
       if (teams[0] === teams[1]) continue
       const t = teams[0] ? 0 : 1,
         s = this.teams[t]
+      const metal=Math.min(c.m??180,Math.max(0,s.cap-s.m))
+      const energy=Math.min(c.e??320,Math.max(0,s.cap*2-s.e))
+      if(!metal&&!energy)continue
+      c.m=(c.m??180)-metal
+      c.e=(c.e??320)-energy
+      s.m+=metal
+      s.e+=energy
+      if(c.m>0||c.e>0)continue
       c.taken = true
       c.by = t
       s.crates++
-      s.m = Math.min(s.cap, s.m + 180)
-      s.e = Math.min(s.cap * 2, s.e + 320)
       if (!t) {
         this.alert('Supplies collected', c)
         this.effect('salvage', c)
@@ -438,6 +477,7 @@ export class Battle {
     return true
   }
   patrol(list, p) {
+    list=list.filter(u=>ready(u)&&!u.d.b)
     this.order(list, p, null, false, true)
     for (const u of list)
       if (!u.d.b) {
@@ -446,7 +486,7 @@ export class Battle {
       }
   }
   prioritize(u, i) {
-    if (!factory(u) || i <= 0 || i >= u.queue.length) return false
+    if (!ready(u) || !factory(u) || !Number.isInteger(i) || i <= 0 || i >= u.queue.length) return false
     u.queue.unshift(...u.queue.splice(i, 1))
     return true
   }
@@ -475,6 +515,7 @@ export class Battle {
       return 'Collect supplies first'
     if (this.relays.some((v) => dist(v, p) < d.r + 2))
       return 'Keep the relay clear'
+    if(this.pads.some(v=>dist(v,p)<d.r+v.radius))return 'Keep the rearm pad clear'
     if(this.signals.some(v=>dist(v,p)<d.r+3))return 'Keep the uplink clear'
     if (this.stations.some((v) => dist(v, p) < d.r + 4))
       return 'Keep the station clear'
@@ -573,7 +614,7 @@ export class Battle {
     const s = this.teams[u.t]
     s.m = Math.min(s.cap, s.m + job.p * job.d.m)
     s.e = Math.min(s.cap * 2, s.e + job.p * job.d.e)
-    if (u.site) this.all = this.all.filter((v) => v !== u)
+    if (u.site) {u.hp=0;this.all = this.all.filter((v) => v !== u)}
     else u.queue.splice(i, 1)
   }
   produce(t, dt) {
@@ -598,7 +639,7 @@ export class Battle {
       const baseSpeed = !u.site
         ? (this.clock < u.surgeUntil ? 1.5 : 1) *
           (s.f === 3 ? 1.2 : 1) *
-          (s.boost.some((v) => dist(u, v) < 22) ? 1.35 : 1)
+          (s.boost.some((v) => ready(v) && dist(u, v) < 22) ? 1.35 : 1)
         : 1 + 0.25 * Math.min(2, helpers)
       const boost=baseSpeed*(s.f===3&&s.until>this.clock?1.4:1)
       const amount = Math.min(1 - job.p, (dt * boost) / d.time)
@@ -614,7 +655,7 @@ export class Battle {
     for(const urgent of [true,false]){
       const tier=jobs.filter(j=>!!j.u.funding===urgent)
       const tm=tier.reduce((x,j)=>x+j.amount*j.job.d.m,0),te=tier.reduce((x,j)=>x+j.amount*j.job.d.e,0)
-      const rate=clamp(Math.min(tm?s.m/tm:1,te?s.e/te:1),0,1)
+      const rate=clamp(Math.min(tm?s.m/tm:1,te?(s.e-s.reserve)/te:1),0,1)
       for(const j of tier)j.job.rate=rate
       s.m=Math.max(0,s.m-tm*rate);s.e=Math.max(0,s.e-te*rate)
       spentM+=tm*rate;spentE+=te*rate
@@ -652,6 +693,10 @@ export class Battle {
         )
           continue
         const v = this.add(t, job.d, p.x, p.z)
+        if(u.dispatch){
+          if(v.d.dmg)v.priority=u.dispatch.priority
+          v.fallback=u.dispatch.fallback
+        }
         if (u.rally)
           v.orders.push(
             ...[u.rally, ...(u.waypoints || [])].map((o) => ({ ...o })),
@@ -795,6 +840,18 @@ export class Battle {
         if(scout){this.order([scout],post);scout.orders[0].link=true}
       }
     }
+    // Stage a pair of fast ground escorts on the pad before a Nexus assault.
+    const leadTime=this.nextWave-this.clock
+    if(this.mode==='nexus'&&!breach&&leadTime>7&&leadTime<=25&&this.stagedWave!==this.wave){
+      const pad=this.pads[1]
+      const escorts=army.filter(u=>ready(u)&&!u.d.air&&!u.orders.length&&
+        u.d.speed>=5&&dist(u,pad)/u.d.speed+3<leadTime&&
+        !this.signals.some(p=>dist(p,u)<=8)).slice(0,2)
+      if(escorts.length){
+        this.order(escorts,pad)
+        this.stagedWave=this.wave
+      }
+    }
     if (this.mode === 'control' && !breach) {
       const targets = this.relays
         .filter((r) => r.owner !== 1)
@@ -853,7 +910,7 @@ export class Battle {
       life: time,
       time,
     })
-    u.cool = u.d.reload / (this.benefit(u, 'Arsenal') ? 1.2 : 1) / (u.d.f===1&&this.teams[u.t].until>this.clock?1.35:1)
+    u.cool = u.d.reload / (u.primedUntil>this.clock ? 1.25 : 1) / (this.benefit(u, 'Arsenal') ? 1.2 : 1) / (u.d.f===1&&this.teams[u.t].until>this.clock?1.35:1)
     u.angle = Math.atan2(v.x - u.x, v.z - u.z)
     this.effect('shot', u, 0.15)
   }
@@ -992,14 +1049,17 @@ export class Battle {
     if (u.linked && d.f === 3 && this.clock - (u.hurt ?? 0) >= 6)
       u.hp = Math.min(d.hp, u.hp + 6 * dt)
     if (is(u, 3)) {
-      u.repairing = nearest(
-        s.army,
-        u,
-        11,
-        (v) => v.d.air && ready(v) && v.hp < v.d.hp,
-      )
-      if (u.repairing)
-        u.repairing.hp = Math.min(u.repairing.d.hp, u.repairing.hp + 12 * dt)
+      let budget=12*dt
+      u.repairing=null
+      const injured=s.army.filter(v=>v.d.air&&ready(v)&&v.hp<v.d.hp&&dist(u,v)<=11)
+      injured.sort((a,b)=>a.hp/a.d.hp-b.hp/b.d.hp)
+      for(const v of injured){
+        if(budget<=0)break
+        const amount=Math.min(v.d.hp-v.hp,budget)
+        u.repairing??=v
+        v.hp=Math.min(v.d.hp,v.hp+amount)
+        budget-=amount
+      }
     }
     if (is(u, 16) || ['repair', 'build'].includes(d.gun)) {
       const radius = is(u, 16) ? 17 : 12
