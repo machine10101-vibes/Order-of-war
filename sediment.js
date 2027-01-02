@@ -6,12 +6,12 @@ import {strata} from './geology.js'
 let tile
 export function sediment(){
   if(tile)return tile
-  const n=1024, pixels=new Uint8Array(n*n*4)
+  const n=2048, pixels=new Uint8Array(n*n*4)
   let seed=15413
   const random=()=> (seed=seed*16807%2147483647)/2147483647
   const noise=new Float32Array(n*n)
-  for(let step=128;step>=2;step/=2){
-    const l=n/step, amp=step**.46*10
+  for(let step=256;step>=2;step/=2){
+    const l=n/step, amp=step**.46*7.5
     const grid=Float32Array.from({length:l*l},random)
     for(let z=0;z<n;z++){
       const top=Math.floor(z/step)*l, bottom=(top+l)%(l*l)
@@ -28,7 +28,7 @@ export function sediment(){
   const centers=Float32Array.from({length:16*16*2},()=>random()*.82+.09)
   for(let z=0;z<n;z++)for(let x=0;x<n;x++){
     let d=9,e=9
-    const i=z*n+x, u=x/64,v=z/64
+    const i=z*n+x, u=x/128,v=z/128
     for(let b=Math.floor(v)-1;b<=Math.floor(v)+1;b++)
       for(let a=Math.floor(u)-1;a<=Math.floor(u)+1;a++){
         const j=((a&15)+(b&15)*16)*2
@@ -53,7 +53,7 @@ export function sediment(){
 
 export function groundMaterial(tex){
   const mat=new T.MeshStandardMaterial({
-    vertexColors:true,map:tex,bumpMap:sediment(),bumpScale:.084,roughness:1
+    vertexColors:true,map:tex,bumpMap:sediment(),bumpScale:.062,roughness:1
   })
   const climate=new T.Vector4()
   mat.userData.setClimate=m=>{
@@ -83,9 +83,17 @@ const surface=`
   float gritLight=dot(texture2D(map,vMapUv).rgb,vec3(.25,.59,.16));
   float scatter=(bed.g-.5)*.82+(grain.g-.5)*.36+(grit.g-.5)*.18;
   float dust=grit.a-.5;
+  // Break up the tiling at two different scales and bring out fine aggregate.
+  vec4 chip=texture2D(bumpMap,(p.yx+grain.gr*.12)*.154);
+  vec4 strataGrain=texture2D(bumpMap,(q*vec2(.031,.174)+.017*bed.gr));
+  float fragments=1.-smoothstep(.015,.145,chip.b);
+  float speck=clamp(.25+chip.g*.65+grain.g*.32-grit.r*.31,0.,1.);
   float cracks=texture2D(bumpMap,(q+vec2(bed.g,bed.r)*2.6+grain.gr*.54+grit.gr*.11)*.019).b;
   float fracture=1.-smoothstep(.015,.112,cracks);
   float h=groundInfo.y;
+  float strataH=h+scatter*.72+.08*grit.g+.32*bed.g;
+  float seam=1.-smoothstep(.018,.128,abs(fract(strataH*1.36)-.42));
+  float stain=smoothstep(.25,.76,strataGrain.g+scatter*.46);
   float face=smoothstep(.022,.19,1.-groundInfo.z+.068*scatter);
   float ledge=sin(h*9.+3.*bed.g+grain.g)+.58*sin(h*21.+bed.g*5.);
   float layer=.73+.14*ledge+.19*scatter;
@@ -129,10 +137,73 @@ const surface=`
     soil*=.94+.13*ledge+.11*scatter-.23*fracture;
     soil=mix(soil,vec3(.26,.09,.038)*layer,face*.78);
   }
+  float bevel=smoothstep(.006,.125,1.-groundInfo.z+.04*scatter);
+  float rubble=clamp(.06+bevel*.57+stain*.26+scatter*.49,0.,1.);
+  float mineral=clamp(.46+scatter*.84+.23*chip.g+.24*stain,0.,1.);
+  vec3 rockTint=mix(vec3(.069,.052,.043),vec3(.34,.27,.185),mineral);
+  if(climate.x<.5){
+    float ripples=sin(18.*q.x+bed.r*45.+grain.g*2.7+1.4*sin(q.y*1.8));
+    soil*=1.+.103*ripples+.27*(stain-.5);
+    rockTint*=vec3(1.05,.81,.66);
+  }else if(climate.x<1.5){
+    rockTint*=vec3(.37,.89,1.6);
+    float drift=smoothstep(.36,.85,bed.g+scatter+.18*stain);
+    soil=mix(soil,vec3(.74,.89,.99),drift*.62*(1.-face));
+    soil=mix(soil,vec3(.014,.12,.18),fracture*.48*(1.-drift));
+    soil+=vec3(.089,.14,.17)*fragments*wet;
+  }else if(climate.x<2.5){
+    rockTint*=vec3(.41,.36,.43);
+    soil*=1.-.57*fragments;
+    heat+=vec3(.86,.102,.005)*fragments*habitat*smoothstep(.53,.89,stain+scatter)*(.31+.69*fracture);
+  }else if(climate.x<3.5){
+    rockTint*=vec3(.64,.79,.59);
+    vec3 moss=mix(vec3(.015,.038,.014),vec3(.275,.32,.079),speck*speck);
+    soil=mix(soil,moss,(1.-wet)*.7*stain);
+    soil+=vec3(.054,.035,.009)*smoothstep(.73,.93,chip.g)*(1.-wet);
+  }else if(climate.x<4.5){
+    rockTint*=vec3(1.15,1.27,1.52);
+    soil=mix(soil,vec3(.98,.91,.77),fracture*(1.-wet)*.65);
+    soil*=1.-fragments*.28*(1.-wet);
+    soil+=vec3(.01,.11,.1)*stain*wet;
+  }else{
+    rockTint*=vec3(1.43,.69,.49);
+    soil*=1.+.25*(stain-.5)-.33*seam;
+  }
+  rockTint*=.76+.44*chip.g-.27*fragments-.32*seam+.17*ledge;
+  soil=mix(soil,rockTint,bevel*.72*(1.-wet));
+  soil*=max(.28,1.+(speck-.53)*.58+.41*(chip.r-.5)-.34*fragments*rubble);
+  // Each starting apron is graded into the ground. Tile joints and painted
+  // chevrons sit below the playable structures and fade into local sediment.
+  vec2 worldXZ=vec2(p.x,206.-p.y)-13.;
+  vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;
+  float pad=max(max(abs(local.x),abs(local.y)),dot(abs(local),vec2(.66)));
+  float edge=1.-smoothstep(10.9,15.4,pad+2.85*scatter);
+  if(edge>0.){
+    vec2 block=abs(fract((local+1.8)/3.6)-.5)*3.6;
+    float joint=1.-smoothstep(.014,.071,min(block.x,block.y));
+    float bolt=1.-smoothstep(.041,.09,length(block-.19));
+    float hatch=step(.52,fract((local.x+local.y)*.81));
+    float stripe=1.-smoothstep(.14,.205,abs(pad-10.75));
+    float lip=1.-smoothstep(.023,.081,abs(pad-11.14));
+    float treadMarks=1.-smoothstep(.055,.24,abs(abs(local.x+local.y*.35)-2.55));
+    vec3 slab=mix(vec3(.092,.12,.146),soil,.091+.17*stain);
+    slab*=.96+.34*scatter+.4*dust-.57*joint-.36*bolt-.24*treadMarks;
+    slab=mix(slab,vec3(.72,.381,.047),(.46*lip+.81*stripe*hatch)*(.65+grain.g*.37));
+    float drain=1.-smoothstep(.07,.16,abs(pad-9.68));
+    float marker=1.-smoothstep(.08,.153,abs(pad-9.16));
+    float bars=step(.77,fract((local.x+local.y)*.56));
+    slab*=1.-drain*(.48+.36*step(.41,fract((local.x-local.y)*3.8)));
+    slab+=vec3(.19,.19,.17)*marker*bars;
+    slab+=vec3(.09,.41,.54)*lip*step(.865,fract((local.x+local.y)*.19));
+    soil=mix(soil,slab,edge);
+    heat*=1.-edge;
+    wet*=1.-edge;
+  }
   float tread=1.-smoothstep(.13,.51,abs(groundInfo.x-1.66));
   float rim=1.-smoothstep(.038,.14,abs(groundInfo.x-2.92));
   vec3 lane=vec3(.105,.11,.121)*(.68+grain.r+gritLight*.44+dust*.56)*(1.-.51*tread);
   lane+=vec3(.46,.32,.13)*rim*(.37+grit.g);
-  diffuseColor.rgb=mix(soil,lane,road*.94);
+  lane*=1.+.36*(chip.g-.5)-.26*fragments;
+  diffuseColor.rgb=mix(max(soil,vec3(.002)),lane,road*.94);
   wet*=1.-road;
 `

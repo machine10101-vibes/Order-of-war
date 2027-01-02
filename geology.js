@@ -49,3 +49,40 @@ export function relief(id,x,z,h) {
     default: return 0
   }
 }
+
+// Work in the local axes of each of the 37 ridge pairs. The mirrored copy
+// inherits the strike and the same erosion pattern as the original.
+export function weatheredPeak(id,index,[x0,z0,rx,rz,height,rotation=0]){
+  const c=cos(rotation),s=sin(rotation),seed=id*2.17+index*4.41
+  const flutes=4+(id+index*3)%6
+  return (x,z)=>{
+    const u=((x-x0)*c+(z-z0)*s)/rx
+    const v=((z-z0)*c-(x-x0)*s)/rz
+    const d=u*u+v*v
+    if(d>9)return 0
+    const bend=sin(u*4.2+seed)+.41*sin(8.7*v-3*u+seed)
+    const channel=abs(sin(flutes*u+v*2.4+seed+bend*.87))
+    const cut=exp(-channel*channel*11)
+    const crown=exp(-d)
+    const shelf=sin(crown*13.4+bend*.8)
+    const rock=id===5||id===11||id===13
+    const lee=sin(v*6.8+bend*1.4)
+    const detail=(rock?.145:.076)*shelf+.095*lee+.047*bend-.245*cut
+    return height*crown*(1+detail*min(1,.48+d*2.4))
+  }
+}
+
+// Separate the seven large contour cuts from the smaller local ridges.
+export function incision(id,x,z,h){
+  const r=hypot(x,z),a=Math.atan2(z,x)
+  switch(id){
+    case 2:return 1.3*ridge((r-48)/3.4)*sin(9*a)**2-.94*ridge((r-38)/2.2)
+    case 4:return .59*ridge((r-46-2*cos(6*a))/2.8)-.47*ridge((r-35)/4.8)
+    case 7:return 1.06*ridge((abs(x-14*sin(z/19))-10)/3)-.85*ridge((x-14*sin(z/19))/2.6)
+    case 8:return .98*ridge((r-31-3*cos(a*4))/3.2)-.68*ridge((r-21)/3)
+    case 10:return .82*min(1,h/3)*sin(r*.95+2*a)
+    case 12:return .83*ridge((abs(abs(z)-33-8*cos(x*.075))-8)/2.5)+.18*h
+    case 14:return .69*ridge((abs(x+z+14*sin(x/19))-12)/3)-.78*ridge((x+z+14*sin(x/19))/3.5)
+    default:return 0
+  }
+}
