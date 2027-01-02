@@ -58,6 +58,12 @@ export class Landscape {
     this.specimens.material.roughness=.78
     this.rockCap={value:new T.Color()}
     this.rocks = instances(crag(), 1700)
+    this.seams=instances(this.rocks.geometry,32*11)
+    this.landmarks=instances(this.rocks.geometry,32*9)
+    this.landmarks.count=0
+    stoneFinish(this.landmarks,mat.bumpMap,this.rockCap)
+    this.seams.count=0
+    stoneFinish(this.seams,mat.bumpMap,this.rockCap)
     this.scree = instances(new T.IcosahedronGeometry(1), 4200)
     this.scree.castShadow = false
     stoneFinish(this.rocks,mat.bumpMap,this.rockCap)
@@ -72,7 +78,7 @@ export class Landscape {
     this.ore = instances(
       oreShard(),
       240,
-      0x00506a,
+      0x002c36,
     )
     this.ore.material.roughness=.18
     this.ore.material.onBeforeCompile=s=>{
@@ -86,7 +92,7 @@ export class Landscape {
           float seam=sin(facet.y*38.+facet.x*9.+facet.z*14.);
           float spark=smoothstep(.84,.998,sin(4.7*facet.y+facet.x+oreClock*.93));
           totalEmissiveRadiance*=.3+top;
-          totalEmissiveRadiance+=vec3(.12,.61,.85)*top*(.38+.10*seam+.57*spark);
+          totalEmissiveRadiance+=vec3(.08,.44,.65)*top*(.22+.09*seam+.35*spark);
         `)
     }
     this.pylons = instances(new T.CylinderGeometry(0.84, 1, 1, 8), 50)
@@ -109,6 +115,8 @@ export class Landscape {
     const angle=strata[m.id][5]
     this.wind.value.set(Math.cos(angle),Math.sin(angle),['Desert','Forest'].includes(m.biome)?1:0,m.biome==='Tundra'?1:0)
     this.detail=null
+    this.foundationKey=null
+    this.rockKey=null
     for(const mesh of this.clusters){this.scene.remove(mesh);mesh.dispose()}
     this.clusters=[]
     for(const mesh of this.tiles){this.scene.remove(mesh);mesh.geometry.dispose()}
@@ -192,6 +200,54 @@ export class Landscape {
     if(m.size===180)geom.computeVertexNormals()
     geom.computeBoundingSphere()
   }
+  updateField(game){
+    // Only rewrite instance buffers when a foundation changes. A removed
+    // structure restores the original small scenery, never a depleted seam.
+    const bases=game.all.filter(u=>u.visible && u.hp>0 && u.d.b)
+    const key=bases.map(u=>u.id+':'+u.x+':'+u.z).join(',')
+    if(key!==this.foundationKey){
+      this.foundationKey=key
+      for(const chunk of this.clusters){
+        const data=chunk.instanceMatrix.array
+        const original=chunk.userData.initial??=data.slice()
+        let dirty=false
+        for(let i=0;i<data.length;i+=16){
+          const x=original[i+12],z=original[i+14]
+          const radius=Math.hypot(original[i],original[i+1],original[i+2])*.6
+          const clear=bases.some(u=>Math.abs(u.x-x)<radius+u.d.r+.5 &&
+            (u.x-x)**2+(u.z-z)**2<(radius+u.d.r+.5)**2)
+          const y=clear?-80:original[i+13]
+          if(data[i+13]!==y){data[i+13]=y;dirty=true}
+        }
+        if(dirty)chunk.instanceMatrix.needsUpdate=true
+      }
+    }
+    const state=game.outcrops.map(p=>Math.ceil(p.hp/30)).join('')
+    if(state===this.rockKey)return
+    this.rockKey=state
+    const mesh=this.seams,obj=new T.Object3D(),color=new T.Color()
+    mesh.count=0
+    for(const v of game.outcrops){
+      const count=Math.ceil(v.hp/30)
+      for(let i=0;i<11;i++){
+        const a=2.4*i+v.x*.45+v.z*.78
+        const r=v.r*(i<4?.31:.84)
+        const x=v.x+Math.cos(a)*r,z=v.z+Math.sin(a)*r
+        const width=v.r*(i<4?.58:.17+.11*Math.sin(a))
+        const height=i<count?v.r*(1.04-i*.14):width*(count?.46:.14)
+        obj.position.set(x,game.map.height(x,z)-.06,z)
+        obj.rotation.set(.07,a,.17*Math.cos(a))
+        obj.scale.set(width,height,width*.74)
+        obj.updateMatrix()
+        mesh.setMatrixAt(mesh.count,obj.matrix)
+        color.copy(this.rockCap.value).multiplyScalar(i<count?.41+.12*i:.32)
+        mesh.setColorAt(mesh.count++,color)
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    mesh.computeBoundingSphere()
+  }
   populate(m){
     const col=new T.Color()
     let seed = 76 + m.id * 487
@@ -215,6 +271,7 @@ export class Landscape {
         const tree=mesh===this.trees||mesh===this.specimens,herb=mesh===this.tufts||mesh===this.brush
         // Clearance includes the canopy and rock lean, not just the centre.
         const reach=tree?w*.52:herb?w*.7:Math.max(w,l)*1.38+Math.abs(lean)*h
+        if(m.outcrops?.some(p=>Math.abs(x-p.x)<p.r+reach && (x-p.x)**2+(z-p.z)**2<(p.r+reach)**2))return
         if(m.clearings?.some(p=>(x-p.x)**2+(z-p.z)**2<(6.1+reach)**2))return
         if(m.size===360&&(tree||herb)&&m.biome==='Forest'&&
           (m.moisture(x,z)>.61||m.height(x,z)<-1.09))return
@@ -265,6 +322,24 @@ export class Landscape {
         this.clusters.push(chunk);this.scene.add(chunk)
       }
     }
+    // Low stratified ridges mark reserved sites while Intel is closed.
+    const sites=this.landmarks
+    sites.count=0
+    for(const p of [...m.posts,...m.gates,...m.signals,...m.pads,...m.stations,...m.relays]){
+      for(let i=0;i<9;i++){
+        const a=p.x+i*2.4,r=.86*Math.sqrt(i),w=1.38-.114*i
+        const x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a)
+        obj.position.set(x,m.height(x,z)-.09,z)
+        obj.scale.set(w,w*(.89+.36*Math.sin(a)),w*.77)
+        obj.rotation.set(.09,a,.19)
+        obj.updateMatrix()
+        sites.setMatrixAt(sites.count,obj.matrix)
+        sites.setColorAt(sites.count++,col.copy(this.rockCap.value).multiplyScalar(.37+.14*Math.sin(a)))
+      }
+    }
+    sites.instanceMatrix.needsUpdate=true
+    if(sites.instanceColor)sites.instanceColor.needsUpdate=true
+    sites.computeBoundingSphere()
     for (const v of m.veins)
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4 + v.x*.23 + v.z*.41,
@@ -275,10 +350,10 @@ export class Landscape {
           v.x + r * Math.cos(a),
           m.height(v.x + r * Math.cos(a), v.z + r * Math.sin(a)) + h * 0.36,
           v.z + r * Math.sin(a),
-          0.89,
+          .65+.18*Math.cos(a),
           h,
-          0.84,
-          col.set(i % 2 ? 0x3acadc : 0xa1faff),
+          .69+.14*Math.sin(a),
+          col.set(i % 2 ? 0x168699 : 0x75d5d4),
           a,
           0.24 + rand() * 0.35,
         )

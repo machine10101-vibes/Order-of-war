@@ -5,11 +5,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.*;
 import java.io.IOException;
-import java.io.ByteArrayInputStream;
 
 public final class Main extends Activity {
     private WebView browser;
-    private volatile byte[] patch;
     private Updater updater;
     private static final String GAME = "https://appassets.androidplatform.net/game.html";
 
@@ -34,18 +32,16 @@ public final class Main extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request){
                 if(GAME.equals(request.getUrl().toString())){
                     try {
-                        if(patch!=null)return new WebResourceResponse("text/html","utf-8",new ByteArrayInputStream(patch));
                         return new WebResourceResponse("text/html", "utf-8", getAssets().open("game.html"));
                     } catch (IOException ignored) {}
                 }
-                return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+                return new WebResourceResponse("text/plain","utf-8",new java.io.ByteArrayInputStream(new byte[0]));
             }
         });
         updater=new Updater(this);
         updater.start();
     }
-    void showGame(byte[] bytes){
-        patch=bytes;
+    void showGame(){
         runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())browser.loadUrl(GAME);});
     }
     @Override public void onWindowFocusChanged(boolean focus){

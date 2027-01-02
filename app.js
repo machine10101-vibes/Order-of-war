@@ -156,7 +156,7 @@ function manual() {
   show(
     'Field manual',
     `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves across sixteen battlefields. Choose one of four starting zones. Protect your gold Nexus and eliminate all rival cores. Create an online room to share a code with up to three others. Enable AI fill to occupy unused seats at launch.</p>
- <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure and place it inside a gold build radius. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Every unit consumes oxygen during training. Select Resources → Biodome to produce ${oxygen.output} O₂/s and store an extra ${oxygen.perDome} O₂. If your starting ${oxygen.start} O₂ runs out, units wait and construction continues. Costs drain as work progresses. During shortages, urgent jobs are funded first.</p>
+ <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure. The 2 m grid appears only while building. Place within 32 m of any completed friendly building. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Every unit consumes oxygen during training. Select Resources → Biodome to produce ${oxygen.output} O₂/s and store an extra ${oxygen.perDome} O₂. If your starting ${oxygen.start} O₂ runs out, units wait and construction continues. Costs drain as work progresses. During shortages, urgent jobs are funded first.</p>
  <h3 class="gold">03 &nbsp; Raise an army</h3><p>Select your Assembly bay to train light units. Construct other factories for armor, walkers, aircraft and siege weapons. Tap a queued unit to cancel it and refund spent resources. Set a factory rally point on the terrain. Each side supports 100 mobile units.</p>
  <h3 class="gold">04 &nbsp; Give orders</h3><p>Tap a unit or drag a selection box. On touch screens, use Box first. Tap ground to move or tap a visible enemy to focus fire. Right-click also issues orders. Hold Shift to queue waypoints. Army selects all armed units. Stop clears orders. Units automatically fire at nearby enemies.</p>
  <h3 class="gold">05 &nbsp; Read the battlefield</h3><p>Pan with WASD, middle drag, one-finger drag or the minimap. Zoom with the wheel or pinch. Space returns to base. Escape cancels placement or pauses. High ridges block direct fire. Use artillery over ridges, flak against aircraft and missile guards against rockets. Radar extends vision through the fog.</p>
@@ -170,8 +170,8 @@ function manual() {
 <h3 class="gold">13 &nbsp; Field stations</h3><p>Hold the purple hexagon with ground units. Enemies inside the 11 m ring disable the station. Repair restores 10 HP/s, Arsenal increases firing rate by 20% and Bastion reduces incoming damage by 20%. Only mobile ground units in the ring benefit. Stations do not count as relays.</p>
 <h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
 <h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal, energy or oxygen for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
-<h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Grid (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
-<h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>
+<h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Intel (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
+<h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Expand by completing buildings along the route. Engineers clear nearby breakable outcrops in 5 seconds and salvage 60 metal. Blast damage also breaks rocks. Use Intel (C) for tactical markings. Drills and fusion stacks snap to available matching resources within 7 m.</p>
 <h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. The cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
 <h3 class="gold">19 &nbsp; Faction systems</h3><p>Manage a completed structure to install its faction system once for 120 metal and 250 energy. The upgrade lasts until the structure is destroyed or recycled.</p>
 <h3 class="gold">20 &nbsp; Ground operations</h3><p>Choose Tactics for Grid, Line or Column formation destinations. Brace stops ground combat units and reduces incoming damage by 20%; move, patrol or Stop releases the stance. Engineers can sweep visible wrecks within 75 m. Open Sites (O) to locate green cover emplacements: mobile ground units inside their 7 m radius take 15% less damage. Toggle urgent funding in a queue or in Production priorities to direct scarce resources.</p>
@@ -1351,7 +1351,7 @@ async function start(data) {
   $('top').innerHTML =
     `<b style="color:${factions[choice].color}">${factions[choice].name.toUpperCase()}</b><span title="Metal">${svg('intel')}<output id="metal"></output></span><span title="Energy">${svg('power')}<output id="energy"></output></span><span title="Oxygen"><output id="oxygen"></output></span><span title="Unit capacity">${svg('army')}<output id="count"></output></span><time></time><button id="plan">Plan</button><button id="expand" title="Toggle tactical map">Map</button>${icon('base', 'home', 'Center on Nexus')}${icon('pause', 'pause', 'Pause')}`
   $('toolsField').innerHTML =
-    `<button id="protocol" title="Faction command (U)" style="--accent:${factions[choice].color}">Command</button><button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Defense and support coverage (C)">Grid</button><button id="sites" title="Battlefield objectives (O)">Sites</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
+    `<button id="protocol" title="Faction command (U)" style="--accent:${factions[choice].color}">Command</button><button id="scan" title="Scan camera center for 300 energy">${svg('target')}<span>Scan</span></button><button id="strike">Strike</button><button id="facilities" title="Base directory (B)">Base</button><button id="coverage" title="Show tactical markers and ranges (C)">Intel</button><button id="sites" title="Battlefield objectives (O)">Sites</button><button id="assign">Set</button>${[0, 1, 2].map((i) => `<button id="g${i}">${i + 1}</button>`).join('')}`
   for (const id of ['metal', 'energy', 'oxygen', 'count']) {
     const el = $(id).parentElement
     el.tabIndex = 0
@@ -1375,8 +1375,8 @@ async function start(data) {
     hud()
     notice(
       view.coverage
-        ? 'Gold · Weapons   /   Purple · Intercept   /   Blue · Support'
-        : 'Coverage hidden',
+        ? 'Intel · Objectives, resources and defense ranges'
+        : 'Intel hidden',
     )
   }
   $('expand').onclick = () => {
@@ -1421,7 +1421,6 @@ async function start(data) {
     choose(saved.selection.filter(u=>u.hp>0))
     notice('Checkpoint restored · Run to resume')
   }else{
-    notice('Resources → Biodome supplies oxygen for training')
     home()
   }
   sound(120, 0.65, 0.1, 390)
@@ -1711,7 +1710,7 @@ function hud() {
       tail = '',
       list = []
     if (place) {
-      body = `<div class="hint"><strong>${place.name}</strong> · ${place.role} · ${place.info}<br>Tap open ground inside a gold ring to build. ${place.time}s</div>`
+      body = `<div class="hint"><strong>${place.name}</strong> · ${place.role} · ${place.info}<br>Build within 32 m of a completed building · 2 m grid · ${place.time}s</div>`
       tail =
         '<small>Cost &nbsp; ' +
         place.m +
@@ -2123,7 +2122,7 @@ board.onpointerdown = (e) => {
     X: x,
     Y: y,
     right: e.button === 2,
-    pan: e.button === 1 || (e.pointerType === 'touch' && !boxMode),
+    pan: e.button === 1 || (e.pointerType === 'touch' && !boxMode && !place),
     shift: e.shiftKey,
   }
 }
