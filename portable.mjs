@@ -16,6 +16,7 @@ const licenses = ['three', 'rajdhani', 'barlow-condensed']
   .map((n) => read('assets/' + n + '-LICENSE.txt', 'utf8'))
   .join('\n')
 let html = read('index.html', 'utf8')
+  .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="connect-src wss://order-of-war-3030.onrender.com/rooms data: blob:">')
   .replace(/<nav id="downloads"[\s\S]*?<\/nav>/,'')
   .replace(/<script type="importmap"[^>]*>[\s\S]*?<\/script>/, '')
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')

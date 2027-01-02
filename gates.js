@@ -18,7 +18,7 @@ export function paintGates(ctx,gates){
  for(const p of gates){
   ctx.fillStyle='#0a1c32';ctx.strokeStyle='#aad4ff';ctx.lineWidth=1.5
   ctx.beginPath();ctx.arc(p.x,p.z,5.5,0,Math.PI*2);ctx.fill();ctx.stroke()
-  ctx.font='bold 8px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(p.i?'B':'A',p.x,p.z+2.9)
+  ctx.font='bold 8px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('ABCD'[p.i],p.x,p.z+2.9)
  }
  ctx.restore()
 }

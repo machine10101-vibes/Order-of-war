@@ -418,6 +418,7 @@ export const maps = plans.map(
     }
     const palette = strata[id].slice(0,5)
     return {
+      size:180,starts:[{x:32,z:148},{x:148,z:32}],
       id,
       name,
       biome,
@@ -449,15 +450,15 @@ export function pigment(m, x, z) {
 }
 const cache = new Map()
 export function chart(m) {
-  if (cache.has(m.id)) return cache.get(m.id)
+  if (cache.has(m)) return cache.get(m)
   const canvas = document.createElement('canvas'),
-    n = 432
+    n = m.size===360?576:432
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d'),
     pixels = ctx.createImageData(n, n)
   for (let i = 0; i < n * n; i++) {
-    const x = ((i % n) * 180) / n,
-      z = (Math.floor(i / n) * 180) / n
+    const x = ((i % n) * m.size) / n,
+      z = (Math.floor(i / n) * m.size) / n
     const h = m.height(x, z),
       sun = 1 + (m.height(x + 1, z + 1) - h) * 0.5
     const v =
@@ -467,19 +468,19 @@ export function chart(m) {
     pixels.data.set([...pigment(m, x, z).map((c) => c * v), 255], i * 4)
   }
   ctx.putImageData(pixels, 0, 0)
-  ctx.scale(n / 180, n / 180)
+  ctx.scale(n / m.size, n / m.size)
   paintTrail(ctx, m)
-  cache.set(m.id, canvas)
+  cache.set(m, canvas)
   return canvas
 }
-export function preview(canvas, m) {
+export function preview(canvas, m,count=m.starts.length,first=0,order=positions(first,count)) {
   const n = chart(m).width
   canvas.width = canvas.height = n
   const ctx = canvas.getContext('2d')
   ctx.drawImage(chart(m), 0, 0)
   ctx.fillStyle = '#0a131e33'
   ctx.fillRect(0, 0, n, n)
-  ctx.scale(n / 180, n / 180)
+  ctx.scale(n / m.size, n / m.size)
   drawLanes(ctx, m.sky)
   paintCover(ctx,m.cover)
   paintSignals(ctx,m.signals)
@@ -508,14 +509,20 @@ export function preview(canvas, m) {
   paintCrown(ctx,m.crown)
   paintGates(ctx,m.gates)
   paintPosts(ctx,m.posts)
-  for (const [x, z, col] of [
-    [32, 148, '#ffcd44'],
-    [148, 32, '#ff4d4d'],
-  ]) {
-    ctx.fillStyle = col
-    ctx.strokeStyle = '#151619'
-    ctx.fillRect(x - 6, z - 6, 12, 12)
-    ctx.strokeRect(x - 6, z - 6, 12, 12)
+  for(const p of m.domes||[]){ctx.beginPath();ctx.arc(p.x,p.z,4.8,0,Math.PI*2);ctx.fillStyle="#275341";ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle="#b0f4c6";ctx.stroke()}
+  for(const [slot,{x,z}] of m.starts.entries()){
+    const team=order.indexOf(slot)
+    ctx.fillStyle=team<0?'#29323a':teams[team]
+    ctx.strokeStyle=team<0?'#afbdca':'#0b1117'
+    ctx.lineWidth=2
+    const w=m.size===360?12:6
+    ctx.fillRect(x-w,z-w,w*2,w*2)
+    ctx.strokeRect(x-w,z-w,w*2,w*2)
+    if(w>6){
+      ctx.font='bold 16px sans-serif';ctx.textAlign='center'
+      ctx.fillStyle=team<0?'white':'#10161a'
+      ctx.fillText(team<0?'–':team+1,x,z+5)
+    }
   }
 }
 
@@ -557,3 +564,7 @@ export function paintHeat(ctx, vents) {
   }
   ctx.restore()
 }
+
+import {expand,colors as teams,positions} from './frontier.js'
+// Keep the old theatre references intact for v9 checkpoints.
+export const frontiers=maps.map(expand)

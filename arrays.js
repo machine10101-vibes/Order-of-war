@@ -1,8 +1,9 @@
+import {colors} from './frontier.js'
 // Reuse the terrain batches for the rotating reflector and its segmented feed.
 export function drawRecon(f,g){
   for(const p of g.posts){
     const {x,z,petals:n}=p,y=g.map.height(x,z),t=g.clock
-    const tint=p.contested?0xff7951:p.owner===0?0xffc957:p.owner===1?0xff5742:0x53ffe0
+    const tint=p.contested?0xff7951:(colors[p.owner]??0x53ffe0)
     const axle=t*.62+g.map.id+p.i*Math.PI
     f.part(f.marks,0x182738,x,y+.1,z,3.18,5,3.18)
     f.part(f.marks,0x536877,x,y+.24,z,2.65,5,2.65)

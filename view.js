@@ -1,3 +1,4 @@
+import {colors as teamColor} from './frontier.js'
 import {seesPoint,sensors,tracks,paintPosts} from './recon.js'
 import {paintGates} from "./gates.js"
 import {holder,paintCrown} from './crown.js'
@@ -54,7 +55,7 @@ export class View {
     this.pref = pref
     this.scene = new T.Scene()
     this.field = new Field(this.scene)
-    this.camera = new T.OrthographicCamera(-50, 50, 30, -30, 0.5, 600)
+    this.camera = new T.OrthographicCamera(-50, 50, 30, -30, 0.5, 900)
     const renderer = (this.renderer = new T.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -64,7 +65,7 @@ export class View {
     renderer.shadowMap.type = T.PCFSoftShadowMap
     $('world').replaceChildren(renderer.domElement)
     this.scene.background = new T.Color(0x161719)
-    const sun = (this.sun = new T.DirectionalLight(0xffebce, 2.84))
+    const sun = (this.sun = new T.DirectionalLight(0xffebce, 3.24))
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     Object.assign(sun.shadow.camera, {
@@ -75,18 +76,19 @@ export class View {
       near: 1,
       far: 310,
     })
+    sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.045
     sun.shadow.bias = -0.00022
     this.scene.add(
       sun,
       sun.target,
-      new T.HemisphereLight(0xfff7e5, 0xa39a9d, 1.59),
+      new T.HemisphereLight(0xfff7e5, 0x87848b, 1.23),
     )
     const tex = (this.tex = new T.TextureLoader().load('./assets/ground.webp'))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = 8
     this.land = new Landscape(this.scene, tex)
-    this.rim = new T.DirectionalLight(0xb4ddff, 1.18)
+    this.rim = new T.DirectionalLight(0xb4ddff, 1.04)
     this.rim.position.set(36, 17, -48)
     this.scene.add(this.rim)
     this.fog = document.createElement('canvas')
@@ -94,9 +96,11 @@ export class View {
     this.models = new Map()
     this.reset(mapId)
   }
-  reset(mapId = this.map?.id ?? 0) {
-    if (this.map !== maps[mapId]) {
-      this.map = maps[mapId]
+  reset(mapId = this.map ?? 0) {
+    const terrain=typeof mapId==='number'?maps[mapId]:mapId
+    if(this.map!==terrain){
+      this.map=terrain
+      this.fog.width=this.fog.height=terrain.size*3
       this.land.set(this.map)
       this.sun.color.set(this.map.palette[3])
       this.rim.color.set(this.map.palette[4])
@@ -125,8 +129,8 @@ export class View {
     this.moveto(this.x, this.z)
   }
   moveto(x, z) {
-    this.x = clamp(x)
-    this.z = clamp(z)
+    this.x = clamp(x,0,this.map.size)
+    this.z = clamp(z,0,this.map.size)
     const w = this.w,
       h = this.h,
       cam = this.camera,
@@ -135,14 +139,14 @@ export class View {
     cam.right = -cam.left
     cam.top = h / (2 * s)
     cam.bottom = -cam.top
-    cam.position.set(this.x, 200 * tilt, this.z + 200 * side)
+    cam.position.set(this.x, 360 * tilt, this.z + 360 * side)
     cam.lookAt(this.x, 0, this.z)
     cam.updateProjectionMatrix()
-    this.sun.position.set(this.x - 64, 96, this.z - 51)
+    this.sun.position.set(this.x - 91, 84, this.z - 51)
     this.sun.target.position.set(this.x, 0, this.z)
   }
   zoom(r) {
-    this.span = clamp(this.span * r, 19, 142)
+    this.span = clamp(this.span * r, 19, this.map.size*.86)
     this.moveto(this.x, this.z)
   }
   project(p, y = 0) {
@@ -286,12 +290,14 @@ export class View {
       this.ghost.visible = true
     }
     this.field.update(game)
+    this.land.detailAt(s*this.renderer.getPixelRatio())
+    this.land.floor.material.userData.phase.value=game.clock
     this.renderer.render(this.scene, this.camera)
     c.clearRect(0, 0, w, h)
     const fog = this.fog.getContext('2d')
     fog.setTransform(3, 0, 0, 3, 0, 0)
     fog.fillStyle = '#090e15'
-    fog.fillRect(0, 0, 180, 180)
+    fog.fillRect(0, 0, this.map.size, this.map.size)
     fog.globalCompositeOperation = 'destination-out'
     const sources=sensors(game,0)
     for (const u of [...game.teams[0].army,...sources.map(p=>({...p,d:{vision:p.range}}))]) {
@@ -306,10 +312,10 @@ export class View {
     const left = w / 2 - this.x * s,
       top = h / 2 - this.z * s * tilt
     c.globalAlpha = 0.66
-    c.drawImage(this.fog, left, top, s * 180, s * 180 * tilt)
+    c.drawImage(this.fog, left, top, s * this.map.size, s * this.map.size * tilt)
     c.globalAlpha = 1
     c.strokeStyle = '#ffc46488'
-    c.strokeRect(left, top, s * 180, s * 180 * tilt)
+    c.strokeRect(left, top, s * this.map.size, s * this.map.size * tilt)
     if (active) {
       const a = this.project(pulse)
       ring(c, ...a, s * 32, blue, 1.5, true)
@@ -337,7 +343,7 @@ export class View {
     const beacon=game.teams[0].beacon
     for(const p of [...game.posts,...(beacon?[beacon]:[])]){
       const [x,y]=this.project(p)
-      const color=p.contested?'#f48763':p.owner===0?gold:p.owner===1?red:'#61ffe7'
+      const color=p.contested?'#f48763':p.owner===0?gold:p.owner!=null?teamColor[p.owner]:'#61ffe7'
       if(this.coverage&&(p.owner===0||p===beacon))ring(c,x,y,p.range*s,color,1.3,true)
       ring(c,x,y,(p===beacon?12:7)*s,color,1.4)
       if(this.span>83&&!this.coverage)continue
@@ -373,7 +379,7 @@ export class View {
       c.save()
       ring(c,x,y,8*s,wait>0?'#a8adbc':'#92caff',1.6,true)
       if(this.span<85||this.coverage){
-        const label=p.name.toUpperCase()+'  /  '+(p.i?'B':'A')+(wait>0?'  ·  '+wait+'s':'')
+        const label=p.name.toUpperCase()+'  /  '+('ABCD'[p.i])+(wait>0?'  ·  '+wait+'s':'')
         c.font='bold 13px Raj'
         c.textAlign='center'
         const width=c.measureText(label).width+18
@@ -384,7 +390,7 @@ export class View {
     }
     for(const p of game.pads){
       const [x,y]=this.project(p)
-      const col=p.contested?'#ffac68':p.team===0?gold:p.team===1?red:'#68ffea'
+      const col=p.contested?'#ffac68':p.team===0?gold:p.team!=null?teamColor[p.team]:'#68ffea'
       c.save()
       ring(c,x,y,p.radius*s,col,1.45,true)
       if(this.span<90||this.coverage){
@@ -401,13 +407,13 @@ export class View {
     }
     for(const p of game.signals){
       const [x,y]=this.project(p)
-      const col=p.contested?'#ffa475':p.owner===0?gold:p.owner===1?red:'#ffa1f0'
+      const col=p.contested?'#ffa475':p.owner===0?gold:p.owner!=null?teamColor[p.owner]:'#ffa1f0'
       ring(c,x,y,p.radius*s,col,1.65,true)
       c.save()
       c.fillStyle=col
       c.textAlign='center'
       c.font='bold 13px Raj'
-      const state=p.contested?'CONTESTED':p.owner===0?'LINKED':p.owner===1?'HOSTILE':p.progress?Math.floor(p.progress*25)+'%':'UPLINK'
+      const state=p.contested?'CONTESTED':p.owner===0?'LINKED':p.owner!=null?'HOSTILE':p.progress?Math.floor(p.progress*25)+'%':'UPLINK'
       c.fillText(state,x,y-7*s-5)
       c.restore()
     }
@@ -468,9 +474,7 @@ export class View {
         ? '#ff9955'
         : p.owner == null
           ? '#d9a5ff'
-          : p.owner
-            ? red
-            : gold
+          : teamColor[p.owner]
       c.setLineDash([7, 5])
       ring(c, x, y, s * 11, col, 1.6, true)
       c.setLineDash([])
@@ -496,7 +500,7 @@ export class View {
         ((place.i >= 10 && place.i <= 14) || place.i === 19)
       )
         ring(c, ...this.project(r), s * 14, gold, 1.7, true)
-      const col = r.owner === null ? '#f5f9ff' : r.owner ? red : gold
+      const col = r.owner === null ? '#f5f9ff' : teamColor[r.owner]
       const [x, y] = this.project(r)
       if(r===game.relays[0]){
         const p=game.map.crown
@@ -683,7 +687,7 @@ export class View {
       const d = u.d,
         [x, y] = this.project(u, d.air ? 4 : 0),
         sel = selection.includes(u),
-        col = u.t ? red : gold
+        col = teamColor[u.t]
       const r = d.r * s
       if(u.marked>game.clock||u.jammed>game.clock){
         c.save()
@@ -778,7 +782,7 @@ export class View {
         const width = clamp(r * 1.9, 21, 92)
         c.fillStyle = '#0b0c0e'
         c.fillRect(x - width / 2 - 1, Y - 1, width + 2, 6)
-        c.fillStyle = u.site ? blue : u.t ? red : '#91d76c'
+        c.fillStyle = u.site ? blue : u.t ? teamColor[u.t] : '#91d76c'
         c.fillRect(x - width / 2, Y, width * (u.site?.p ?? u.hp / d.hp), 4)
       }
       if ((is(u, 20) || is(u, 0)) && this.span < 77) {
@@ -925,15 +929,22 @@ export class View {
       c.strokeStyle = gold
       c.strokeRect(x, y, X - x, Y - y)
     }
-    map.setTransform(720 / 180, 0, 0, 720 / 180, 0, 0)
-    map.drawImage(chart(this.map), 0, 0, 180, 180)
+    map.setTransform(720 / this.map.size, 0, 0, 720 / this.map.size, 0, 0)
+    map.drawImage(chart(this.map), 0, 0, this.map.size, this.map.size)
     map.globalAlpha = 0.63
-    map.drawImage(this.fog, 0, 0, 180, 180)
+    map.drawImage(this.fog, 0, 0, this.map.size, this.map.size)
     map.globalAlpha = 1
+    for(const [i,slot] of game.slots.entries()){
+      const p=this.map.starts[slot]
+      if(game.teams[i].out)continue
+      map.lineWidth=2.5
+      map.strokeStyle=teamColor[i]
+      map.strokeRect(p.x-8,p.z-8,16,16)
+    }
     for (const u of [...veins, ...game.all]) {
       if (u.visible === false) continue
       const r = u.d?.b ? 2.5 : 1.6
-      map.fillStyle = !u.d ? blue : u.t ? red : gold
+      map.fillStyle = !u.d ? blue : teamColor[u.t]
       map.fillRect(u.x - r, u.z - r, r * 2, r * 2)
     }
     for (const r of game.relays) {
@@ -941,7 +952,7 @@ export class View {
       map.translate(r.x, r.z)
       map.rotate(Math.PI / 4)
       map.lineWidth = 1.6
-      map.strokeStyle = r.owner === null ? 'white' : r.owner ? red : gold
+      map.strokeStyle = r.owner === null ? 'white' : teamColor[r.owner]
       map.strokeRect(-3, -3, 6, 6)
       map.restore()
     }

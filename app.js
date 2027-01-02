@@ -1,3 +1,7 @@
+import {connect,session} from './rooms.js'
+import {interpolate} from './frames.js'
+import {corners,colors as teams,positions} from './frontier.js'
+import {extra} from './orders.js'
 import {deploy,designate,discharge,tracks,sensors,paintPosts} from './recon.js'
 import {chart} from './maps.js'
 import {jumpPlan,jump,quote,refits,refit,scrapUnit,deployLoop,transfer} from './workshop.js'
@@ -7,7 +11,7 @@ import {protocols} from './signals.js'
 import {inCover} from './tactics.js'
 import { vision, systems } from './flight.js'
 import { doctrines } from './architecture.js'
-import { maps, preview, benefits } from './maps.js'
+import { frontiers as maps, preview, benefits } from './maps.js'
 import { books, factions, lines, groups } from './catalog.js'
 import { Battle, dist, is, factory, clamp } from './battle.js'
 const $ = (id) => document.getElementById(id)
@@ -151,7 +155,7 @@ function back() {
 function manual() {
   show(
     'Field manual',
-    `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves across sixteen battlefields. Your Nexus is in the southwest. Destroy the red core in the northeast before yours falls.</p>
+    `<h3 class="gold">01 &nbsp; Eliminate the enemy Nexus</h3><p>In 3030, four machine intelligences are fighting for the last metal reserves across sixteen battlefields. Choose one of four starting zones. Protect your gold Nexus and eliminate all rival cores. Create an online room to share a code with up to three others. Enable AI fill to occupy unused seats at launch.</p>
  <h3 class="gold">02 &nbsp; Build your economy</h3><p>Select the Nexus or an engineer. Pick a structure and place it inside a gold build radius. Set metal drills on blue ore for +16 metal per second. Engineers automatically salvage wrecks within 9 m. Solar arrays supply energy. Costs drain as work progresses. During shortages, urgent jobs are funded first.</p>
  <h3 class="gold">03 &nbsp; Raise an army</h3><p>Select your Assembly bay to train light units. Construct other factories for armor, walkers, aircraft and siege weapons. Tap a queued unit to cancel it and refund spent resources. Set a factory rally point on the terrain. Each side supports 100 mobile units.</p>
  <h3 class="gold">04 &nbsp; Give orders</h3><p>Tap a unit or drag a selection box. On touch screens, use Box first. Tap ground to move or tap a visible enemy to focus fire. Right-click also issues orders. Hold Shift to queue waypoints. Army selects all armed units. Stop clears orders. Units automatically fire at nearby enemies.</p>
@@ -162,24 +166,24 @@ function manual() {
  <h3 class="gold">09 &nbsp; Supply routes</h3><p>Ground units move 28% faster on marked roads. Approach a green supply pod within 4 m to collect 180 metal and 320 energy once, up to storage limits. Contested pods remain sealed.</p>
  <h3 class="gold">10 &nbsp; Field orders</h3><p>Plan (P) freezes battle time while you issue orders. Select Patrol and tap ground to loop between the start and destination. Tap Map (M) to expand the minimap. Right-click it to issue orders or activate Patrol or Attack move and tap it.</p>
  <h3 class="gold">11 &nbsp; Orbital strike</h3><p>Press Strike and select a visible location on the ground or the map. Scan to reveal distant targets. For 800 energy you can hit hostile ground assets within 10 m after a 3 s delay. Recharge takes 65 seconds. Aircraft are immune.</p>
- <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own two or three relays for 90 cumulative seconds to win. Losing the majority pauses your timer. Destroying the enemy Nexus wins in either mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>
+ <h3 class="gold">12 &nbsp; Relay control</h3><p>In Control mode, own at least three of five relays for 90 cumulative seconds to win. Losing the majority pauses your timer. The last remaining Nexus wins in any mode. Tap a field alert to jump to its location. In factories, Hold suspends spending. The up arrow moves a job to the front without losing progress.</p>
 <h3 class="gold">13 &nbsp; Field stations</h3><p>Hold the purple hexagon with ground units. Enemies inside the 11 m ring disable the station. Repair restores 10 HP/s, Arsenal increases firing rate by 20% and Bastion reduces incoming damage by 20%. Only mobile ground units in the ring benefit. Stations do not count as relays.</p>
 <h3 class="gold">14 &nbsp; Squad commands</h3><p>Damaged selects units below half health in your selection. Retreat replaces orders and runs to a repair building or your Nexus without firing. Hold fire silences weapons until Fire at will is selected. A mobile unit earns +10% weapon damage at two kills and +20% at five.</p>
 <h3 class="gold">15 &nbsp; Production network</h3><p>Tap metal or energy for a budget, or the unit counter to jump to any factory. Overdrive costs 400 energy for 15 seconds of 50% faster training and has a 60 second recharge. The timer runs even if the queue stops. Tap Chain rally or hold Shift to place several rally points. Tap Stop to clear them. Up to two engineers within 12 m each speed up a construction site by 25%.</p>
 <h3 class="gold">16 &nbsp; Structure controls</h3><p>Tap Base (B) to locate structures by condition or Grid (C) to show friendly weapon, defense and support ranges. Select a completed building and tap Manage for its stats and 3D model. Armed structures can target the nearest, heaviest or lowest-health enemy in range. Heaviest uses maximum HP. Fortify once for 100 metal and 150 energy to reduce incoming damage by 25%. Recycle an empty structure to recover up to half its metal value depending on remaining health.</p>
 <h3 class="gold">17 &nbsp; Expansion</h3><p>Orange triangles mark thermal vents. Build a fusion stack on one to add the local bonus to 64 energy/s. Move engineers within 19 m of the site first. Owned relays let you start defenses and walls within 14 m without a builder. Drills and fusion stacks snap to available matching resources within 7 m.</p>
-<h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. Both cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
+<h3 class="gold">18 &nbsp; Air operations</h3><p>Open Forces (R) to locate units. Flight control commands the full air fleet from Forces or selected aircraft from Flight. The cyan corridors add 35% airspeed. Fly orders start at your base. Escort follows a friendly unit until a new order, Stop or the leader’s destruction. Boost costs 60 energy per ready aircraft. Flight decks repair the nearest damaged aircraft within 11 m.</p>
 <h3 class="gold">19 &nbsp; Faction systems</h3><p>Manage a completed structure to install its faction system once for 120 metal and 250 energy. The upgrade lasts until the structure is destroyed or recycled.</p>
 <h3 class="gold">20 &nbsp; Ground operations</h3><p>Choose Tactics for Grid, Line or Column formation destinations. Brace stops ground combat units and reduces incoming damage by 20%; move, patrol or Stop releases the stance. Engineers can sweep visible wrecks within 75 m. Open Sites (O) to locate green cover emplacements: mobile ground units inside their 7 m radius take 15% less damage. Toggle urgent funding in a queue or in Production priorities to direct scarce resources.</p>
 <h3 class="gold">21 &nbsp; Faction command</h3><p>Open Command (U) to activate your faction ability at 100 charge. Hold a pink uplink with ground troops for four uncontested seconds to increase recharge from 1 to 2.5 per second, or 4 with both towers held. Recharge resumes after the ability ends. Enemy AI can use the same system.</p>
 <h3 class="gold">22 &nbsp; Squad automation</h3><p>Open Tactics to choose a target priority, enable auto-retreat at 30% health, or send engineers and repair units to seek damaged allies. Auto-retreat triggers once and rearms after recovery above 65%. A move or Stop order ends field service. Auto-retreat stays enabled until switched off.</p>
 <h3 class="gold">23 &nbsp; Forward logistics</h3><p>Find cyan rearm pads under Sites. Keep armed ground units inside an uncontested ring for 3 seconds. Their weapons cycle 25% faster for 20 seconds. If storage fills during supply collection, leftover supplies stay on the field.</p>
 <h3 class="gold">24 &nbsp; Reinforcements</h3><p>Tap unit capacity, then Reinforcements. Orders spread across operational factories by remaining work. Each factory can give new units a target priority and auto-retreat through Manage. Open Energy to protect charge from production spending.</p>
-<h3 class="gold">25 &nbsp; Checkpoint</h3><p>Pause and save to this browser. Continue from the main menu. Loading starts in planning mode. Select Run to resume. A new checkpoint replaces the previous one.</p>
-<h3 class="gold">26 &nbsp; Crown</h3><p>Occupy the central 8 m ring for six seconds with ground units to claim it. A lone occupying army with ownership activates the map bonus for its ground units in the dashed circle. Contests and empty rings pause the field. In Crown mode, accumulate 60 active seconds or destroy the enemy Nexus to win.</p>
+<h3 class="gold">25 &nbsp; Checkpoint</h3><p>Offline only. In online rooms the battle continues while menus are open. In a skirmish, pause and save to this browser. Continue from the main menu. Loading starts in planning mode. Select Run to resume. A new checkpoint replaces the previous one.</p>
+<h3 class="gold">26 &nbsp; Crown</h3><p>Occupy the central 8 m ring for six seconds with ground units to claim it. A lone occupying army with ownership activates the map bonus for its ground units in the dashed circle. Contests and empty rings pause the field. In Crown mode, accumulate 60 active seconds or eliminate every rival to win.</p>
 <h3 class="gold">27 &nbsp; Squad routes</h3><p>In Tactics, plot two to six points to patrol in sequence. Set a friendly ground leader to send selected ground escorts along with it. Stop or move to cancel. Aircraft use Flight for escorts.</p>
 <h3 class="gold">28 &nbsp; Emergency repairs</h3><p>In Manage, restore up to 22% of a completed structure’s health. Each structure recharges for 60 seconds. Repairs cost 75 metal and 180 energy.</p>
-<h3 class="gold">29 &nbsp; Transit gates</h3><p>Select a ground squad and open Sites → Transit gates. Use Send to move up to five units into the 8 m ring. Reopen the panel when they arrive. A jump costs 80 energy per unit with 35 seconds between uses. Clear the entrance of enemies first.</p>
+<h3 class="gold">29 &nbsp; Transit gates</h3><p>Select a ground squad and open Sites → Transit gates. Each gate links to its opposite, A to B or C to D. Use Send to move up to five units into the 8 m ring. Reopen the panel when they arrive. A jump costs 80 energy per unit with 35 seconds between uses. Clear the entrance of enemies first.</p>
 <h3 class="gold">30 &nbsp; Nexus workshop</h3><p>Open Forces → Nexus workshop. Bring units within 24 m of your Nexus to install a permanent faction refit or recycle a hull. Repair and service units can also use the workshop.</p>
 <h3 class="gold">31 &nbsp; Factory orders</h3><p>Open the unit count → Transfer production to move a partially completed order between factories of the same type. Under Manage → Deployment patrol, draw a repeating route for future units. Use rally restores prior rally points. A new rally order or Stop cancels the loop.</p>
  <h3 class="gold">32 &nbsp; Reconnaissance</h3><p>Press N or open Sites → Reconnaissance. Tap the radar to aim a scan. Mark a live target for 200 energy to boost damage by 20% for 12 seconds. Last sightings stay for up to 30 seconds or until you clear the area.</p>
@@ -226,7 +230,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><select id="bonusFilter" aria-label="Crown field"><option value="">All fields</option><option value="drive">Speed</option><option value="mend">Repair</option><option value="focus">Range</option><option value="guard">Armor</option></select><select id="watchFilter" aria-label="Watchpost range"><option value="">All sensors</option><option value="1">Long · 40 m+</option><option value="2">Short · under 40 m</option></select><input type="search" aria-label="Search maps"  id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span><span style="color:#66f8e8">▥ Rearm</span><span style="color:#ffcf76">♛ Crown</span><span style="color:#96c7ff">A ↔ B Gates</span><span style="color:#57ffe1">◎ Watchpost</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div><div class="fieldTag" style="color:${m.crown.color}">${m.crown.bonus} · ${m.crown.radius} m</div><span class="gateTag">${m.gates[0].name} · ${Math.round(dist(...m.gates))} m</span><span class="postTag">◎ ${m.posts[0].name} · ${m.posts[0].range} m</span></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><select id="bonusFilter" aria-label="Crown field"><option value="">All fields</option><option value="drive">Speed</option><option value="mend">Repair</option><option value="focus">Range</option><option value="guard">Armor</option></select><select id="watchFilter" aria-label="Watchpost range"><option value="">All sensors</option><option value="1">Long · 40 m+</option><option value="2">Short · under 40 m</option></select><input type="search" aria-label="Search maps"  id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span><span style="color:#66f8e8">▥ Rearm</span><span style="color:#ffcf76">♛ Crown</span><span style="color:#96c7ff">A ↔ B / C ↔ D</span><span style="color:#57ffe1">◎ Watchpost</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div><div class="fieldTag" style="color:${m.crown.color}">${m.crown.bonus} · ${m.crown.radius} m</div><span class="gateTag">${m.gates[0].name} · ${Math.round(dist(...m.gates))} m</span><span class="postTag">◎ ${m.posts[0].name} · ${m.posts[0].range} m</span></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -265,7 +269,12 @@ function mapPicker() {
   filterMaps()
   for (const b of panel.querySelectorAll('[data-map]')) {
     const m = maps[+b.dataset.map]
-    preview(b.querySelector('canvas'), m)
+    const draw=()=>preview(b.querySelector('canvas'),m,4,first)
+    if(typeof IntersectionObserver==='undefined')draw()
+    else{
+      const observer=new IntersectionObserver(rows=>{if(rows.some(r=>r.isIntersecting)){observer.disconnect();draw()}})
+      observer.observe(b)
+    }
     b.onclick = () => {
       mapId = m.id
       setup()
@@ -291,31 +300,188 @@ function bindGroup(i, save) {
   assign = false
   hud()
 }
+let players=4,first=0,leaveRoom,hosting=false,fill=false
+let queueClock,offerClock
+function stopHall(){
+  clearInterval(queueClock);clearTimeout(offerClock)
+}
+panel.addEventListener('close',()=>{
+  if(panel.open)return
+  stopHall()
+  if(!game&&leaveRoom){leaveRoom();leaveRoom=null}
+})
+function enterRoom(request){
+  if(!leaveRoom?.send(request)){
+    if($('joinIssue'))$('joinIssue').textContent='Connecting… Try again in a moment.'
+    if($('goal'))$('goal').textContent='Connecting… Try again in a moment.'
+    return
+  }
+  stopHall()
+  show('Joining room','<p id="roomStatus">Waiting for the server…</p>',true,()=>{leaveRoom?.();leaveRoom=null;online()})
+}
+function online(issue='',failed=false){
+  stopHall();leaveRoom?.();leaveRoom=null
+  hosting=false
+  const invite=new URLSearchParams(location.search).get('room')
+  const ticket=session()
+  show('Online multiplayer',`<div class="onlineHome">
+    <div class="serverLine"><span id="serverState" role="status">Connecting to Order of War…</span><button id="retryServer" hidden>Retry</button></div>
+    <form id="pilotForm"><label for="pilotName">Your callsign</label><div><input id="pilotName" aria-label="Your callsign" placeholder="Assign automatically" autocomplete="off" maxlength="16"><button disabled id="savePilot">Set name</button></div></form>
+    <section id="inviteOffer" hidden><strong id="offerTitle"></strong><div class="row"><button id="declineOffer">Decline</button><button class="primary" id="acceptOffer">Accept</button></div></section>
+    ${ticket?'<button id="rejoin" disabled>Reconnect to your room</button>':''}
+    <div class="matchTypes">
+      <section class="quickPlay"><small>Public · 4 humans</small><h3>Quick match</h3>
+        <p>Random map · Nexus victory. <br>Starts when four players queue.</p>
+        <div class="queueMeter"><span id="waitingCount">0 / 4 waiting</span><time id="waitTime"></time></div>
+        <div id="queueSlots"><i></i><i></i><i></i><i></i></div>
+        <button class="primary" id="queueGame" disabled>Join queue</button>
+      </section>
+      <section class="customPlay"><small>Private · Optional AI</small><h3>Custom game</h3>
+        <p>Choose your map and rules. Invite players or share a code.</p>
+        <button id="hostGame" disabled>Create room ${svg('next')}</button>
+        <form id="joinForm"><label for="inviteCode">Room code</label><div><input id="inviteCode" autocomplete="off" maxlength="8" placeholder="8 characters"><button id="joinGame" disabled>Join</button></div></form>
+      </section>
+    </div>
+    <p id="joinIssue" role="status"></p>
+  </div>`,false)
+  panel.classList.add('hallDialog')
+  if(invite&&/^[a-f0-9]{8}$/i.test(invite))$('inviteCode').value=invite
+  $('joinIssue').textContent=typeof issue==='string'?issue:''
+  let name='',queued=false,ready=false
+  try{name=localStorage.getItem('order3030.name')||''}catch{}
+  $('pilotName').value=name
+  const status=(label,ok=false)=>{
+    ready=ok
+    if(!$('serverState'))return
+    $('serverState').textContent=label
+    $('serverState').classList.toggle('connected',ok)
+    for(const id of ['hostGame','rejoin','joinGame','savePilot','inviteCode','pilotName'])if($(id))$(id).disabled=!ok||queued
+    $('queueGame').disabled=!ok
+  }
+  $('retryServer').onclick=()=>online()
+  if(failed){status('Offline');$('retryServer').hidden=false;return}
+  status('Connecting to Order of War…')
+  function onHall(h){
+    if(!$('serverState'))return
+    queued=h.queued
+    status('Connected · '+h.online+' online',true)
+    if(document.activeElement!==$('pilotName'))$('pilotName').value=h.name
+    try{localStorage.setItem('order3030.name',h.name)}catch{}
+    $('waitingCount').textContent=Math.min(h.waiting,4)+' / 4 waiting'
+    ;[...$('queueSlots').children].forEach((e,i)=>e.classList.toggle('filled',i<h.waiting))
+    $('queueGame').textContent=queued?'Leave queue':'Join queue'
+    $('queueGame').classList.toggle('searching',queued)
+    $('queueGame').setAttribute('aria-pressed',String(queued))
+    clearInterval(queueClock)
+    $('waitTime').textContent=''
+    if(queued){
+      $('inviteOffer').hidden=true
+      const since=Date.now()-1000*h.elapsed
+      const tick=()=>{
+        const s=Math.floor((Date.now()-since)/1000)
+        if($('waitTime'))$('waitTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+      }
+      tick();queueClock=setInterval(tick,1000)
+    }
+  }
+  function onOffer(msg){
+    const offer=$('inviteOffer')
+    if(!offer||queued)return
+    offer.dataset.code=msg.code
+    offer.hidden=false
+    $('offerTitle').textContent=msg.from+' invited you to '+maps[msg.map].name+' · '+msg.mode
+    $('acceptOffer').onclick=()=>enterRoom({op:'join',code:msg.code,f:choice})
+    $('declineOffer').onclick=()=>{
+      leaveRoom.send({op:'decline',code:msg.code,sender:msg.sender})
+      offer.hidden=true
+    }
+    clearTimeout(offerClock);offerClock=setTimeout(()=>offer.hidden=true,60000)
+  }
+  leaveRoom=connect({
+    name,show,onHall,onOffer,onStatus:status,
+    exit:()=>{leaveRoom=null;online()},notice:(msg,bad)=>{if(game)notice(msg,bad)},
+    onError:msg=>{if(game)quit();leaveRoom=null;online(msg,msg.startsWith('Connection lost')||msg.startsWith('This browser'))},
+    onStart:async g=>{
+      stopHall()
+      choice=g.teams[0].f;mapId=g.map.id;level=g.level;mode=g.mode
+      await start({online:g})
+    }
+  })
+  $('pilotForm').onsubmit=e=>{
+    e.preventDefault()
+    if(!ready||queued)return
+    $('pilotName').blur()
+    $('joinIssue').textContent=''
+    leaveRoom.send({op:'name',name:$('pilotName').value.trim()})
+  }
+  $('queueGame').onclick=()=>{
+    $('joinIssue').textContent=''
+    leaveRoom.send({op:queued?'cancelQueue':'queue'})
+  }
+  $('hostGame').onclick=()=>{leaveRoom.send({op:'setup'});hosting=true;setup()}
+  if(ticket)$('rejoin').onclick=()=>enterRoom(ticket)
+  $('joinForm').onsubmit=e=>{
+    e.preventDefault()
+    if(!ready||queued)return
+    const code=$('inviteCode').value.trim().toUpperCase()
+    if(!/^[A-F0-9]{8}$/.test(code)){$('joinIssue').textContent='Enter the eight-character room code.';return}
+    enterRoom({op:'join',code,f:choice})
+  }
+}
+function localGame(){
+  const others=[0,1,2,3].filter(i=>i!==choice)
+  for(let i=others.length-1;i>0;i--){
+    const n=Math.floor(Math.random()*(i+1))
+    ;[others[i],others[n]]=[others[n],others[i]]
+  }
+  if(others.includes(enemy))others.unshift(...others.splice(others.indexOf(enemy),1))
+  const factions=[choice,...others].slice(0,players)
+  return new Battle(choice,factions[1],level,undefined,mapId,mode,
+    {factions,slots:positions(first,players),ai:factions.map((_,i)=>i).slice(1)})
+}
+function gamePreview(canvas,g){
+  preview(canvas,g.map,g.slots.length,0,g.slots)
+}
 function setup() {
   const f = factions[choice],
     theatre = maps[mapId],
     post = theatre.stations[0]
   show(
-    'Skirmish setup',
+    hosting?'Create online room':'Skirmish setup',
     cards() +
       `<div class="brief"><div><small>Selected doctrine</small><h3 style="color:${f.color}">${f.style}</h3><p>${f.bonus}</p><button id="tour" style="color:${f.color}">3D · ${doctrines[choice].label} ›</button></div><button id="changeMap"><canvas></canvas><div><small>Battlefield / ${maps[mapId].biome}</small><h3>${maps[mapId].name}</h3><span>${maps[mapId].route.tip}</span><span class="laneLabel">${theatre.sky.name} · +35% airspeed</span><span class="coverLabel">${theatre.cover[0].name} · −15% ground damage</span></div><b>Change map ${svg('right')}</b></button></div>
  <button id="briefing"><b>${protocols[choice].name}</b><span>${protocols[choice].detail}</span><strong>Mission briefing ↗</strong></button>
- <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>3</b> relays</div></div>
+ <div class="mission"><div><small>⬡ &nbsp; ${post.type} stations</small><b>${post.landmark}</b></div><div>${benefits[post.type]} for ground units<br><small>Hold the 11 m zone uncontested</small></div><div><b>${theatre.veins.length}</b> ore sites</div><div><b>+${theatre.vents[0].output} E/s</b> per vent</div><div><b>5</b> relays</div></div>
  <div class="victoryDeck" role="group" aria-label="Victory rules">${[
-  ['nexus','Nexus','Destroy the rival core','M3 6l9-4 9 4v7l-9 9-9-9zM8 10l4 4 4-4'],
-  ['control','Control','Hold two relays · 90 s','M2 12l5-5 5 5-5 5zM12 12l5-5 5 5-5 5z'],
+  ['nexus','Nexus','Last Nexus standing','M3 6l9-4 9 4v7l-9 9-9-9zM8 10l4 4 4-4'],
+  ['control','Control','Hold three relays · 90 s','M2 12l5-5 5 5-5 5zM12 12l5-5 5 5-5 5z'],
   ['crown','Crown','Hold the center · 60 s','M3 6l5 5 4-7 4 7 5-5-2 12H5zM5 21h14']
  ].map(([id,n,hint,path])=>`<button data-rule="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${path}"/></svg><span><b>${n}</b><small>${hint}</small></span></button>`).join('')}</div>
- <div class="row"><label>Opponent<select id="enemy"><option value="-1">Random AI</option>${factions
+ <div class="battleSize">
+   <strong>360 × 360 m <small>4 starting zones</small></strong>
+   ${hosting?'<label class="fillSetting"><input id="autoFill" type="checkbox" '+(fill?'checked':'')+'> Fill empty seats with AI</label>':'<label>Armies<select id="players"><option value="2">2 · Duel</option><option value="3">3 · Free for all</option><option value="4">4 · Free for all</option></select></label>'}
+   <label>Your base<select id="corner">${['Southwest','Northeast','Northwest','Southeast'].map((c,i)=>`<option value="${i}">${c}</option>`).join('')}</select></label>
+ </div>
+ <div class="row"><label id="opponentLabel">First rival<select id="enemy"><option value="-1">Random AI</option>${factions
    .filter((v) => v !== f)
    .map((v) => `<option value="${v.id}">${v.name}</option>`)
    .join('')}</select></label>
  
- <label>Difficulty<select id="level"><option>Recruit</option><option>Veteran</option><option>Brutal</option></select></label>
- <button class="primary" id="deploy">Deploy ${svg('next')}</button></div><small id="goal"></small>`,
+ <label>AI difficulty<select id="level"><option>Recruit</option><option>Veteran</option><option>Brutal</option></select></label>
+ <button class="primary" id="deploy">${hosting?'Create room':'Deploy'} ${svg('next')}</button></div><small id="goal"></small>`,
   )
   panel.classList.add('setup')
-  preview($('changeMap').querySelector('canvas'), maps[mapId])
+  const paint=()=>preview($('changeMap').querySelector('canvas'),theatre,hosting?4:players,first)
+  paint()
+  $('corner').value=first
+  $('corner').onchange=e=>{first=+e.target.value;paint()}
+  if(hosting){
+    $('opponentLabel').style.display='none'
+    $('autoFill').onchange=e=>{fill=e.target.checked}
+  }else{
+    $('players').value=players
+    $('players').onchange=e=>{players=+e.target.value;paint()}
+  }
   $('briefing').onclick=briefing
   $('changeMap').onclick = mapPicker
   $('tour').onclick = () => openViewer(books[choice].core, setup)
@@ -323,8 +489,8 @@ function setup() {
   function rule(id){
     mode=id
     for(const b of panel.querySelectorAll('[data-rule]'))b.setAttribute('aria-pressed',b.dataset.rule===id)
-    $('goal').textContent=mode==='crown'?theatre.crown.name+' · '+theatre.crown.bonus+' within '+theatre.crown.radius+' m. Only uncontested ground occupation scores. Destroying the Nexus also wins.':
-      mode==='nexus'?'Destroy the enemy Nexus • Marked roads grant +28% ground speed':'Hold a majority of relays for 90 seconds total or destroy the enemy Nexus'
+    $('goal').textContent=mode==='crown'?theatre.crown.name+' · '+theatre.crown.bonus+' within '+theatre.crown.radius+' m. Only uncontested ground occupation scores. Last Nexus standing also wins.':
+      mode==='nexus'?'Eliminate all enemy Nexuses • Marked roads grant +28% ground speed':'Hold a majority of relays for 90 seconds total or eliminate every rival'
   }
   for(const b of panel.querySelectorAll('[data-rule]'))b.onclick=()=>rule(b.dataset.rule)
   rule(mode)
@@ -332,7 +498,7 @@ function setup() {
   $('level').selectedIndex = level
   $('level').onchange = (e) => (level = e.target.selectedIndex)
   $('enemy').onchange = (e) => (enemy = +e.target.value)
-  $('deploy').onclick = start
+  $('deploy').onclick = hosting?()=>enterRoom({op:'create',map:mapId,f:choice,level,mode,slot:first,fill}):start
 }
 const priorities = ['Nearest', 'Heaviest', 'Lowest health %']
 async function openViewer(d, back) {
@@ -454,12 +620,12 @@ function briefing(){
     <section><small>${m.biome} / ${mode==='control'?'Relay control':mode==='crown'?'Crown · 60 s':'Nexus destruction'}</small>
     <h3>${m.name}</h3><p>${m.hint}</p>
     <div class="briefItem" style="border-color:${m.crown.color}"><b style="color:${m.crown.color}">${m.crown.name} · ${m.crown.bonus}</b><p>Occupy the 8 m center ring to power a ${m.crown.radius} m field for your ground units. ${mode==='crown'?'Score 60 seconds in total to win.':''}</p></div>
-    <div class="briefItem padBrief"><b>${m.pads[0].name} · 2 rearm pads</b><p>Follow the service road and hold the cyan ring for 3 uncontested seconds. Armed ground units gain 25% faster fire for 20 seconds.</p></div>
-    <div class="briefItem"><b>${p.name} · 2 uplinks</b><p>${p.tip} Hold an uplink for four seconds with an uncontested ground unit to accelerate command recharge.</p></div>
+    <div class="briefItem padBrief"><b>${m.pads[0].name} · 4 rearm pads</b><p>Follow the service road and hold the cyan ring for 3 uncontested seconds. Armed ground units gain 25% faster fire for 20 seconds.</p></div>
+    <div class="briefItem"><b>${p.name} · 4 uplinks</b><p>${p.tip} Hold an uplink for four seconds with an uncontested ground unit to accelerate command recharge.</p></div>
     <div class="briefItem"><b>${f.name} / ${ability.name}</b><p>${ability.detail} Lasts ${ability.duration} seconds.</p></div>
     <div class="briefItem"><b>${m.route.name}</b><p>${m.route.tip} Ground units on marked roads gain 28% speed.</p></div>
     <div class="commands"><button id="briefMap">Change map</button><button class="primary" id="briefBack">Back to setup</button></div></section></div>`,false,setup)
-  preview($('briefChart'),m)
+  preview($('briefChart'),m,hosting?4:players,first)
   $('briefMap').onclick=mapPicker
   $('briefBack').onclick=setup
 }
@@ -473,7 +639,7 @@ function protocolBoard(){
     <div class="chargeLine"><b>${remaining>0?'Active · '+remaining+'s':ready?'Ready':Math.ceil((100-s.charge)/rate)+'s until ready'}</b><span>${Math.floor(s.charge)} / 100</span></div>
     <progress value="${s.charge}" max="100"></progress>
     <button id="activate" class="primary" ${ready?'':'disabled'}>Activate ${ability.name}</button>
-    </section><div class="uplinkHeading"><b>Signal uplinks</b><small>${s.uplinks}/2 held · +${rate}/s while recharging</small></div>
+    </section><div class="uplinkHeading"><b>Signal uplinks</b><small>${s.uplinks}/${game.signals.length} held · +${rate}/s while recharging</small></div>
     <p>Keep a ground unit within 8 m for four seconds. Each uncontested uplink adds 1.5 charge per second. Leaving or contesting the zone breaks the link.</p>
     <div class="objectiveList">${game.signals.map((p,i)=>`<button data-link="${i}"><i style="background:#ef9be6"></i><span><b>${p.name} ${i+1}</b><small>${signalStatus(p)}</small></span><strong>${p.x}, ${p.z} ↗</strong></button>`).join('')}</div>`)
   $('activate').onclick=()=>{
@@ -506,9 +672,9 @@ function circuitPlanner(list,bay=null){
    <div class="commands"><button id="routeBack">${bay?'Manage':'Tactics'}</button>${bay?'<button id="removeLoop">Use rally</button>':''}<button class="primary" id="routeIssue">${bay?'Save patrol':'Start patrol'}</button></div>`)
   const chart=$('routeChart')
   function draw(){
-    preview(chart,game.map)
+    gamePreview(chart,game)
     const ctx=chart.getContext('2d')
-    ctx.setTransform(chart.width/180,0,0,chart.width/180,0,0)
+    ctx.setTransform(chart.width/game.size,0,0,chart.width/game.size,0,0)
     for(const u of list){ctx.fillStyle='#ffdb4e';ctx.fillRect(u.x-2,u.z-2,4,4)}
     ctx.beginPath()
     for(const p of points)ctx.lineTo(p.x,p.z)
@@ -526,14 +692,14 @@ function circuitPlanner(list,bay=null){
   chart.onclick=e=>{
     if(points.length===6)return
     const r=chart.getBoundingClientRect()
-    points.push({x:clamp(Math.round(180*(e.clientX-r.left)/r.width),2,178),z:clamp(Math.round(180*(e.clientY-r.top)/r.height),2,178)})
+    points.push({x:clamp(Math.round(game.size*(e.clientX-r.left)/r.width),2,game.size-2),z:clamp(Math.round(game.size*(e.clientY-r.top)/r.height),2,game.size-2)})
     draw()
   }
   $('undoPoint').onclick=()=>{points.pop();draw()}
   $('routeBack').onclick=bay?()=>manage(bay):tacticalBoard
-  if(bay)$('removeLoop').onclick=()=>{deployLoop(game,bay,[]);manage(bay)}
+  if(bay)$('removeLoop').onclick=()=>{extra(game,'deployLoop',bay,[]);manage(bay)}
   $('routeIssue').onclick=()=>{
-    if(bay){if(deployLoop(game,bay,points))manage(bay);return}
+    if(bay){if(extra(game,'deployLoop',bay,points))manage(bay);return}
     if(game.circuit(list,points)){panel.close();choose(list);notice('Patrol · '+points.length+' points')}
   }
   draw()
@@ -580,39 +746,39 @@ function tacticalBoard(){
  $('sweep').onclick=()=>{game.salvage(workers);panel.close();choose(workers);notice('Salvage sweep active')}
 }
 function gateBoard(){
- const [a,b]=game.map.gates,s=game.teams[0]
+ const gates=game.map.gates,[a,b]=gates,s=game.teams[0]
  const ground=selection.filter(u=>u.hp>0&&!u.d.b&&!u.d.air&&!u.t)
- const plans=[0,1].map(i=>jumpPlan(game,0,i,ground))
+ const plans=gates.map((_,i)=>jumpPlan(game,0,i,ground))
  dashboard(a.name,`<section class="transit"><canvas id="jumpMap"></canvas><div><small>TRANSIT GATES  /  ${game.map.name}</small>
  <h3>${ground.length} ground units selected</h3><p>Move up to five into an 8 m ring, then jump to the opposite gate.</p>
  <b>80 E each · 35 s cooldown</b><p>Enemy troops block departure. Crowded exits prevent transit.</p></div></section>
- ${[a,b].map((p,i)=>{
-  const q=plans[i],label=i?'B':'A'
+ ${gates.map((p,i)=>{
+  const q=plans[i],label='ABCD'[i]
   return `<section class="manifest"><div class="logTitle">Gate ${label} <small>${p.x}, ${p.z} · ${q.units.length} in range</small></div>
    <div class="gateActions"><button data-look="${i}">View ${label}</button><button data-march="${i}" ${ground.length?'':'disabled'}>Send ${Math.min(5,ground.length)}</button>
-   <button data-jump="${i}" ${q.error?'disabled':''}>Jump to ${i?'A':'B'} · ${q.cost} E</button></div>
+   <button data-jump="${i}" ${q.error?'disabled':''}>Jump to ${'ABCD'[i^1]} · ${q.cost} E</button></div>
    <small>${q.error||q.units.map(u=>u.d.name+' #'+u.id).join(' · ')}</small></section>`
  }).join('')}
  <div class="commands"><button id="backSites">Sites</button><button id="gateForces">Select forces</button><b>${Math.floor(s.e)} E</b></div>`)
- preview($('jumpMap'),game.map)
+ gamePreview($('jumpMap'),game)
  const ctx=$('jumpMap').getContext('2d')
- ctx.setTransform(ctx.canvas.width/180,0,0,ctx.canvas.height/180,0,0)
+ ctx.setTransform(ctx.canvas.width/game.size,0,0,ctx.canvas.height/game.size,0,0)
  ctx.strokeStyle='#cdeaff';ctx.lineWidth=1.5;ctx.setLineDash([4,4])
- ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.stroke()
+ ctx.beginPath();for(let i=0;i<gates.length;i+=2){ctx.moveTo(gates[i].x,gates[i].z);ctx.lineTo(gates[i+1].x,gates[i+1].z)}ctx.stroke()
  ctx.setLineDash([])
  for(const u of ground){ctx.fillStyle='#ffdd64';ctx.fillRect(u.x-1.6,u.z-1.6,3.2,3.2)}
  const focus=p=>{panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z)}
- for(const p of [a,b]){
+ for(const p of gates){
   const i=p.i
   ctx.fillStyle='#092743';ctx.beginPath();ctx.arc(p.x,p.z,8,0,Math.PI*2);ctx.fill();ctx.stroke()
-  ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(i?'B':'A',p.x,p.z+3)
+  ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText('ABCD'[i],p.x,p.z+3)
   panel.querySelector('[data-look="'+i+'"]').onclick=()=>focus(p)
   panel.querySelector('[data-march="'+i+'"]').onclick=()=>{
     const team=ground.slice().sort((u,v)=>dist(u,p)-dist(v,p)).slice(0,5)
     game.order(team,p);focus(p);choose(team);notice('Open Sites → Transit gates on arrival')
   }
   panel.querySelector('[data-jump="'+i+'"]').onclick=()=>{
-    const moved=jump(game,0,i,ground)
+    const moved=extra(game,'jump',0,i,ground)
     if(!moved)return gateBoard()
     focus(plans[i].exit);choose(moved);notice('Gate transit · '+moved.length+' arrived')
   }
@@ -646,10 +812,10 @@ function hangar(id,confirm=false,message=''){
     if(!q.near)game.order([u],{x:s.core.x+8,z:s.core.z-8})
     choose([u]);view.moveto(u.x,u.z)
  }
- $('refit').onclick=()=>{if(refit(game,u)){hud();hangar(u.id,false,name+' installed.')}}
+ $('refit').onclick=()=>{if(extra(game,'refit',u)){hud();hangar(u.id,false,name+' installed.')}}
  $('scrapUnit').onclick=()=>{
    if(!confirm)return hangar(u.id,true)
-   if(scrapUnit(game,u)){
+   if(extra(game,'scrapUnit',u)){
      choose(selection.filter(v=>v!==u))
      hangar(null,false,u.d.name+' recycled · +'+q.metal+' metal')
    }
@@ -673,7 +839,7 @@ function dispatchBoard(id,message=''){
  $('goNetwork').onclick=network
  for(const b of panel.querySelectorAll('[data-transfer]'))b.onclick=()=>{
    const i=+b.dataset.transfer,dest=others.find(v=>v.id===+$('destBay').value),job=u.queue[i]
-   if(transfer(game,u,i,dest)){hud();dispatchBoard(u.id,job.d.name+' moved to #'+dest.id+' with '+Math.round(job.p*100)+'% complete.')}
+   if(extra(game,'transfer',u,i,dest)){hud();dispatchBoard(u.id,job.d.name+' moved to #'+dest.id+' with '+Math.round(job.p*100)+'% complete.')}
  }
 }
 
@@ -685,7 +851,7 @@ function reconBoard(point=view,feedback=''){
   const cost=(at,e,label)=>wait(at)?wait(at)+'s cooldown':label+' · '+e+' E'
   const flag=p=>p.contested?'Contested':p.owner===null?(p.progress?Math.round(p.progress*25)+'%':'Neutral'):
     (p.owner?'Hostile':'Online')+(p.claim===null?' · '+wait(p.until)+'s':'')
-  const aim={x:clamp(Math.round(point.x),2,178),z:clamp(Math.round(point.z),2,178)}
+  const aim={x:clamp(Math.round(point.x),2,game.size-2),z:clamp(Math.round(point.z),2,game.size-2)}
   const focus=p=>{panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z);hud()}
   dashboard('Reconnaissance',`
   <div class="radarLine"><b>${game.map.name}</b><span>${ground.length} ground units selected</span><strong>${Math.floor(s.e)} E</strong></div>
@@ -694,7 +860,7 @@ function reconBoard(point=view,feedback=''){
     <div class="radarLine"><small>Tap to aim · 32 m radius</small><b id="aimCoords"></b></div>
     <div class="radarActions"><button id="remote" ${wait(s.scanAt)||s.e<300?'disabled':''}>${cost(s.scanAt,300,'Scan')}</button><button id="seeAim">View ↗</button></div>
     <div class="radarFeedback" role="status">${feedback||'Red outlines the enemy base. Amber squares are past sightings.'}</div></section>
-    <section><div class="radarLine"><b>Watchposts</b><small>${posts.filter(p=>p.owner===0).length} / 2 online</small></div>
+    <section><div class="radarLine"><b>Watchposts</b><small>${posts.filter(p=>p.owner===0).length} / ${posts.length} online</small></div>
     <p>Hold the ring with ground units for 4 s. Vision lasts 15 s after leaving. Enemies cut the feed.</p>
     ${posts.map((p,i)=>`<div class="postRow"><button data-watch="${i}"><b>${p.name} ${i+1} ↗</b><small>${p.range} m · ${flag(p)}</small></button><button data-send="${i}" ${lead?'':'disabled'}>Send ${Math.min(5,ground.length)||''}</button></div>`).join('')}
     <div class="radarLine"><b>Sensor probe</b><small>${probe?wait(probe.until)+'s active':lead?lead.d.name+' #'+lead.id:'Select a ground unit'}</small></div>
@@ -708,11 +874,11 @@ function reconBoard(point=view,feedback=''){
   panel.classList.add('reconPanel')
   const canvas=$('radar'),c=canvas.getContext('2d')
   function draw(){
-    c.setTransform(4,0,0,4,0,0)
-    c.drawImage(chart(game.map),0,0,180,180)
-    c.fillStyle='#04122495';c.fillRect(0,0,180,180)
+    c.setTransform(720/game.size,0,0,720/game.size,0,0)
+    c.drawImage(chart(game.map),0,0,game.size,game.size)
+    c.fillStyle='#04122495';c.fillRect(0,0,game.size,game.size)
     c.lineWidth=.38;c.strokeStyle='#e4ffff40'
-    for(let i=0;i<180;i+=30)for(let j=0;j<180;j+=30)c.strokeRect(i,j,30,30)
+    for(let i=0;i<game.size;i+=30)for(let j=0;j<game.size;j+=30)c.strokeRect(i,j,30,30)
     for(const p of sensors(game,0)){
       c.fillStyle='#59e9ff42';c.beginPath();c.arc(p.x,p.z,p.range,0,Math.PI*2);c.fill()
     }
@@ -722,7 +888,8 @@ function reconBoard(point=view,feedback=''){
       if(p.unit)c.fillRect(p.x-1.5,p.z-1.5,3,3)
       else c.strokeRect(p.x-1.5,p.z-1.5,3,3)
     }
-    for(const [x,z,color] of [[32,148,'#ffcd44'],[148,32,'#ff6952']]){
+    for(const [i,slot] of game.slots.entries()){
+      const {x,z}=game.map.starts[slot],color=teams[i]
       c.strokeStyle=color;c.lineWidth=1.15;c.strokeRect(x-4,z-4,8,8)
     }
     paintPosts(c,posts)
@@ -734,17 +901,17 @@ function reconBoard(point=view,feedback=''){
   draw()
   canvas.onclick=e=>{
     const r=canvas.getBoundingClientRect()
-    aim.x=clamp(Math.round((e.clientX-r.left)*180/r.width),2,178)
-    aim.z=clamp(Math.round((e.clientY-r.top)*180/r.height),2,178)
+    aim.x=clamp(Math.round((e.clientX-r.left)*game.size/r.width),2,game.size-2)
+    aim.z=clamp(Math.round((e.clientY-r.top)*game.size/r.height),2,game.size-2)
     draw()
   }
   $('remote').onclick=()=>{if(game.scan(0,aim))reconBoard(aim,'Scan active for 12 s. Check Contacts below.')}
   $('seeAim').onclick=()=>focus(aim)
   if(probe){
-    $('burnProbe').onclick=()=>{if(discharge(game,0)){focus(probe);notice('EMP discharged · 12 m radius')}}
+    $('burnProbe').onclick=()=>{if(extra(game,'discharge',0)){focus(probe);notice('EMP discharged · 12 m radius')}}
     $('findProbe').onclick=()=>focus(probe)
   }else{
-    $('dropProbe').onclick=()=>{if(deploy(game,0,lead))reconBoard(lead,'Probe deployed at '+lead.d.name+' #'+lead.id)}
+    $('dropProbe').onclick=()=>{if(extra(game,'deploy',0,lead))reconBoard(lead,'Probe deployed at '+lead.d.name+' #'+lead.id)}
     $('pickScout').onclick=()=>forceBoard('Ground')
   }
   for(const b of panel.querySelectorAll('[data-watch]'))b.onclick=()=>focus(posts[b.dataset.watch])
@@ -755,7 +922,7 @@ function reconBoard(point=view,feedback=''){
   for(const b of panel.querySelectorAll('[data-track]'))b.onclick=()=>focus(list[b.dataset.track])
   for(const b of panel.querySelectorAll('[data-mark]'))b.onclick=()=>{
     const p=list[b.dataset.mark]
-    if(designate(game,0,p.unit))reconBoard(p,p.d.name+' marked. Damage increased for 12 s.')
+    if(extra(game,'designate',0,p.unit))reconBoard(p,p.d.name+' marked. Damage increased for 12 s.')
   }
 }
 
@@ -763,7 +930,7 @@ function reconBoard(point=view,feedback=''){
 function objectiveBoard(){
  const m=game.map,hub=m.crown,center=game.relays[0]
  const ground=selection.filter(v=>!v.d.b&&!v.d.air&&v.hp>0)
- const state=center.contested?'Contested':holder(game)===0?'Friendly field':holder(game)===1?'Enemy field':center.owner===null?'Neutral':'Unoccupied'
+ const state=center.contested?'Contested':holder(game)===0?'Friendly field':holder(game)!=null?'Enemy field':center.owner===null?'Neutral':'Unoccupied'
  const rows=[
   ...game.pads.map((p,i)=>({p,name:p.name+' '+(i+1),sub:p.contested?'Contested':p.loading?'Rearming · '+Math.floor(p.loading*100)+'%':'Rearm · +25% fire rate for 20 s',color:'#65efdb'})),
   ...game.signals.map((p,i)=>({p,name:p.name+' '+(i+1),sub:signalStatus(p),color:'#ffa1f0'})),
@@ -776,15 +943,15 @@ function objectiveBoard(){
  <h3>${hub.name}</h3><b>${hub.bonus} · ${hub.radius} m</b>
  <p>Capture in 6 s. Keep ground units inside the 8 m ring to power the field.</p>
  <div class="crownMeter"><i style="width:${100*Math.abs(center.influence)}%;background:${center.influence<0?'#f76f66':'#ffd473'}"></i></div>
- <small>${Math.floor(100*Math.abs(center.influence))}% control · ${game.teams[0].owned}/3 relays</small></div></div>
+ <small>${Math.floor(100*Math.abs(center.influence))}% control · ${game.teams[0].owned}/${game.relays.length} relays</small></div></div>
  <div class="commands"><button id="focusCenter">Center camera</button><button id="sendCenter" ${ground.length?'':'disabled'}>Send ground squad · ${ground.length}</button></div>
- <button class="jumpLink reconLink" id="goRecon"><span>◎ Reconnaissance · ${tracks(game).length} contacts</span><strong>${game.posts.filter(p=>p.owner===0).length}/2 online ↗</strong></button>
- <button class="jumpLink" id="goGates" ><span>Transit gates · ${m.gates[0].name}</span><strong>A ↔ B &nbsp; ${Math.round(dist(...m.gates))} m</strong></button>
+ <button class="jumpLink reconLink" id="goRecon"><span>◎ Reconnaissance · ${tracks(game).length} contacts</span><strong>${game.posts.filter(p=>p.owner===0).length}/${game.posts.length} online ↗</strong></button>
+ <button class="jumpLink" id="goGates" ><span>Transit gates · ${m.gates[0].name}</span><strong>A ↔ B ${m.gates.length>2?'· C ↔ D':''} &nbsp; ${Math.round(dist(...m.gates))} m</strong></button>
  <div class="flightTabs" id="siteFilter">${['All','Relays','Supply','Support'].map(x=>`<button data-sites="${x}">${x}</button>`).join('')}</div>
  <div class="objectiveList">${rows.map((r,i)=>`<button data-site="${i}"><i style="background:${r.color}"></i><span><b>${r.name}</b><small>${r.sub}</small></span><strong>${r.p.x}, ${r.p.z} ↗</strong></button>`).join('')}</div>`)
  $('goRecon').onclick=()=>reconBoard()
  $('goGates').onclick=gateBoard
- preview($('objectiveChart'),m)
+ gamePreview($('objectiveChart'),game)
  const focus=()=>{panel.close();$('play').classList.remove('enlarged');view.moveto(center.x,center.z)}
  $('focusCenter').onclick=focus
  $('sendCenter').onclick=()=>{
@@ -890,17 +1057,17 @@ function flightControl(wing) {
   )
   dashboard(
     'Flight control',
-    `<div class="airChart"><canvas id="skyChart"></canvas><div><small>${game.map.name} / ${wing.length} aircraft</small><h3>${sky.name}</h3><p>Both cyan lanes give +35% airspeed within 6 m. Routes start near your Nexus and end near the enemy base.</p></div></div>
+    `<div class="airChart"><canvas id="skyChart"></canvas><div><small>${game.map.name} / ${wing.length} aircraft</small><h3>${sky.name}</h3><p>The cyan lanes give +35% airspeed within 6 m. Routes start near your Nexus and end near the enemy base.</p></div></div>
  ${
    wing.length
-     ? `<div class="commands"><button data-lane="0">Fly west lane</button><button data-lane="1">Fly east lane</button><button id="returnAir">Retreat</button></div>
+     ? `<div class="commands">${sky.lanes.map((_,i)=>`<button data-lane="${i}">Lane ${i+1}</button>`).join('')}<button id="returnAir">Retreat</button></div>
  <div class="wingRow"><span><b>Afterburn · ${available.length} ready</b><small>+60% speed for 6 s · 30 s cooldown</small></span><button id="burn" ${!available.length || team.e < available.length * 60 ? 'disabled' : ''}>${available.length ? 'Boost · ' + available.length * 60 + ' E' : cooldown + 's'}</button></div>
  <div class="wingRow"><select aria-label="Escort leader" id="pilot">${leaders.map((v) => `<option value="${v.id}">${v.d.name} · ${v.id} / ${Math.ceil((v.hp / v.d.hp) * 100)}%</option>`).join('')}</select><button id="guard" ${leaders.length ? '' : 'disabled'}>Escort</button></div>`
      : '<p>Train aircraft from a Flight deck to fly these routes.</p>'
  }
  <small>Flight decks service one aircraft within 11 m at 12 HP/s.</small>`,
   )
-  preview($('skyChart'), game.map)
+  gamePreview($('skyChart'),game)
   if (!wing.length) return
   function finish(msg) {
     panel.close()
@@ -1072,7 +1239,8 @@ function intel() {
   $('sort').onchange()
 }
 const options = [
-  ['New skirmish', 'swords', setup],
+  ['New skirmish', 'swords', ()=>{hosting=false;setup()}],
+  ['Online multiplayer','army',()=>online()],
   ['Faction intel', 'intel', intel],
   ['Field manual', 'book', manual],
   ['Settings', 'gear', settings],
@@ -1105,15 +1273,16 @@ function updateContinue(){
     try{data=restore(raw)}catch{show('Checkpoint unavailable','<p>This save could not be opened.</p>',true);return}
     const g=data.game
     show('Continue skirmish',`<div class="airChart"><canvas id="savedChart"></canvas><div><small>${factions[g.teams[0].f].name} / ${Math.floor(g.clock/60)}:${String(Math.floor(g.clock%60)).padStart(2,'0')}</small><h3>${g.map.name}</h3><p>${g.teams[0].count} units · ${g.teams[0].kills} kills</p></div></div><p>Restores your saved battle in planning mode. Select Run to advance time.</p><button class="primary" id="loadBattle">Load checkpoint</button>`,true)
-    preview($('savedChart'),g.map)
+    gamePreview($('savedChart'),g)
     $('loadBattle').onclick=()=>{
-      choice=g.teams[0].f;enemy=g.teams[1].f;mode=g.mode;level=g.level;mapId=g.map.id
+      choice=g.teams[0].f;enemy=g.teams[1].f;mode=g.mode;level=g.level;mapId=g.map.id;players=g.teams.length;first=g.slots[0]
       start(data)
     }
   }
   $('options').prepend(button)
 }
 updateContinue()
+if(new URLSearchParams(location.search).has('room')||session())online()
 let noticeTime = 0,
   lastKey = '',
   pointer,
@@ -1142,11 +1311,12 @@ function choose(list) {
 }
 function home() {
   const u = game.teams[0].core
-  view.moveto(u.x + 4, u.z - 5)
+  view.moveto(u.x+4*Math.sign(game.size/2-u.x),u.z+5*Math.sign(game.size/2-u.z))
   choose([u])
 }
 async function start(data) {
   const saved=data?.game?data:null
+  const terrain=saved?.game.map??data?.online?.map??maps[mapId]
   const button = $('deploy')
   if (button) {
     button.disabled = true
@@ -1155,8 +1325,8 @@ async function start(data) {
   try {
     if (!view) {
       const { View } = await import('./view.js')
-      view = new View(pref, mapId)
-    } else view.reset(mapId)
+      view = new View(pref, terrain)
+    } else view.reset(terrain)
   } catch (e) {
     console.error(e)
     show(
@@ -1167,14 +1337,7 @@ async function start(data) {
     return
   }
   if (!panel.open) return
-  game = saved?.game??new Battle(
-    choice,
-    enemy < 0 ? (choice + 1 + Math.floor(Math.random() * 3)) % 4 : enemy,
-    level,
-    undefined,
-    mapId,
-    mode,
-  )
+  game=saved?.game??data?.online??localGame()
   planning = !!saved
   view.coverage = false
   $('play').classList.remove('enlarged')
@@ -1219,6 +1382,7 @@ async function start(data) {
     hud()
   }
   $('plan').onclick = () => {
+    if(game.network)return pause()
     planning = !planning
     acc = 0
     hud()
@@ -1245,17 +1409,12 @@ async function start(data) {
   for (let i = 0; i < 3; i++) $('g' + i).onclick = () => bindGroup(i, assign)
   $('base').onclick = home
   $('pause').onclick = pause
-  $('objective').innerHTML =
-    '<b>' +
-    game.map.name +
-    '</b> &nbsp; / &nbsp; Destroy the <strong>' +
-    factions[game.teams[1].f].name +
-    ' Nexus</strong> ↗ &nbsp; <span id="held"></span>'
+  $('objective').innerHTML=''
   tab = 0
   acc = 0
   if(saved){
     const {x,z,span}=saved.camera
-    view.span=clamp(span,19,142)
+    view.span=clamp(span,19,game.size*.86)
     view.moveto(x,z)
     choose(saved.selection.filter(u=>u.hp>0))
     notice('Checkpoint restored · Run to resume')
@@ -1266,6 +1425,7 @@ async function start(data) {
   sound(120, 0.65, 0.1, 390)
 }
 function quit() {
+  leaveRoom?.();leaveRoom=null
   game = null
   panel.close()
   updateContinue()
@@ -1282,7 +1442,7 @@ function dashboard(title, content) {
   show(
     title,
     content +
-      '<div class="row"><small>Battle time paused</small><button class="primary" id="dashBack">Return to field</button></div>',
+      '<div class="row"><small>'+(game.network?'Live match · Time continues':'Battle time paused')+'</small><button class="primary" id="dashBack">Return to field</button></div>',
     true,
   )
   $('dashBack').onclick = () => panel.close()
@@ -1309,7 +1469,7 @@ function budget() {
  <section class="logPanel"><div class="logTitle">Energy reserve <small id="protected"></small></div>
  <div class="reserveSet">${['Off','Scan','Strike','Both'].map((label,i)=>`<button data-reserve="${[0,300,800,1100][i]}">${label}<b>${[0,300,800,1100][i]} E</b></button>`).join('')}</div>
  <small>Limits factory and construction spending. Manual actions can still draw on the reserve.</small></section>
- <p>Production running at ${Math.round((s.rate ?? 1) * 100)}% · ${s.owned}/3 relays</p><p>Forecast at current demand. Hold a factory to free resources for other projects.</p><div class="commands"><button id="network">View factories →</button><button id="funding">Priorities</button></div>`,
+ <p>Production running at ${Math.round((s.rate ?? 1) * 100)}% · ${s.owned}/${game.relays.length} relays</p><p>Forecast at current demand. Hold a factory to free resources for other projects.</p><div class="commands"><button id="network">View factories →</button><button id="funding">Priorities</button></div>`,
   )
   function refreshReserve(){
     $('protected').textContent=Math.floor(Math.min(s.e,s.reserve))+' / '+s.reserve+' E held'
@@ -1389,39 +1549,21 @@ function pause() {
   const done = game.end !== null
   const resume = () => panel.close()
   show(
-    done ? (game.end === 0 ? 'Victory' : 'Defeat') : 'Skirmish paused',
-    `<p>${game.reason ? game.reason + ' • ' : ''}${game.map.name} &nbsp; / &nbsp; ${clock()} &nbsp; / &nbsp; ${factions[game.teams[0].f].name} vs ${factions[game.teams[1].f].name}</p>
-    <div class="rivals"><small>${factions[game.teams[0].f].name} · YOU</small><small>${factions[game.teams[1].f].name} · AI</small></div><div class="versus">${Object.entries(
-      {
-        kills: 'Kills',
-        ...(game.mode === 'control' ? { score: 'Control seconds' } : game.mode==='crown'?{score:'Crown seconds'}:{}),
-        trained: 'Units produced',
-        built: 'Sites built',
-        captured: 'Relays taken',
-        salvaged: 'Metal salvaged',
-        intercepted: 'Rockets stopped',
-        crates: 'Supplies taken',
-        reloads: 'Units rearmed',
-      },
-    )
-      .map(
-        ([k, l]) =>
-          `<div><b>${Math.floor(game.teams[0][k])}</b><span>${l}</span><b>${Math.floor(game.teams[1][k])}</b>
-          <i style="--split:${game.teams[0][k] + game.teams[1][k] ? (game.teams[0][k] / (game.teams[0][k] + game.teams[1][k])) * 100 : 50}%;opacity:${game.teams[0][k] + game.teams[1][k] ? 1 : 0.17}"></i></div>`,
-      )
-      .join('')}</div>
- ${done?'':`<section class="logPanel saveStrip"><div><b>Local checkpoint</b><small id="saveInfo" role="status">One save in this browser. Replaces the previous checkpoint.</small></div><button id="saveBattle">Save battle</button></section>`}
- <div class="row">${done ? '' : '<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done ? 'Rematch' : 'Resume'}</button></div>`,
-    true,
-    done ? quit : resume,
-  )
-  $('resume').onclick = done ? start : resume
+    done ? (game.end===0?'Victory':'Defeat') : game.network?'Live match':'Skirmish paused',
+    `<p>${game.reason?game.reason+' · ':''}${game.map.name} · ${clock()} ${game.network?' · Room '+game.room+(done?'':' · Time continues'):''}</p>
+    <div class="standings">${game.teams.map((s,i)=>`<section style="--side:${teams[i]}">
+    <b>${factions[s.f].name}</b><small>${i===0?'You':s.ai?'AI':s.pilot||'Human'} · ${corners[game.slots[i]]} · ${s.out?'Out':game.end===i?'Winner':Math.floor(s.score)+' s'}</small>
+    <div>${Object.entries({kills:'Kills',trained:'Trained',built:'Built',salvaged:'Salvaged',captured:'Relays',uses:'Commands',intercepted:'Intercepted',crates:'Crates',reloads:'Rearmed'}).map(([k,label])=>`<span>${label} <b>${Math.floor(s[k]||0)}</b></span>`).join('')}</div></section>`).join('')}</div>
+    ${done||game.network?'':'<section class="logPanel saveStrip"><div><b>Local checkpoint</b><small id="saveInfo" role="status">One save in this browser. Replaces the previous checkpoint.</small></div><button id="saveBattle">Save battle</button></section>'}
+    <div class="row">${done?'':'<button id="help">Field manual</button><button id="prefs">Settings</button>'}<button id="quit">Main menu</button><button class="primary" id="resume">${done?(game.network?'Online rooms':'Rematch'):'Resume'}</button></div>`,
+    true,done?quit:resume)
+  $('resume').onclick=done?(game.network?()=>{quit();online()}:start):resume
   $('quit').onclick = done
     ? quit
     : () => {
         show(
           'Leave skirmish?',
-          '<p>Unsaved progress will be lost. Your last checkpoint stays in this browser.</p><div class="row"><button id="stay">Back</button><button id="exit">Leave battle</button></div>',
+          (game.network?'<p>Leaving will surrender your army.</p>':'<p>Unsaved progress will be lost. Your last checkpoint stays in this browser.</p>')+'<div class="row"><button id="stay">Back</button><button id="exit">Leave battle</button></div>',
           true,
           pause,
         )
@@ -1429,7 +1571,7 @@ function pause() {
         $('exit').onclick = quit
       }
   if (!done) {
-    $('saveBattle').onclick=()=>{
+    if($('saveBattle'))$('saveBattle').onclick=()=>{
       try{
         const {x,z,span}=view
         localStorage.setItem(slot,checkpoint(game,squads,selection,{x,z,span}))
@@ -1452,25 +1594,17 @@ function hud() {
   }
   $('metal').innerHTML = meter(s.m, s.actualM ?? s.mi, s.cap, 'Metal')
   $('energy').innerHTML = meter(s.e, s.actualE ?? s.ei, s.cap * 2, 'Energy')
-  $('objective').classList.toggle('crownScore',game.mode==='crown')
-  if(game.mode==='crown'){
-    const r=game.relays[0]
-    const state=r.contested?'Contested':holder(game)===0?'Scoring':holder(game)===1?'Hostile':'Paused'
-    $('objective').innerHTML=`<b>Crown</b> <strong>${Math.floor(s.score)}</strong> / <em>${Math.floor(game.teams[1].score)}</em> · 60 s <span>${state}</span>`
+  const rivals=game.teams.slice(1).filter(v=>!v.out)
+  const lead=Math.floor(Math.max(0,...rivals.map(v=>v.score)))
+  const held='Relays '+s.owned+'/'+game.relays.length
+  let goal='<b>'+game.map.name+'</b> · '+rivals.length+' rival'+(rivals.length===1?'':'s')+' left'
+  if(game.mode!=='nexus'){
+    const crown=game.mode==='crown',who=holder(game)
+    const status=game.relays[0].contested?'Contested':who===0?'Scoring':who!=null?'Hostile':'Paused'
+    goal='<b>'+(crown?'Crown':'Control')+'</b> <strong>'+Math.floor(s.score)+'</strong> vs '+lead+' / '+(crown?60:90)+' s'
+    if(crown)goal+=' · '+status
   }
-  if (game.mode === 'nexus')
-    $('held').textContent = 'Relays ' + s.owned + '/3'
-  if (game.mode === 'control')
-    $('objective').innerHTML =
-      '<b>' +
-      game.map.name +
-      '</b> / Control <strong>' +
-      Math.floor(s.score) +
-      '</strong> vs ' +
-      Math.floor(game.teams[1].score) +
-      ' / 90 s &nbsp; <span id="held">Relays ' +
-      s.owned +
-      '/3</span>'
+  $('objective').innerHTML=goal+' <span id="held">'+held+'</span>'
   const active=s.until>game.clock
   $('protocol').textContent=active?protocols[s.f].name+' '+Math.ceil(s.until-game.clock)+'s':'Command '+Math.floor(s.charge)+'%'
   $('protocol').style.setProperty('--charge',(active?100*(s.until-game.clock)/protocols[s.f].duration:s.charge)+'%')
@@ -1485,7 +1619,7 @@ function hud() {
   $('strike').disabled = !targeting && (wait > 0 || s.e < 800)
   $('strike').classList.toggle('on', targeting)
   $('plan').classList.toggle('on', planning)
-  $('plan').textContent = planning ? 'Run' : 'Plan'
+  $('plan').textContent = game.network?'Room':planning ? 'Run' : 'Plan'
   $('expand').classList.toggle('on', $('play').classList.contains('enlarged'))
   $('play').classList.toggle('planning', planning)
   const feed = $('alerts')
@@ -1704,13 +1838,13 @@ function hud() {
     if ($('silent'))
       $('silent').onclick = () => {
         const next = !selection.every((v) => v.silent)
-        for (const v of selection) v.silent = next
+        extra(game,'silent',selection,next)
         hud()
         notice(next ? 'Fire suppressed' : 'Weapons active')
       }
     if ($('hold'))
       $('hold').onclick = () => {
-        u.hold = !u.hold
+        extra(game,'hold',u,!u.hold)
         hud()
       }
     if ($('patrol'))
@@ -1727,7 +1861,7 @@ function hud() {
       }
     if ($('repeat'))
       $('repeat').onclick = () => {
-        u.repeat = !u.repeat
+        extra(game,'repeat',u,!u.repeat)
         hud()
       }
     if ($('attack'))
@@ -1753,13 +1887,7 @@ function hud() {
     }
     $('clear').onclick = () => choose(place ? selection : [])
     $('stop').onclick = () => {
-      for (const a of selection) {
-        a.orders = []
-        a.braced=a.salvage=a.service=false
-        a.deployLoop=[]
-        a.rally = null
-        a.waypoints = []
-      }
+      extra(game,'stop',selection)
       place = null
       attack = patrolMode = targeting = false
       hud()
@@ -2033,8 +2161,8 @@ board.onwheel = (e) => {
 function mapMove(e) {
   const r = $('map').getBoundingClientRect()
   const p = {
-    x: clamp(((e.clientX - r.left) * 180) / r.width),
-    z: clamp(((e.clientY - r.top) * 180) / r.height),
+    x: clamp(((e.clientX - r.left) * game.size) / r.width,0,game.size),
+    z: clamp(((e.clientY - r.top) * game.size) / r.height,0,game.size),
   }
   if (targeting) return issueStrike(p, e.button === 2)
   if (e.button === 2 || attack || patrolMode) {
@@ -2104,7 +2232,8 @@ function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000)
   last = now
   if (game && !panel.open) {
-    if (!planning) acc += dt
+    if(game.network)interpolate(game,now)
+    else if (!planning) acc += dt
     while (acc >= 0.05) {
       game.tick(0.05)
       acc -= 0.05

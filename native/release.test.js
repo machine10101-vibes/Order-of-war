@@ -18,3 +18,19 @@ test('menu and Android release agree with the embedded updater version',()=>{
   assert.ok(android.includes('android:icon="@mipmap/commander"'))
   assert.ok(android.includes('android:roundIcon="@mipmap/commander"'))
 })
+test('online editions carry the room endpoint and permit WebSocket play',()=>{
+  const windows=readFileSync(new URL('../downloads/Order-of-War-'+version+'.exe',import.meta.url))
+  const page=read('index.html')
+  assert.ok(page.includes('v'+version))
+  assert.ok(!page.includes('Offline APK')&&!page.includes('Offline EXE'))
+  assert.ok(read('native/android/Main.java').includes('setBlockNetworkLoads(false)'))
+  assert.ok(read('native/android/AndroidManifest.xml').includes('android:usesCleartextTraffic="false"'))
+  assert.ok(read('server.mjs').includes('https://appassets.androidplatform.net'))
+  assert.ok(read('server.mjs').includes("origin==='null'"))
+  const address='wss://order-of-war-3030.onrender.com/rooms'
+  assert.ok(read('portable.mjs').includes('connect-src '+address))
+  assert.equal(windows.subarray(0,2).toString(),'MZ')
+  for(const marker of [address,'queueGame','inviteCode','onlinePilots','v'+version]){
+    assert.ok(windows.includes(marker),marker)
+  }
+})

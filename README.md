@@ -1,6 +1,33 @@
 # Order of War · 3030
 
-A browser real-time strategy game about four autonomous machine factions fighting for the Khepri Basin. Play a single-player skirmish against a computer-controlled rival on one of 16 battlefields. [Play on GitHub Pages](https://machine10101-vibes.github.io/Order-of-war/)
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+
+## Battlefield art · 0.17.0
+
+All 16 expanded maps use climate-specific glazing, adjustable rooftop shades, hydroponic planting beds and pressure doors. Ground materials blend fractured ice, sand ripples, gravel, tidal shallows, moss and cooling lava according to slope and drainage. Instanced evergreen sprays, alpine groves and shoreline reeds thin out at strategic zoom. The simulation height grid, start positions and network protocol are unchanged.
+
+## Online editions · 0.17.0
+
+Select **Online multiplayer** for matchmaking and custom games. Both packages connect over WSS to the Order of War service. **New skirmish** still works offline.
+
+On Android, install the signed APK over the previous version. Complete the Android package update prompt, because 0.15.0 blocks network loads in its embedded browser. On Windows, launch the EXE to run the update check and open the game in your default browser. Online play requires a connection. The launcher can continue with the bundled game if the update service is unavailable.
+
+## Online multiplayer
+
+Select **Online multiplayer** to connect. The green status shows the current connection and number of commanders online. Set a callsign or keep the automatically assigned one. Callsigns identify sessions and do not require registration.
+
+- **Quick match** queues four humans in arrival order. See the number waiting and elapsed time, or choose **Leave queue** to withdraw. At four, the server starts a Nexus battle on a random map with distinct starting positions and random factions. AI never enters the public queue.
+- **Create room** lets you choose the battlefield, faction, corner and victory condition. Invite a player from the list of available callsigns, copy an invitation link, or share the eight-character code. The recipient can accept or decline an invitation. Players who are queued, setting up a match or already in a room are excluded from direct invitations.
+- **Fill empty seats with AI** is off by default. Leave it off for two to four humans, or enable it to add AI opponents in every unused slot when the host launches.
+- Time continues during online menus. Refresh the same tab and choose **Reconnect to your room** within 60 seconds of a match disconnect or 15 seconds in a custom room. Leaving a running battle surrenders your army. AI never takes over a dropped player.
+
+## Multiplayer development
+
+With Node 22.4 or later, run `npm install` and `npm start`. Open [localhost:8133](http://localhost:8133) in a WebGL 2 browser. Localhost uses its own server for testing, while the Pages build and portable HTML connect to the hosted server.
+
+The Node service serves the browser client, `/healthz` and the `/rooms` WebSocket on one port. It owns the simulation at 20 steps per second, checks player orders and sends visibility-filtered snapshots at 10 Hz. Use one process per service. Rooms are in memory and end on a server restart. Idle lobbies expire after 30 minutes and a match has a three-hour limit. The Render Blueprint selects the free plan and manual deployments to avoid interrupting battles on each push. Open the deployed service URL to play.
+
+Run `npm test` for the full suite or `node --test frontier.test.js rooms.test.js` to exercise the expanded maps and multiplayer sockets.
 
 ## Design references
 
@@ -16,7 +43,7 @@ Serve this folder with `python3 -m http.server 8080` and open [localhost:8080](h
 
 ## Skirmish
 
-Choose **New skirmish**, select a faction, set the opposing AI and difficulty, then deploy. Protect the southwest Nexus and destroy the opposing Nexus in the northeast. Try Recruit for your first game.
+Choose **New skirmish**, select a faction, set the opposing AI and difficulty, then deploy. Choose two to four armies and your starting corner. Protect your Nexus and destroy the others. Try Recruit for your first game.
 
 | Faction | Doctrine | Apex unit |
 | --- | --- | --- |
@@ -106,10 +133,10 @@ Run `node --test outposts.test.js` to check station layouts and bonuses, rank th
 
 ## Supply lines · 0.3.0
 
-**New skirmish** defaults to Nexus destruction. Choose **Control** for an additional victory condition. Owning at least two relays earns one point each second. The first side to 90 wins. Destroying a Nexus ends either mode immediately.
+**New skirmish** defaults to Nexus destruction. Choose **Control** for an additional victory condition. Owning a majority of relays earns one point each second. The first side to 90 wins. The last surviving Nexus wins in any mode.
 
 - Search by route or map name in **Change map**, or narrow the list by biome. Each battlefield has its own road with gentler grades. Ground units travel 28% faster on it. Move within 4 m of an uncontested green pod for 180 metal and 320 energy, up to storage capacity. Each pod can be claimed once.
-- Press **Plan** (P) to freeze the clock and issue orders, then **Run** to resume. For a continuous two-way patrol, select mobile units, press **Patrol** and tap a destination. A new order or **Stop** replaces it.
+- In offline play, press **Plan** (P) to freeze the clock and issue orders, then **Run** to resume. For a continuous two-way patrol, select mobile units, press **Patrol** and tap a destination. A new order or **Stop** replaces it.
 - Press **Map** (M) for the expanded tactical map. Right-click to order movement, or select **Attack move**, **Patrol** or **Strike** before tapping. Tap a combat alert to center the camera.
 - **Strike** requires vision or a scan. It costs 800 energy and recharges in 65 seconds. After three seconds it damages hostile ground targets within 10 m, with reduced damage near the edge.
 - Use **Hold** to pause an individual factory. Use the up arrow beside a queued unit to move it to the front. Both preserve work already paid for.
@@ -202,7 +229,7 @@ The web menu offers two self-contained downloads. The Android version uses the i
 
 ## Commander emblem and automatic updates · 0.15.0
 
-Install 0.15.0 once from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
+Install the current package from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
 
 - Android downloads a newer signed APK into private storage in the background. At the next cold launch it verifies the release signature, file digest, package identity, version and Android signing certificate before using the bundled game. Android can ask for permission to install updates or display a system confirmation. Declining still lets the verified game run. The WebView stays offline on the original save origin.
 - Windows 10/11 x64 checks at launch, downloads a newer verified copy into the user's local OrderOfWar3030 directory and opens it. The original EXE remains a launcher. If the update host is unavailable, it opens the verified cache or bundled game. Windows uses the default browser and requires WebGL 2. The portable EXE has a signed release record and has no Authenticode certificate.
@@ -210,7 +237,7 @@ Install 0.15.0 once from the game menu on each device. The 0.14 editions have no
 
 ### Packaging and publishing
 
-1. Bump package.json and the menu download paths and version in index.html. Set the Android manifest version name, version code (major × 10000 + minor × 100 + patch) and build.sh output name. Keep minor and patch below 100.
+1. Bump package.json and the menu download paths and version in index.html. Set the Android manifest version name and version code (major × 10000 + minor × 100 + patch). The Android build script takes its output name from package.json. Keep minor and patch below 100.
 2. Run `npm install` and `bash native/icons.sh` with ImageMagick. The transparent source is assets/commander.png. Keep the monochrome launcher vector aligned when replacing the artwork.
 3. Run `node portable.mjs native/work/game.html --android` and `node portable.mjs native/work/windows.html`. The portable payloads omit the web download links.
 4. Build Android with JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS for the original app signing key and run `bash native/android/build.sh`.

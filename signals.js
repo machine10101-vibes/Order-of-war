@@ -34,7 +34,7 @@ export function paintSignals(ctx,list) {
     ctx.save()
     ctx.translate(p.x,p.z)
     ctx.lineWidth=1.5
-    ctx.strokeStyle=p.contested?'#ff9f67':p.owner===0?'#ffcc63':p.owner===1?'#ff6652':'#ff99ee'
+    ctx.strokeStyle=p.contested?'#ff9f67':p.owner===0?'#ffcc63':p.owner!=null?'#ff6652':'#ff99ee'
     ctx.fillStyle='#381e3c'
     ctx.beginPath()
     ctx.arc(0,0,5.4,0,Math.PI*2)
@@ -57,8 +57,8 @@ export function updateSignals(game,dt) {
       if(u.hp<=0||u.site||u.d.b||u.d.air||Math.abs(p.x-u.x)>8)continue
       if(Math.hypot(u.x-p.x,u.z-p.z)<=8)sides|=1<<u.t
     }
-    p.contested=sides===3
-    const t=sides===1?0:sides===2?1:null
+    p.contested=!!(sides&(sides-1))
+    const t=sides&&!(sides&(sides-1))?Math.log2(sides):null
     if(t!==p.claim){p.claim=t;p.progress=0}
     if(t!==null)p.progress=Math.min(4,p.progress+dt)
     const prev=p.owner
