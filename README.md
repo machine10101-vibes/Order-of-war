@@ -1,6 +1,12 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). The [published Pages build](https://machine10101-vibes.github.io/Order-of-war/) and downloadable 0.15.0 clients predate this preview.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.16.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.16.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+
+## Online editions · 0.16.0
+
+Select **Online multiplayer** for matchmaking and custom games. Both packages connect over WSS to the Order of War service. **New skirmish** still works offline.
+
+On Android, install the signed APK over the previous version. Complete the Android package update prompt, because 0.15.0 blocks network loads in its embedded browser. On Windows, launch the EXE to run the update check and open the game in your default browser. Online play requires a connection. The launcher can continue with the bundled game if the update service is unavailable.
 
 ## Online multiplayer
 
@@ -219,7 +225,7 @@ The web menu offers two self-contained downloads. The Android version uses the i
 
 ## Commander emblem and automatic updates · 0.15.0
 
-Install 0.15.0 once from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
+Install the current package from the game menu on each device. The 0.14 editions have no updater. Keep launching the Windows EXE and use the installed Android app as usual. Updates run at startup and never interrupt a match in progress.
 
 - Android downloads a newer signed APK into private storage in the background. At the next cold launch it verifies the release signature, file digest, package identity, version and Android signing certificate before using the bundled game. Android can ask for permission to install updates or display a system confirmation. Declining still lets the verified game run. The WebView stays offline on the original save origin.
 - Windows 10/11 x64 checks at launch, downloads a newer verified copy into the user's local OrderOfWar3030 directory and opens it. The original EXE remains a launcher. If the update host is unavailable, it opens the verified cache or bundled game. Windows uses the default browser and requires WebGL 2. The portable EXE has a signed release record and has no Authenticode certificate.
@@ -227,7 +233,7 @@ Install 0.15.0 once from the game menu on each device. The 0.14 editions have no
 
 ### Packaging and publishing
 
-1. Bump package.json and the menu download paths and version in index.html. Set the Android manifest version name, version code (major × 10000 + minor × 100 + patch) and build.sh output name. Keep minor and patch below 100.
+1. Bump package.json and the menu download paths and version in index.html. Set the Android manifest version name and version code (major × 10000 + minor × 100 + patch). The Android build script takes its output name from package.json. Keep minor and patch below 100.
 2. Run `npm install` and `bash native/icons.sh` with ImageMagick. The transparent source is assets/commander.png. Keep the monochrome launcher vector aligned when replacing the artwork.
 3. Run `node portable.mjs native/work/game.html --android` and `node portable.mjs native/work/windows.html`. The portable payloads omit the web download links.
 4. Build Android with JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS for the original app signing key and run `bash native/android/build.sh`.

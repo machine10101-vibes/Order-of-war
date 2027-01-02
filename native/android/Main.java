@@ -23,7 +23,9 @@ public final class Main extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setBlockNetworkLoads(true);
+        // The embedded page limits connections to the multiplayer server.
+        // Keep navigation and non-game resource requests blocked below.
+        settings.setBlockNetworkLoads(false);
         browser.setWebChromeClient(new WebChromeClient());
         browser.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
@@ -55,7 +57,7 @@ public final class Main extends Activity {
     @Override protected void onResume(){ super.onResume();browser.onResume();updater.resume(); }
     @Override protected void onDestroy(){ browser.destroy();super.onDestroy(); }
     @Override public void onBackPressed(){
-        browser.evaluateJavascript("(function(){const panel=document.querySelector('dialog[open]');if(panel){panel.close();return true}const p=document.getElementById('pause');if(p&&p.offsetWidth){p.click();return true}return false})()", result->{
+        browser.evaluateJavascript("(function(){const panel=document.querySelector('dialog[open]');if(panel){const close=panel.querySelector('#close');if(close)close.click();else panel.close();return true}const p=document.getElementById('pause');if(p&&p.offsetWidth){p.click();return true}return false})()", result->{
             if(!"true".equals(result))moveTaskToBack(true);
         });
     }

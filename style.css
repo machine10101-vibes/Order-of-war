@@ -271,6 +271,7 @@ dialog {
   width: min(1080px, 95vw);
   padding: clamp(16px, 3vw, 40px);
   color: inherit;
+  max-height: 94vh;
   max-height: 94dvh;
   box-shadow: 0 15px 75px #000b;
   overscroll-behavior: contain;
@@ -2901,3 +2902,31 @@ label.fillSetting{display:flex;justify-content:start;gap:8px;cursor:pointer}
 }
 #inviteOffer .row{display:flex;flex-direction:row;gap:10px;padding:0;margin:0;border:0}
 #inviteOffer .row button{flex:1;width:auto;min-width:0}
+/* Leave room for both matchmaking actions on a phone held sideways. */
+@media (orientation:landscape) and (max-height:540px) and (min-width:520px){
+ dialog.hallDialog{width:96vw;padding:10px 14px;max-height:96vh;overflow:auto}
+ .hallDialog header{margin:0 0 6px}
+ .hallDialog h2{font-size:23px}
+ .hallDialog #close{height:32px;width:32px}
+ .hallDialog .onlineHome{grid-template-columns:1fr 1fr;gap:7px 12px;align-items:center}
+ .hallDialog .serverLine{font-size:15px}
+ .hallDialog #pilotForm label,.hallDialog #joinForm label{display:none}
+ .hallDialog #pilotForm div{width:100%;margin:0}
+ .hallDialog #pilotForm input,.hallDialog #inviteCode{height:36px;padding:4px 8px;font-size:16px}
+ .hallDialog .onlineHome button{font-size:16px;min-height:36px;padding:5px 12px}
+ .hallDialog .matchTypes,.hallDialog #inviteOffer,.hallDialog #joinIssue,.hallDialog #rejoin{grid-column:1/-1}
+ .hallDialog .matchTypes{grid-template-columns:1fr 1fr;gap:12px}
+ .hallDialog .matchTypes>section{padding:9px 12px}
+ .hallDialog .matchTypes h3{font-size:24px;margin:1px 0}
+ .hallDialog .matchTypes p{font-size:15px;line-height:1.14;margin:1px 0 8px}
+ .hallDialog .matchTypes form{padding:0;margin:7px 0 0;border:0}
+ .hallDialog .matchTypes form div{margin:0}
+ .hallDialog #queueSlots{margin:6px 0 10px}
+ .hallDialog #inviteOffer{padding:6px 10px}
+ .hallDialog #inviteOffer strong{margin-bottom:5px}
+ .hallDialog .queueMeter{font-size:16px}
+}
+@media (orientation:landscape) and (max-height:365px) and (min-width:520px){
+ .hallDialog .matchTypes p{display:none}
+ .hallDialog .matchTypes h3{margin-bottom:6px}
+}

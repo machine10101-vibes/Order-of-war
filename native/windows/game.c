@@ -1,5 +1,5 @@
 // A portable x64 launcher. Keep the save origin stable across reinstalls.
-// An installed browser supplies WebGL. No server, installer or elevation.
+// An installed browser supplies WebGL. No local server, installer or elevation.
 typedef unsigned short W;
 typedef unsigned int U;
 typedef void *Handle;
