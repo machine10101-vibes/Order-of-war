@@ -1,7 +1,8 @@
+import {biodomes} from './biodome.js'
 import * as T from './assets/three.js'
 import { pigment } from './maps.js'
 import {groundMaterial} from './sediment.js'
-import {crag,canopy,scatter,stoneFinish} from './outcrops.js'
+import {crag,canopy,scatter,stoneFinish,formation,understory,habitats} from './outcrops.js'
 // Reuse the terrain buffers across rematches. No GPU allocation for a map change.
 export class Landscape {
   constructor(scene, tex) {
@@ -23,6 +24,10 @@ export class Landscape {
       ),
     )
     const mat = groundMaterial(tex)
+    this.scene=scene
+    this.setDomes=biodomes(scene)
+    this.tiles=[]
+    this.clusters=[]
     this.floor = new T.Mesh(floor, mat)
     this.floor.receiveShadow = true
     scene.add(this.floor)
@@ -53,20 +58,58 @@ export class Landscape {
     this.tufts = instances(canopy(false), 3200)
     this.ore = instances(
       new T.CylinderGeometry(0.22, 0.48, 1, 5),
-      160,
+      240,
       0x006887,
     )
-    this.pylons = instances(new T.CylinderGeometry(0.84, 1, 1, 8), 30)
-    this.pad = instances(new T.CylinderGeometry(1, 1, 1, 24), 3)
+    this.pylons = instances(new T.CylinderGeometry(0.84, 1, 1, 8), 50)
+    this.pad = instances(new T.CylinderGeometry(1, 1, 1, 24), 5)
+    this.forms={Desert:formation(0)}
+    this.columns=instances(this.forms.Desert,1)
+    stoneFinish(this.columns,mat.bumpMap)
+    this.brush=instances(understory(),1)
+    floor.setAttribute("moisture",new T.BufferAttribute(new Float32Array(floor.attributes.position.count),1))
   }
   set(m) {
     this.floor.material.userData.setClimate(m)
-    const geom = this.floor.geometry,
+    this.floor.visible=m.size===180
+    this.map=m
+    for(const mesh of this.clusters){this.scene.remove(mesh);mesh.dispose()}
+    this.clusters=[]
+    for(const mesh of this.tiles){this.scene.remove(mesh);mesh.geometry.dispose()}
+    this.tiles=[]
+    if(this.columns.geometry!==this.forms[m.biome]){
+      this.forms[m.biome]??=formation(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome))
+      this.columns.geometry=this.forms[m.biome]
+    }
+    if(m.size===360){
+      // Half-metre terrain samples, culled in 64 m patches. Shared edge samples
+      // and analytical normals avoid seams along the streaming boundaries.
+      for(let z=-12;z<360;z+=64)for(let x=-12;x<360;x+=64){
+        const g=new T.PlaneGeometry(64,64,128,128).rotateX(-Math.PI/2).translate(x+32,0,z+32)
+        const n=g.attributes.position.count
+        for(const [key,k] of [['color',3],['road',1],['moisture',1]])g.setAttribute(key,new T.BufferAttribute(new Float32Array(n*k),k))
+        const mesh=new T.Mesh(g,this.floor.material)
+        mesh.receiveShadow=true;this.scene.add(mesh);this.tiles.push(mesh)
+        this.paint(g,m)
+      }
+    }else this.paint(this.floor.geometry,m)
+    this.populate(m)
+    this.setDomes(m)
+  }
+  paint(geom,m){
+    const
       { position, color } = geom.attributes
     const col = new T.Color()
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i),
         z = position.getZ(i)
+      if(m.size===360){
+        geom.attributes.uv.setXY(i,(x+13)/206,(193-z)/206)
+        geom.attributes.moisture.setX(i,m.moisture(x,z))
+        const a=m.height(x-.5,z)-m.height(x+.5,z),b=m.height(x,z-.5)-m.height(x,z+.5)
+        const inv=1/Math.sqrt(1+a*a+b*b)
+        geom.attributes.normal.setXYZ(i,a*inv,inv,b*inv)
+      }
       geom.attributes.road.setX(i, Math.min(6, m.route.offset(x, z)))
       const [r, g, b] = pigment(m, x, z)
       col.setRGB(r / 255, g / 255, b / 255, T.SRGBColorSpace)
@@ -75,12 +118,22 @@ export class Landscape {
     }
     geom.attributes.road.needsUpdate = true
     color.needsUpdate = position.needsUpdate = true
-    geom.computeVertexNormals()
+    if(m.size===180)geom.computeVertexNormals()
     geom.computeBoundingSphere()
+  }
+  populate(m){
+    const col=new T.Color()
     let seed = 76 + m.id * 487
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const obj = new T.Object3D()
+    const groups=new Map()
     const put = (mesh, x, y, z, w, h, l, paint, angle = 0, lean = 0) => {
+      if(m.size===360&&mesh!==this.ore&&mesh!==this.pad&&mesh!==this.pylons){
+        const key=mesh.id+':'+Math.floor((x+12)/96)+':'+Math.floor((z+12)/96)
+        if(!groups.has(key))groups.set(key,{mesh,parts:[]})
+        groups.get(key).parts.push([x,y,z,w,h,l,paint.clone(),angle,lean])
+        return
+      }
       obj.position.set(x, y, z)
       obj.rotation.set(0, angle, lean)
       obj.scale.set(w, h, l)
@@ -88,9 +141,23 @@ export class Landscape {
       mesh.setMatrixAt(mesh.count, obj.matrix)
       mesh.setColorAt(mesh.count++, paint)
     }
-    const layers = [this.rocks, this.scree, this.ridges, this.trees, this.tufts, this.ore, this.pylons, this.pad]
+    const layers = [this.rocks, this.scree, this.ridges, this.trees, this.tufts, this.ore, this.pylons, this.pad,this.columns,this.brush]
     for (const layer of layers) layer.count = 0
     scatter(m, this, put, rand)
+    if(m.size===360){
+      habitats(m,this,put,rand)
+      for(const {mesh,parts} of groups.values()){
+        const chunk=new T.InstancedMesh(mesh.geometry,mesh.material,parts.length)
+        chunk.castShadow=mesh.castShadow
+        chunk.receiveShadow=true
+        for(const [i,[x,y,z,w,h,l,tint,a,b]] of parts.entries()){
+          obj.position.set(x,y,z);obj.rotation.set(0,a,b);obj.scale.set(w,h,l);obj.updateMatrix()
+          chunk.setMatrixAt(i,obj.matrix);chunk.setColorAt(i,tint)
+        }
+        chunk.computeBoundingSphere()
+        this.clusters.push(chunk);this.scene.add(chunk)
+      }
+    }
     for (const v of m.veins)
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4,

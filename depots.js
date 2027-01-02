@@ -40,7 +40,7 @@ export function paintPads(c,pads){
    c.save()
    c.translate(p.x,p.z)
    c.fillStyle='#0c2630'
-   c.strokeStyle=p.contested?'#ff9872':p.team===1?'#ff6450':p.team===0?'#ffcf64':'#55f4e4'
+   c.strokeStyle=p.contested?'#ff9872':p.team===0?'#ffcf64':p.team!=null?'#ff6450':'#55f4e4'
    c.lineWidth=1.4
    c.fillRect(-5,-5,10,10)
    c.strokeRect(-5,-5,10,10)

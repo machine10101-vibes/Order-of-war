@@ -5,7 +5,8 @@ import {reloadPads} from './depots.js'
 import {fireProtocol,updateSignals} from './signals.js'
 import {inCover} from './tactics.js'
 import { segmentDistance, vision } from './flight.js'
-import { maps } from './maps.js'
+import { turn,positions } from './frontier.js'
+import { maps,frontiers } from './maps.js'
 import { books } from './catalog.js'
 export const size = 180,
   clamp = (x, a = 0, b = size) => Math.min(b, Math.max(a, x))
@@ -13,7 +14,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const ready = (u) => u.hp > 0 && !u.site
 export const factory = (u) => u.d.b && u.d.i < 5
 export const is = (u, i) => u.d.b && u.d.i === i
-const point = (x, z) => ({ x: clamp(x, 2, 178), z: clamp(z, 2, 178) })
+const point = (n,x,z) => ({x:clamp(x,2,n-2),z:clamp(z,2,n-2)})
 function nearest(list, u, range, valid) {
   let best = null
   for (const v of list) {
@@ -47,9 +48,13 @@ export class Battle {
     seed = Math.ceil(Math.random() * 2147483646),
     mapId = 0,
     mode = 'nexus',
+    roster = null,
   ) {
     this.seed=seed
-    this.map = maps[mapId] ?? maps[0]
+    this.map = roster ? frontiers[mapId] : maps[mapId] ?? maps[0]
+    this.size=this.map.size
+    this.slots=roster?.slots??positions(0,2)
+    this.network=!!roster?.network
     initRecon(this)
     this.relays = this.map.relays.map((p) => ({
       ...p,
@@ -75,7 +80,9 @@ export class Battle {
     this.brain = 4
     this.wave = 0
     this.aiStep = 0
-    this.teams = [f, rival].map((f) => ({
+    this.teams = (roster?.factions??[f,rival]).map((f,t) => ({
+      ai:roster?roster.ai.includes(t):t===1,
+      aiStep:0,wave:0,nextWave:this.nextWave+6*Math.max(0,t-1),
       f,
       book: books[f],
       reloads:0, reserve:0,
@@ -98,8 +105,10 @@ export class Battle {
       pulse: null,
     }))
     this.teams.forEach((s, t) => {
-      const spawn = (d, x, z) =>
-        this.add(t, d, t ? 180 - x : x, t ? 180 - z : z)
+      const spawn=(d,x,z)=>{
+        const p=this.homePoint(t,x,z)
+        return this.add(t,d,p.x,p.z)
+      }
       const { core, buildings: b, units: u } = s.book
       s.core = spawn(core, 32, 148)
       spawn(b[0], 44, 146)
@@ -112,6 +121,14 @@ export class Battle {
       spawn(u[1], 50, 133)
     })
     this.refresh()
+  }
+  homePoint(t,x,z){
+    if(this.size===180)return t?{x:180-x,z:180-z}:{x,z}
+    return turn({x:x+16,z:z+164},this.slots[t])
+  }
+  sees(t,u){
+    if(this.size===180)return u.seen
+    return u.t===t || !!(u.sight & (1<<t))
   }
   random() {
     this.seed=(this.seed*16807)%2147483647
@@ -202,7 +219,7 @@ export class Battle {
     return count
   }
   refresh() {
-    for (let t = 0; t < 2; t++) {
+    for (let t = 0; t < this.teams.length; t++) {
       const s = this.teams[t]
       s.army = this.all.filter((u) => u.t === t && ready(u))
       for(const u of s.army)u.spectrum=s.f===2&&s.until>this.clock
@@ -233,11 +250,18 @@ export class Battle {
         }
       }
     }
-    for (const u of this.all)
-      u.seen =
-        this.scanned(1 - u.t, u) ||
-        this.teams[1 - u.t].army.some((v) => dist(v, u) <= vision(v) + u.d.r)
-    for (const u of this.all) u.visible = !u.t || u.seen
+    for(const u of this.all){
+      u.sight=0
+      for(let t=0;t<this.teams.length;t++){
+        if(t===u.t||this.teams[t].out)continue
+        if(this.scanned(t,u)||this.teams[t].army.some(v=>{
+          const r=vision(v)+u.d.r
+          return (v.x-u.x)**2+(v.z-u.z)**2<=r*r
+        }))u.sight|=1<<t
+      }
+      u.seen=!!(u.sight & (u.t?1:2))
+      u.visible=!u.t||u.seen
+    }
     remember(this)
   }
   scanned(t, p) {
@@ -251,38 +275,31 @@ export class Battle {
     if (this.end!==null||!p||![p.x,p.z].every(Number.isFinite)||s.e < 300 || s.scanAt > this.clock) return false
     s.e -= 300
     s.scanAt = this.clock + 40
-    s.pulse = { ...point(p.x, p.z), until: this.clock + 12 }
+    s.pulse = { ...point(this.size,p.x, p.z), until: this.clock + 12 }
     this.refresh()
     return true
   }
   capture(dt) {
     let changed=false
     for (const r of this.relays) {
-      let friendly = false,
-        hostile = false
-      for (const u of this.all) {
-        if (u.d.b || u.d.air || u.hp <= 0 || dist(r, u) > 8) continue
-        if (u.t === 0) friendly = true
-        else hostile = true
-      }
-      r.contested=friendly&&hostile
-      r.occupant=friendly===hostile?null:friendly?0:1
-      if (friendly === hostile) continue
+      let mask=0
+      for(const u of this.all)if(ready(u)&&!u.d.b&&!u.d.air&&dist(r,u)<=8)mask|=1<<u.t
+      r.contested=!!(mask&(mask-1))
+      const t=r.occupant=!mask||r.contested?null:Math.log2(mask)
+      if(t===null)continue
       const old=r.owner
-      const t = friendly ? 0 : 1
-      const next = clamp(r.influence + ((friendly ? 1 : -1) * dt) / 6, -1, 1)
-      if (
-        r.owner !== null &&
-        r.owner !== t &&
-        (friendly ? next >= -1e-6 : next <= 1e-6)
-      )
-        r.owner = null
-      if ((friendly?next:-next) > 0.9999 && r.owner !== t) {
-        this.alert(t ? 'Enemy claimed relay' : 'Relay secured', r, !!t)
-        r.owner = t
+      let amount=Math.abs(r.influence)
+      const last=r.claim??(r.influence<0?1:0)
+      if(amount&&last!==t){
+        amount-=dt/6
+        if(amount<=1e-6){r.owner=null;amount=Math.max(0,-amount);r.claim=t}
+      }else{r.claim=t;amount=Math.min(1,amount+dt/6)}
+      r.influence=amount<1e-6?0:r.claim===0?amount:-amount
+      if(amount>.9999&&r.claim===t&&r.owner!==t){
+        this.alert(t?'Enemy claimed relay':'Relay secured',r,!!t)
+        r.owner=t
         this.teams[t].captured++
       }
-      r.influence = next
       if(old!==r.owner)changed=true
     }
     if(changed)this.refresh()
@@ -348,11 +365,11 @@ export class Battle {
     this.refresh()
     return true
   }
-  burn(list) {
+  burn(list,t=0) {
     const wing = [...new Set(list)].filter(
-      (u) => u.t === 0 && u.d.air && ready(u) && !(u.burnReady > this.clock),
+      (u) => u.t === t && u.d.air && ready(u) && !(u.burnReady > this.clock),
     )
-    const s = this.teams[0]
+    const s = this.teams[t]
     if (!wing.length || s.e < wing.length * 60) return false
     s.e -= wing.length * 60
     for (const u of wing) {
@@ -374,7 +391,7 @@ export class Battle {
       const dx=Math.sin(angle)*radius,dz=Math.cos(angle)*radius
       u.orders = [
         {
-          ...point(leader.x+dx,leader.z+dz),
+          ...point(this.size,leader.x+dx,leader.z+dz),
           escort: leader,
           dx,dz,
         },
@@ -393,14 +410,14 @@ export class Battle {
       const radius=leader.d.r+u.d.r+2+ring*3.6
       const dx=Math.cos(angle)*radius,dz=Math.sin(angle)*radius
       u.braced=u.service=u.salvage=false
-      u.orders=[{...point(leader.x+dx,leader.z+dz),escort:leader,dx,dz}]
+      u.orders=[{...point(this.size,leader.x+dx,leader.z+dz),escort:leader,dx,dz}]
     })
     return escorts.length
   }
   circuit(list,points){
     if(!Array.isArray(points)||points.length<2||points.length>6||
        !points.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
-       Math.min(p.x,p.z,180-p.x,180-p.z)>=0))return false
+       Math.min(p.x,p.z,this.size-p.x,this.size-p.z)>=0))return false
     const units=[...new Set(list)].filter(u=>ready(u)&&!u.d.b&&this.all.includes(u))
     if(!units.length)return false
     points.forEach((p,i)=>this.order(units,p,null,i>0,true))
@@ -422,7 +439,7 @@ export class Battle {
     const wing = list.filter((u) => u.d.air && ready(u))
     if (!wing.length) return
     const path = this.map.sky.lanes[lane]
-    const route = wing[0].t ? [...path].reverse() : path
+    const route = dist(wing[0],path[path.length-1])<dist(wing[0],path[0]) ? [...path].reverse() : path
     for (const [i, p] of route.entries()) this.order(wing, p, null, i > 0)
   }
   brace(list,enabled){
@@ -452,9 +469,9 @@ export class Battle {
         nearest(
           s.army,
           u,
-          260,
+          this.size*1.45,
           (v) => ready(v) && (is(v, 16) || (u.d.air && is(v, 3))),
-        ) || nearest(s.army,u,260,v=>v!==u&&ready(v)&&!v.orders.length&&
+        ) || nearest(s.army,u,this.size*1.45,v=>v!==u&&ready(v)&&!v.orders.length&&
           !v.salvage&&!v.service&&['repair','build'].includes(v.d.gun)) || s.core
       if (!runs.has(dest)) runs.set(dest, [])
       runs.get(dest).push(u)
@@ -462,7 +479,7 @@ export class Battle {
     for (const [dest, group] of runs) {
       const offset = dest.d.r + 3
       this.order(group, {
-        x: dest.x + (dest.x < 90 ? offset : -offset),
+        x: dest.x + (dest.x < this.size/2 ? offset : -offset),
         z: dest.z,
       })
       for (const u of group) u.orders[0].retreat = true
@@ -479,8 +496,8 @@ export class Battle {
       const teams = this.teams.map((s) =>
         s.army.some((u) => !u.d.b && !u.d.air && ready(u) && dist(c, u) <= 4),
       )
-      if (teams[0] === teams[1]) continue
-      const t = teams[0] ? 0 : 1,
+      if (teams.filter(Boolean).length!==1) continue
+      const t = teams.indexOf(true),
         s = this.teams[t]
       const metal=Math.min(c.m??180,Math.max(0,s.cap-s.m))
       const energy=Math.min(c.e??320,Math.max(0,s.cap*2-s.e))
@@ -511,7 +528,8 @@ export class Battle {
     }
     if (this.mode === 'control') {
       for (const [t, s] of this.teams.entries()) {
-        if (this.relays.filter((r) => r.owner === t).length >= 2) s.score += dt
+        if(s.out)continue
+        if (this.relays.filter((r) => r.owner === t).length > this.relays.length/2) s.score += dt
         if (s.score >= 89.999999) {
           s.score = 90
           this.end = t
@@ -534,7 +552,7 @@ export class Battle {
     const s = this.teams[t]
     if (s.strikeAt > this.clock) return 'Strike recharging'
     if (s.e < 800) return 'Requires 800 energy'
-    if (!p || Math.min(p.x, p.z, 180 - p.x, 180 - p.z) < 0)
+    if (!p || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < 0)
       return 'Outside battlefield'
     if (
       !this.scanned(t, p) &&
@@ -582,9 +600,10 @@ export class Battle {
   siteError(t, d, p) {
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Outside the battlefield'
     p = this.snap(d,p)
+    if(this.map.domes?.some(v=>dist(v,p)<v.radius+d.r))return 'Keep the biodome clear'
     if(this.posts.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the watchpost clear'
     if(this.map.gates.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the gate clear'
-    if (!p || Math.min(p.x, p.z, size - p.x, size - p.z) < d.r + 1)
+    if (!p || Math.min(p.x, p.z, this.size - p.x, this.size - p.z) < d.r + 1)
       return 'Outside the battlefield'
     if (d.i !== 5 && this.map.veins.some((v) => dist(v, p) < d.r + 1.5))
       return 'Reserve ore for drills'
@@ -765,7 +784,7 @@ export class Battle {
                 ? 0
                 : Math.PI),
           r = u.d.r + job.d.r + 1 + Math.floor(i / 10) * 2
-        const p = point(u.x + Math.sin(a) * r, u.z + Math.cos(a) * r)
+        const p = point(this.size,u.x + Math.sin(a) * r, u.z + Math.cos(a) * r)
         if (
           this.all.some(
             (v) => v.hp>0 && !!v.d.air === !!job.d.air && dist(v, p) < v.d.r + job.d.r,
@@ -809,12 +828,12 @@ export class Battle {
     const dz =
       Math.abs(Math.sin(axis)) * halfWidth +
       Math.abs(Math.cos(axis)) * halfDepth
-    const cx = clamp(p.x, 2 + dx, 178 - dx),
-      cz = clamp(p.z, 2 + dz, 178 - dz)
+    const cx = clamp(p.x, 2 + dx, this.size-2 - dx),
+      cz = clamp(p.z, 2 + dz, this.size-2 - dz)
     for (const u of list) {
       if (factory(u)) {
         u.deployLoop=[]
-        const step = { ...point(p.x, p.z), target, attack }
+        const step = { ...point(this.size,p.x, p.z), target, attack }
         if (append && u.rally) (u.waypoints ??= []).push(step)
         else {
           u.rally = step
@@ -828,7 +847,7 @@ export class Battle {
         cols = Math.min(w, n - row * w)
       const across = ((i % w) - (cols - 1) / 2) * spacing
       const depth = ((Math.ceil(n / w) - 1) / 2 - row) * spacing
-      const pos = point(
+      const pos = point(this.size,
         cx + across * Math.cos(axis) + depth * Math.sin(axis),
         cz - across * Math.sin(axis) + depth * Math.cos(axis),
       )
@@ -840,14 +859,26 @@ export class Battle {
       i++
     }
   }
-  think() {
-    const s = this.teams[1],
-      core = this.teams[0].core
+  think(){
+    for(const [t,s] of this.teams.entries())if(s.ai&&!s.out)this.commandAI(t,s)
+  }
+  commandAI(t,s){
+    const brain=this.size===180?this:s
+    const targets=this.teams.filter(v=>v!==s&&!v.out)
+      .sort((a,b)=>dist(a.core,s.core)-dist(b.core,s.core))
+    if(!targets.length)return
+    const core=targets[(brain.wave+t)%targets.length].core
+    const foes=targets.flatMap(v=>v.army)
+    const slot=this.slots[t]
+    const transform=([i,x,z])=>{
+      const p=this.homePoint(t,180-x,180-z)
+      return [i,p.x,p.z]
+    }
     if(this.level>0&&s.e>=1100&&!(s.markAt>this.clock)){
-      const target=this.all.filter(v=>v.t===0&&v.hp>0&&v.seen&&
+      const target=this.all.filter(v=>v.t!==t&&v.hp>0&&this.sees(t,v)&&
         s.army.some(u=>u.hp>0&&u.d.dmg&&dist(u,v)<=this.reach(u)+v.d.r))
         .sort((a,b)=>b.d.hp-a.d.hp)[0]
-      if(target)designate(this,1,target)
+      if(target)designate(this,t,target)
     }
     const plan = [
       [10, 139, 46],
@@ -864,38 +895,36 @@ export class Battle {
       [12, 132, 41],
       [17, 140, 34],
       [18, 147, 24],
-    ]
+    ].map(transform)
     // Replace destroyed infrastructure before expanding. Try neighboring foundations if occupied.
     if (s.m > 180) {
       const backlog = [
-        [0, 136, 34],
-        [5, 156, 46],
-        [6, 157, 27],
-        ...plan.slice(0, this.aiStep),
+        ...[[0,136,34],[5,156,46],[6,157,27]].map(transform),
+        ...plan.slice(0, brain.aiStep),
       ]
       const missing = backlog.find(
         ([i, x, z]) =>
           !this.all.some(
-            (u) => u.t === 1 && is(u, i) && dist(u, { x, z }) < 11,
+            (u) => u.t === t && is(u, i) && dist(u, { x, z }) < 11,
           ),
       )
-      const slot = missing || plan[this.aiStep]
+      const slot = missing || plan[brain.aiStep]
       if (slot) {
         const [i, x, z] = slot
         for (let j = 0; j < 13; j++) {
           const radius = j ? 6 + Math.floor(j / 6) * 2 : 0
           if (
-            this.build(1, s.book.buildings[i], {
+            this.build(t, s.book.buildings[i], {
               x: x + radius * Math.cos(j * 2.4),
               z: z + radius * Math.sin(j * 2.4),
             })
           )
             break
         }
-        if (!missing) this.aiStep++
+        if (!missing) brain.aiStep++
       }
     }
-    const air = this.teams[0].army.some((u) => u.d.air && u.seen)
+    const air = foes.some((u) => u.d.air && this.sees(t,u))
     // Invest from surplus and keep resources available for replacement factories.
     if (s.m > 700 && s.e > 1050) {
       const node = s.army.find(
@@ -914,12 +943,12 @@ export class Battle {
         [0, 1, 2, 4, 5, 6],
       ][u.d.i]
       const k =
-        air && [1, 2, 3].includes(u.d.i) && this.wave % 2 === 0
+        air && [1, 2, 3].includes(u.d.i) && brain.wave % 2 === 0
           ? [0, 2, 3, 1][u.d.i]
           : choices[Math.floor(this.random() * choices.length)]
       this.train(u, s.book.units[7 * u.d.i + k])
     }
-    const breach = nearest(this.teams[0].army, s.core, 42, (v) => v.seen)
+    const breach = nearest(foes, s.core, 42, (v) => this.sees(t,v))
     const army = s.army.filter((u) => !u.d.b && u.d.dmg)
     // Refit one high-value unit from surplus. Preserve the recruit opening.
     if(this.level>0&&s.m>900&&s.e>1250&&this.clock>32){
@@ -927,40 +956,40 @@ export class Battle {
       if(candidate)refit(this,candidate)
     }
     // A flanking group takes the short route if possible. Unavailable gates never stall the wave.
-    const gate=this.map.gates[1]
+    const gate=this.map.gates[slot]
     if(s.raiders?.length){
       const group=army.filter(u=>s.raiders.includes(u.id)&&ready(u))
       if(breach||this.clock>=s.raidDeadline||group.every(u=>dist(u,gate)<=8)){
-        if(!breach)jump(this,1,1,group)
+        if(!breach)jump(this,t,slot,group)
         this.order(group,breach||core,breach||core)
         s.raiders=[]
       }
     }
-    if(s.charge>=100 && (breach || this.clock>=this.nextWave || (s.f===3 && this.clock>35)))this.activate(1)
-    if(this.clock>26&&!breach&&army.length>=6&&this.clock<this.nextWave){
-      const post=this.signals[1]
-      if(post.owner!==1 && !army.some(u=>u.orders.some(o=>o.link)||(!u.d.air&&dist(u,post)<8))){
+    if(s.charge>=100 && (breach || this.clock>=brain.nextWave || (s.f===3 && this.clock>35)))this.activate(t)
+    if(this.clock>26&&!breach&&army.length>=6&&this.clock<brain.nextWave){
+      const post=this.signals[slot]
+      if(post.owner!==t && !army.some(u=>u.orders.some(o=>o.link)||(!u.d.air&&dist(u,post)<8))){
         const scout=army.find(u=>!u.d.air&&u.d.speed>=5&&!u.orders.length)
         if(scout){this.order([scout],post);scout.orders[0].link=true}
       }
     }
-    if(this.mode==='nexus'&&!breach&&this.level>0&&army.length>=8&&this.clock+20<this.nextWave){
-      const post=this.posts[1]
-      if(post.owner!==1&&!army.some(u=>u.orders.some(o=>o.watch)||(!u.d.air&&dist(u,post)<=7))){
+    if(this.mode==='nexus'&&!breach&&this.level>0&&army.length>=8&&this.clock+20<brain.nextWave){
+      const post=this.posts[slot]
+      if(post.owner!==t&&!army.some(u=>u.orders.some(o=>o.watch)||(!u.d.air&&dist(u,post)<=7))){
         const scout=army.find(u=>!u.d.air&&u.d.speed>=5&&!u.orders.length&&dist(u,s.core)<30)
         if(scout){this.order([scout],post);scout.orders[0].watch=true}
       }
     }
     // Stage a pair of fast ground escorts on the pad before a Nexus assault.
-    const leadTime=this.nextWave-this.clock
-    if(this.mode==='nexus'&&!breach&&leadTime>7&&leadTime<=25&&this.stagedWave!==this.wave){
-      const pad=this.pads[1]
+    const leadTime=brain.nextWave-this.clock
+    if(this.mode==='nexus'&&!breach&&leadTime>7&&leadTime<=25&&brain.stagedWave!==brain.wave){
+      const pad=this.pads[slot]
       const escorts=army.filter(u=>ready(u)&&!u.d.air&&!u.orders.length&&
         u.d.speed>=5&&dist(u,pad)/u.d.speed+3<leadTime&&
         !this.signals.some(p=>dist(p,u)<=8)).slice(0,2)
       if(escorts.length){
         this.order(escorts,pad)
-        this.stagedWave=this.wave
+        brain.stagedWave=brain.wave
       }
     }
     if(this.mode==='crown'&&!breach){
@@ -970,16 +999,16 @@ export class Battle {
         .sort((a,b)=>dist(a,center)-dist(b,center))
       const n=mobile.filter(u=>dist(u,center)<=8).length
       if(candidates.length&&n<5)this.order(candidates.slice(0,5-n),center)
-      if(this.clock>=this.nextWave){
-        this.wave++
-        this.nextWave=this.clock+[87,52,33][this.level]
+      if(this.clock>=brain.nextWave){
+        brain.wave++
+        brain.nextWave=this.clock+[87,52,33][this.level]
         this.order(army.filter(u=>dist(u,center)>8).slice(0,8),center)
       }
       return
     }
     if (this.mode === 'control' && !breach) {
       const targets = this.relays
-        .filter((r) => r.owner !== 1)
+        .filter((r) => r.owner !== t)
         .sort((a, b) => dist(s.core, a) - dist(s.core, b))
       const idle = army.filter((u) => !u.d.air && !u.orders.length)
       for (const r of targets) {
@@ -994,12 +1023,12 @@ export class Battle {
         breach,
         breach,
       )
-    else if (this.clock >= this.nextWave) {
-      this.wave++
-      this.nextWave = this.clock + [87, 52, 33][this.level]
+    else if (this.clock >= brain.nextWave) {
+      brain.wave++
+      brain.nextWave = this.clock + [87, 52, 33][this.level]
       const force = army.slice(0, Math.max(1, army.length - 2))
       const flank =
-        this.relays.find((r) => r.owner === 0) || this.relays[this.wave % 3]
+        this.relays.find((r) => r.owner!==null&&r.owner!==t) || this.relays[brain.wave % this.relays.length]
       const scout = force.find((v) => !v.d.air && v.d.speed > 5)
       if (scout && force.length > 4) {
         force.splice(force.indexOf(scout), 1)
@@ -1008,7 +1037,7 @@ export class Battle {
         this.order([scout], flank, null, !!loot, true)
       }
       if(this.mode==='nexus'&&this.level>0&&force.length>=6&&s.e>=700&&!(s.jumpReady>this.clock)){
-        const raiders=force.filter(u=>!u.d.air&&u.d.speed>=5&&dist(u,gate)+dist(this.map.gates[0],core)<dist(u,core)-8).slice(0,3)
+        const raiders=force.filter(u=>!u.d.air&&u.d.speed>=5&&dist(u,gate)+dist(this.map.gates[slot^1],core)<dist(u,core)-8).slice(0,3)
         if(raiders.length){
           for(const u of raiders)force.splice(force.indexOf(u),1)
           this.order(raiders,gate)
@@ -1016,7 +1045,7 @@ export class Battle {
           s.raidDeadline=this.clock+26
         }
       }
-      this.order(force, flank)
+      this.order(force, this.size===360?this.relays.slice().sort((a,b)=>dist(a,s.core)+dist(a,core)-dist(b,s.core)-dist(b,core))[0]:flank,null,false,true)
       this.order(force, core, core, true)
     }
   }
@@ -1039,8 +1068,8 @@ export class Battle {
       oz: u.z,
       x: u.x,
       z: u.z,
-      tx: clamp(v.x + (v.vx || 0) * lead),
-      tz: clamp(v.z + (v.vz || 0) * lead),
+      tx: clamp(v.x + (v.vx || 0) * lead,0,this.size),
+      tz: clamp(v.z + (v.vz || 0) * lead,0,this.size),
       life: time,
       time,
     })
@@ -1049,7 +1078,7 @@ export class Battle {
     this.effect('shot', u, 0.15)
   }
   effect(kind, p, time = 0.6) {
-    if (p.visible === false) return
+    if (!this.network && p.visible === false) return
     this.fx.push({ kind, x: p.x, z: p.z, life: time, time, r: p.d?.r || 1 })
   }
   hit(q) {
@@ -1122,8 +1151,7 @@ export class Battle {
         s.e=Math.min(s.e,2*s.cap)
       }
       if (is(v, 20)) {
-        this.end = 1 - v.t
-        this.reason = 'Nexus destroyed'
+        this.eliminate(v.t)
       } else
         this.scrap.push({
           x: v.x,
@@ -1134,6 +1162,23 @@ export class Battle {
         })
     } else this.effect('hit', v, 0.3)
   }
+  eliminate(t){
+    const team=this.teams[t]
+    if(!team||team.out||this.end!==null)return
+    team.out=true
+    for(const u of this.all)if(u.t===t)u.hp=0
+    for(const r of this.relays)if(r.owner===t||r.claim===t){r.owner=null;r.claim=null;r.influence=0}
+    for(const p of [...this.posts,...this.signals])if(p.owner===t){p.owner=p.claim=null;p.progress=0}
+    this.strikes=this.strikes.filter(q=>q.t!==t)
+    this.shots=this.shots.filter(q=>q.u.t!==t)
+    this.alert('Nexus destroyed',team.core,true)
+    this.refresh()
+    const alive=this.teams.filter(v=>!v.out)
+    if(alive.length===1||(!t&&!this.network)){
+      this.end=this.teams.indexOf(alive[0])
+      this.reason='Nexus destroyed'
+    }
+  }
   updateShots(dt) {
     // Resolve missiles in time-to-impact order without moving other weapon slots.
     if (!this.shots.length) return
@@ -1142,6 +1187,7 @@ export class Battle {
       .sort((a, b) => b.life - a.life)
     for (const shot of this.shots) {
       const q = shot.g === 'missile' ? incoming.pop() : shot
+      if(this.teams[q.u.t].out)continue
       q.life -= dt
       if (['missile', 'rail', 'pulse', 'shield'].includes(q.g)) {
         q.tx = q.v.x
@@ -1154,7 +1200,7 @@ export class Battle {
       if (q.g === 'missile') {
         // Use the nearest battery, keeping distant coverage free for other salvos.
         let a=null,best=Infinity
-        for(const v of this.teams[1-q.u.t].army){
+        for(const v of this.teams[q.v.t].army){
           if(!ready(v)||v.d.gun!=='intercept'||v.cool>0||v.jammed>this.clock)continue
           const d=segmentDistance(v,prev,q)
           if(d<=this.reach(v)&&d<best){a=v;best=d}
@@ -1253,19 +1299,19 @@ export class Battle {
       o = u.orders[0]
       p = o?.target
     }
-    if(p?.seen){o.x=p.x;o.z=p.z}
+    if(p&&this.sees(u.t,p)){o.x=p.x;o.z=p.z}
     if (o?.escort) {
       const leader = o.escort
       if (!ready(leader)) {
         u.orders.shift()
         return
       }
-      Object.assign(o, point(leader.x + o.dx, leader.z + o.dz))
+      Object.assign(o, point(this.size,leader.x + o.dx, leader.z + o.dz))
     }
     if (d.dmg && !(u.jammed>this.clock) && !u.silent && !o?.retreat) {
       const range=this.reach(u)
       const valid = (v) =>
-        v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v, this.map.height)
+        v.t !== u.t && v.hp > 0 && this.sees(u.t,v) && canHit(u, v, this.map.height)
       let v = p && valid(p) && dist(u, p) <= range + p.d.r ? p : null
       if (!v && u.priority) {
         for (const other of this.all) {
@@ -1284,11 +1330,11 @@ export class Battle {
       if (v) {
         if (u.cool <= 0) this.fire(u, v)
         // Keep closing on the commanded target while firing opportunistically.
-        if (!o || (p ? v === p : o.attack || u.t === 1)) return
+        if (!o || (p ? v === p : o.attack || s.ai)) return
       }
     }
     if (!o || !d.speed || u.braced){u.vx=u.vz=0;u.moved=-Infinity;return}
-    const dest = p && p.seen ? p : o
+    const dest = p && this.sees(u.t,p) ? p : o
     if (dist(u, dest) < (p && dest === p ? p.d.r + u.d.r + 0.3 : 1.1)) {
       u.vx=u.vz=0;u.moved=-Infinity
       if (o.escort) return
@@ -1305,7 +1351,7 @@ export class Battle {
       (u.burnUntil > this.clock ? 1.6 : 1) *
       (d.air && this.map.sky.contains(u) ? 1.35 : 1) *
       (s.fields.some((v) => ready(v) && dist(u, v) <= 12) ? 1.18 : 1)
-    move(u, dest, this.all, dt * speed, this.map.height, this.map.route)
+    move(u, dest, this.all, dt * speed, this.map.height, this.map.route,this.size)
     u.vx = (u.x - x) / dt
     u.vz = (u.z - z) / dt
     u.moved = this.clock
@@ -1324,8 +1370,7 @@ export class Battle {
       this.refresh()
       this.sense = 0.18
     }
-    this.produce(0, dt)
-    this.produce(1, dt)
+    for(const [t,s] of this.teams.entries())if(!s.out)this.produce(t,dt)
     if (this.clock >= this.brain) {
       this.brain = this.clock + [18, 8, 4][this.level]
       this.think()
@@ -1338,7 +1383,7 @@ export class Battle {
   }
 }
 // Sweep alternative headings around foundations, then separate moving hulls.
-function move(u, p, list, dt, height, route) {
+function move(u, p, list, dt, height, route,n) {
   let a = Math.atan2(p.x - u.x, p.z - u.z)
   const air = u.d.air
   const grade = air
@@ -1354,9 +1399,11 @@ function move(u, p, list, dt, height, route) {
   const near = air
     ? []
     : list.filter((v) => v.hp>0&&v.d.b && dist(u, v) < v.d.r + u.d.r + speed + 1)
+  if(!air&&route.domes)for(const v of route.domes)
+    if(dist(u,v)<v.radius+u.d.r+speed+1)near.push({x:v.x,z:v.z,d:{r:v.radius}})
   for (let i = 0; i <= 16; i++) {
     const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.28
-    const next = point(u.x + Math.sin(b) * speed, u.z + Math.cos(b) * speed)
+    const next = point(n,u.x + Math.sin(b) * speed, u.z + Math.cos(b) * speed)
     if (
       near.some(
         (v) => dist(next, v) < v.d.r + u.d.r && dist(next, v) < dist(u, v),
@@ -1379,8 +1426,8 @@ function move(u, p, list, dt, height, route) {
       x += (x - v.x) * k * 0.55
       z += (z - v.z) * k * 0.55
     }
-    u.x = clamp(x, 1, 179)
-    u.z = clamp(z, 1, 179)
+    u.x = clamp(x, 1, n-1)
+    u.z = clamp(z, 1, n-1)
     u.angle = b
     u.walk += speed
     break

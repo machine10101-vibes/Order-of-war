@@ -1,11 +1,11 @@
 import {initRecon} from './recon.js'
 import {Battle} from './battle.js'
 import {books} from './catalog.js'
-import {maps} from './maps.js'
+import {maps,frontiers} from './maps.js'
 
 // Reference table preserves shared targets, in-flight ordnance and escort cycles.
 // Definitions are rebound to the catalog so model and terrain caches stay shared.
-const fixed = [...maps,...books,...books.flatMap(b=>[...b.units,...b.buildings,b.core])]
+const fixed = [...maps,...books,...books.flatMap(b=>[...b.units,...b.buildings,b.core]),...frontiers]
 const keys = new Map(fixed.map((v,i)=>[v,-1-i]))
 export function checkpoint(game,groups=[],selection=[],camera={}) {
  if(game.end!==null)throw Error('Battle finished')
@@ -38,10 +38,11 @@ export function restore(raw) {
  }
  for(const node of nodes)for(const k of Object.keys(node))node[k]=decode(node[k])
  const data=decode(root),g=data.game
- if(!maps.includes(g.map)||g.end!==null||g.teams.length!==2||
-   g.teams.some(s=>s.book!==books[s.f]||!g.all.includes(s.core))||
+ if(![...maps,...frontiers].includes(g.map)||g.end!==null||g.network||g.teams.length<2||g.teams.length>g.map.starts.length||
+   g.teams.some(s=>s.book!==books[s.f]||(!s.out&&!g.all.includes(s.core)))||
    g.all.some(u=>!keys.has(u.d))||!Number.isFinite(g.clock))throw Error('Invalid checkpoint')
  Object.setPrototypeOf(g,Battle.prototype)
+ g.size=g.map.size;g.slots??=[0,1];g.teams.forEach((s,i)=>s.ai??=i>0)
  initRecon(g)
  return data
 }

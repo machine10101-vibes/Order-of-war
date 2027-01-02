@@ -1,3 +1,4 @@
+import {colors} from './frontier.js'
 import {seesPoint} from './recon.js'
 import {drawRecon} from './arrays.js'
 import {drawGates} from "./gates.js"
@@ -23,10 +24,10 @@ export class Field {
       scene.add(mesh)
       return mesh
     }
-    this.blocks = layer(new T.BoxGeometry(), 2048)
-    this.light = layer(new T.BoxGeometry(), 1024, true)
+    this.blocks = layer(new T.BoxGeometry(), 4608)
+    this.light = layer(new T.BoxGeometry(), 3000, true)
     this.debris = layer(new T.DodecahedronGeometry(), 1800)
-    this.marks = layer(new T.CylinderGeometry(0.84, 1, 0.04, 17), 240)
+    this.marks = layer(new T.CylinderGeometry(0.84, 1, 0.04, 17), 520)
     this.o = new T.Object3D()
     this.col = new T.Color()
   }
@@ -41,7 +42,7 @@ export class Field {
     mesh.setColorAt(mesh.count++, this.col.set(col))
   }
   set(m) {
-    const { points } = m.route
+    const points=m.size===360?[]:m.route.points
     this.blocks.count = this.light.count = 0
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
@@ -117,7 +118,7 @@ export class Field {
     // Segmented rearming platform with direction lights and paired loading arms.
     for(const p of game.pads){
       const {x,z}=p,y=game.map.height(x,z)
-      const tint=p.contested?0xff9460:p.team===0?0xffc35a:p.team===1?0xff6060:0x51fbe3
+      const tint=p.contested?0xff9460:(colors[p.team]??0x51fbe3)
       this.part(marks,0x1b2630,x,y+.09,z,3.11,6,3.11)
       this.part(marks,0x475763,x,y+.22,z,2.44,3,2.44)
       for(let i=0;i<12;i++){
@@ -139,7 +140,7 @@ export class Field {
     // Signal arrays use a rotating upper cage and fixed, terrain-anchored feet.
     for(const p of game.signals) {
       const {x,z,arms}=p,y=game.map.height(x,z)
-      const lightColor=p.contested?0xff8f54:p.owner==null?0xfa91ea:p.owner?0xff5843:0xffcb49
+      const lightColor=p.contested?0xff8f54:(colors[p.owner]??0xfa91ea)
       this.part(marks,0x232733,x,y+.09,z,2.8,5,2.8)
       this.part(blocks,0x303341,x,y+2.24,z,.56,4.4,.56)
       this.part(light,lightColor,x,y+4.9,z,.7,.7,.7,game.clock,.7854)
@@ -159,7 +160,7 @@ export class Field {
       if(p===game.relays[0])continue
       const { x, z } = p,
         y = this.map.height(x, z)
-      const tint = p.owner == null ? 0x98ebff : p.owner ? 0xff5335 : 0xffcd43
+      const tint = colors[p.owner]??0x98ebff
       for (let j = 0; j < 12; j++) {
         const a = (j * Math.PI) / 6,
           dx = Math.sin(a),
@@ -314,7 +315,7 @@ export class Field {
     for (const p of game.stations) {
       const { x, z, type } = p,
         y = this.map.height(x, z)
-      const tint = p.owner == null ? 0xd790ff : p.owner ? 0xff6548 : 0xffcb50
+      const tint = colors[p.owner]??0xd790ff
       this.part(marks, 0x252e3a, x, y + 0.04, z, 4.3, 7, 4.3)
       for (let i = 0; i < 16; i++) {
         const a = (i * Math.PI) / 8,

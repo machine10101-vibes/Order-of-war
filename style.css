@@ -271,6 +271,7 @@ dialog {
   width: min(1080px, 95vw);
   padding: clamp(16px, 3vw, 40px);
   color: inherit;
+  max-height: 94vh;
   max-height: 94dvh;
   box-shadow: 0 15px 75px #000b;
   overscroll-behavior: contain;
@@ -2759,3 +2760,173 @@ dialog.reconPanel{width:min(840px,95vw);padding:clamp(14px,2vw,26px);background:
 #menu h1 {display:flex;align-items:center;justify-content:space-between}
 #menu .commander {width:21.5%;height:auto;flex:none}
 #menu .wordmark {display:block;width:76.5%}
+
+/* Expanded battlefields and private four-seat lobbies */
+.battleSize,.roomSettings,.roomHeader,.seat,.fillSetting,.onlineHome form div{
+ display:flex;align-items:center;gap:12px;justify-content:space-between
+}
+.battleSize,.roomHeader{padding:12px 15px;background:#10222db8;border:1px solid #38505f}
+.battleSize label,.roomSettings label{display:grid;gap:4px;flex:1;min-width:0}
+.battleSize strong{color:#ffce56;font-size:20px;flex:1}
+.battleSize small{display:block}
+.onlineHome{display:grid;gap:13px}
+.onlineHome input,.roomSettings select,.battleSize select{max-width:100%;min-width:0;width:100%}
+.onlineHome form{margin-top:10px;padding-top:15px;border-top:1px solid #48606d}
+.onlineHome form div{margin:6px 0}
+.onlineHome input{font-size:21px;letter-spacing:.12em;text-transform:uppercase}
+#joinGame{white-space:nowrap}
+#joinIssue{color:#ffb591}
+.roomHeader strong{display:block;font:33px Barlow;color:#ffcf62;letter-spacing:.12em}
+.roomBody{display:grid;grid-template-columns:minmax(0, .88fr) minmax(0,1.12fr);gap:22px;margin:16px 0}
+.roomBody canvas{width:100%;border:1px solid #677e8b}
+.roomBody h3{font-size:24px;margin:5px 0;text-transform:uppercase}
+.seat{border-left:4px solid var(--side);padding:9px 12px;margin:6px 0;background:#8296aa12}
+.seat b,.standings section>b{color:var(--side)}
+.seat span{flex:1}
+.roomSettings{margin:14px 0}
+.roomSettings select{padding:7px}
+label.fillSetting{display:flex;justify-content:start;gap:8px;cursor:pointer}
+.fillSetting input{width:19px;height:19px;accent-color:#ffce56}
+#roomStatus{color:#bbd0db;font-size:15px}
+.standings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.standings section{background:#26333c80;padding:10px;border-top:2px solid var(--side)}
+.standings section>b{font-size:19px;display:block}
+.standings section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:14px;margin-top:8px}
+.standings span{display:flex;justify-content:space-between;color:#c7d4de}
+.standings span b{color:white}
+#menu h1{margin-bottom:clamp(14px,4vh,40px)}
+#options button{height:clamp(36px,7vh,64px)}
+@media(max-width:700px){
+ .battleSize{flex-wrap:wrap;gap:7px;padding:8px}
+ .battleSize strong{flex:1 0 100%;font-size:16px}
+ .battleSize small{display:inline;margin-left:12px}
+ .battleSize select{padding:7px;font-size:15px}
+ .roomBody{grid-template-columns:1fr;gap:10px}
+ .roomBody canvas{float:left;width:min(34vw,144px);margin-right:14px}
+ .roomBody h3{font-size:20px}
+ .roomHeader{padding:7px}
+ .roomHeader strong{font-size:25px}
+ .standings section>div{grid-template-columns:1fr}
+ .seat{font-size:15px;padding:7px;gap:6px}
+ .seat small{font-size:12px}
+}
+@media(max-height:610px){
+ #menu h1{margin-bottom:2vh}
+ #options {gap:4px}
+ #options button{height:9vh;min-height:27px}
+}
+@media(orientation:portrait) and (max-height:820px){
+ #menu h1{margin-bottom:1.5vh}
+ #options {gap:5px}
+ #options button{height:5.6vh;min-height:27px}
+}
+.roomHeader button,.onlineHome button{padding:10px 15px;font:18px Barlow;letter-spacing:.04em;text-transform:uppercase}
+.onlineHome input{padding:12px 10px;background:#10171c;border:1px solid #60717c;color:white}
+.onlineHome button.primary{display:flex;gap:16px;align-items:center;justify-content:center}
+.onlineHome svg{width:21px;height:21px}
+.roomDialog {max-width:900px}
+.roomDialog .row{margin-top:6px}
+@media(min-width:701px){
+ .roomBody{grid-template-columns:minmax(230px,min(44%,44vh)) auto}
+}
+@media(min-width:701px) and (max-height:825px){
+ .roomDialog{padding:15px 22px}
+ .roomDialog header{margin-bottom:10px}
+ .roomHeader{padding:6px 12px}
+ .roomBody{margin:10px 0;grid-template-columns:minmax(172px,min(44%,42vh)) auto}
+ .roomSettings{margin:8px 0}
+ .seat{padding:6px 10px;margin:4px 0}
+ .roomDialog #roomStatus{margin:6px 0}
+}
+@media(max-width:700px) and (max-height:790px){
+ .roomDialog{padding:12px}
+ .roomDialog header{margin-bottom:8px}
+ .roomBody,.roomSettings,.roomDialog #roomStatus{margin:7px 0}
+ .seat{padding:5px 8px;margin:3px 0}
+}
+.hallDialog{max-width:825px;padding:clamp(14px,2.6vw,30px)}
+.hallDialog header{margin-bottom:10px}
+.hallDialog .serverLine,.hallDialog #pilotForm,.hallDialog #pilotForm div,.pilotInvite,.queueMeter{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.serverLine{color:#ffcc72;font-size:17px}
+#serverState:before{content:'';display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+#serverState.connected{color:#89edc6}
+.onlineHome #pilotForm{margin:0;padding:0;border:0}
+.onlineHome #pilotName{text-transform:none;letter-spacing:.04em;font-size:17px}
+#pilotForm button,#sendInvite{white-space:nowrap}
+.onlineHome button:disabled,.pilotInvite button:disabled{opacity:.5;cursor:default}
+.matchTypes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.matchTypes>section{display:flex;flex-direction:column;min-width:0;border:1px solid #46515c;padding:18px;background:#12191f}
+.matchTypes .quickPlay{background:linear-gradient(150deg,#343125,#171b1f 72%);border-color:#867454}
+.matchTypes small{color:#92b9cd}
+.quickPlay small,.queueMeter{color:#ffd17b}
+.matchTypes h3{font:32px Barlow;text-transform:uppercase;margin:5px 0}
+.matchTypes p{font-size:17px;margin:0 0 14px;color:#b9c5ce}
+.matchTypes button{width:100%;min-height:44px}
+.matchTypes #hostGame{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:auto}
+.matchTypes #joinGame{width:auto}
+.matchTypes form{padding-top:8px;margin-top:12px}
+.matchTypes #inviteCode{font-size:16px;letter-spacing:.08em}
+.matchTypes form div{margin-bottom:0}
+.queueMeter{margin-top:auto;font-size:18px}
+#queueSlots{display:flex;gap:6px;margin:10px 0 18px}
+#queueSlots i{background:#45484a;height:7px;flex:1}
+#queueSlots i.filled{background:#ffbf4e;box-shadow:0 0 7px #ffb54955}
+#queueGame.searching{color:#ffce77;background:#393025;border:1px solid #bc8d40}
+#inviteOffer{padding:12px;background:#1b3435;border:1px solid #629d8c}
+#inviteOffer strong{display:block;margin-bottom:10px}
+#joinIssue{margin:0;color:#f9b489}
+#joinIssue:empty{display:none}
+.pilotInvite{margin:8px 0;background:#101b21;padding:5px 10px}
+.pilotInvite select{flex:1;min-width:0}
+.pilotInvite button{font:17px Barlow;text-transform:uppercase;padding:8px 12px}
+.seat span{overflow-wrap:anywhere}
+@media(max-width:700px){
+ .matchTypes{grid-template-columns:1fr;gap:9px}
+ .matchTypes>section{padding:12px}
+ .matchTypes h3{font-size:25px;margin:0}
+ .matchTypes p{margin:4px 0 8px;font-size:15px}
+ .matchTypes p br{display:none}
+ .onlineHome{gap:8px}
+ .onlineHome #pilotForm label{display:none}
+ .onlineHome #pilotForm div{width:100%}
+ #queueSlots{margin:6px 0 10px}
+ .matchTypes form{margin-top:6px}
+ .matchTypes button{min-height:36px}
+ .pilotInvite{padding:0}
+}
+@media(min-width:701px) and (max-height:825px){
+ .roomDialog .roomBody{margin:4px 0;grid-template-columns:minmax(168px,min(42%,37vh)) auto}
+ .roomDialog .seat{padding:5px 9px}
+ .roomDialog .roomSettings{margin:4px 0}
+ .roomDialog .pilotInvite{padding:0}
+}
+#inviteOffer .row{display:flex;flex-direction:row;gap:10px;padding:0;margin:0;border:0}
+#inviteOffer .row button{flex:1;width:auto;min-width:0}
+/* Leave room for both matchmaking actions on a phone held sideways. */
+@media (orientation:landscape) and (max-height:540px) and (min-width:520px){
+ dialog.hallDialog{width:96vw;padding:10px 14px;max-height:96vh;overflow:auto}
+ .hallDialog header{margin:0 0 6px}
+ .hallDialog h2{font-size:23px}
+ .hallDialog #close{height:32px;width:32px}
+ .hallDialog .onlineHome{grid-template-columns:1fr 1fr;gap:7px 12px;align-items:center}
+ .hallDialog .serverLine{font-size:15px}
+ .hallDialog #pilotForm label,.hallDialog #joinForm label{display:none}
+ .hallDialog #pilotForm div{width:100%;margin:0}
+ .hallDialog #pilotForm input,.hallDialog #inviteCode{height:36px;padding:4px 8px;font-size:16px}
+ .hallDialog .onlineHome button{font-size:16px;min-height:36px;padding:5px 12px}
+ .hallDialog .matchTypes,.hallDialog #inviteOffer,.hallDialog #joinIssue,.hallDialog #rejoin{grid-column:1/-1}
+ .hallDialog .matchTypes{grid-template-columns:1fr 1fr;gap:12px}
+ .hallDialog .matchTypes>section{padding:9px 12px}
+ .hallDialog .matchTypes h3{font-size:24px;margin:1px 0}
+ .hallDialog .matchTypes p{font-size:15px;line-height:1.14;margin:1px 0 8px}
+ .hallDialog .matchTypes form{padding:0;margin:7px 0 0;border:0}
+ .hallDialog .matchTypes form div{margin:0}
+ .hallDialog #queueSlots{margin:6px 0 10px}
+ .hallDialog #inviteOffer{padding:6px 10px}
+ .hallDialog #inviteOffer strong{margin-bottom:5px}
+ .hallDialog .queueMeter{font-size:16px}
+}
+@media (orientation:landscape) and (max-height:365px) and (min-width:520px){
+ .hallDialog .matchTypes p{display:none}
+ .hallDialog .matchTypes h3{margin-bottom:6px}
+}

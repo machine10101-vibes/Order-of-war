@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: order-of-war-3030
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
