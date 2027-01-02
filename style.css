@@ -966,7 +966,7 @@ td .thumb {
   border-bottom: 1px solid #6a7382;
 }
 #top #metal,
-#top #energy {
+#top #energy, #top #oxygen {
   min-width: 112px;
   line-height: 1.05;
 }
@@ -1078,7 +1078,7 @@ td .thumb {
     font-size: 14px;
   }
   #top #metal,
-  #top #energy {
+  #top #energy, #top #oxygen {
     min-width: 72px;
   }
   #top output > small {
@@ -1189,7 +1189,7 @@ td .thumb {
     display: none;
   }
   #top #metal,
-  #top #energy {
+  #top #energy, #top #oxygen {
     min-width: 65px;
   }
   #top small {
@@ -1585,7 +1585,7 @@ td .thumb {
     font-size: 8px;
   }
   #top #metal,
-  #top #energy {
+  #top #energy, #top #oxygen {
     min-width: 54px;
   }
   #top time {
@@ -2929,4 +2929,28 @@ label.fillSetting{display:flex;justify-content:start;gap:8px;cursor:pointer}
 @media (orientation:landscape) and (max-height:365px) and (min-width:520px){
  .hallDialog .matchTypes p{display:none}
  .hallDialog .matchTypes h3{margin-bottom:6px}
+}
+
+/* Oxygen economy */
+.thumb.habitat {background-image:url(assets/habitats.webp);background-size:400% 100%}
+#oxygen {--tint:#70edb7;color:var(--tint)}
+#oxygen.starved {--tint:#ff9079}
+.budget {grid-template-columns:repeat(3,minmax(0,1fr))}
+.budget article:nth-child(3)>small {color:#70edb7}
+.budget article:nth-child(3) i {background:linear-gradient(90deg,#70edb7 var(--fill),#ffffff20 var(--fill))}
+.oxygenHelp,.fundSummary {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:10px 0}
+#placeDome {color:#70edb7}
+@media (max-width:900px) {
+ #top b,#top span svg {display:none}
+ #top #metal,#top #energy,#top #oxygen {min-width:58px}
+}
+@media (max-width:540px) {
+ #top {gap:4px;padding:2px 4px;justify-content:space-between}
+ #top #metal,#top #energy,#top #oxygen {min-width:0;font-size:13px}
+ #top output em,#top time {display:none}
+ #top output div small {font-size:9px}
+ #top button:not(.square) {padding:4px}
+ .budget article {padding:6px;font-size:12px}
+ .budget h3 {font-size:19px}
+ .budget article div {flex-wrap:wrap}
 }

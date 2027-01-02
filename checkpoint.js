@@ -1,11 +1,13 @@
 import {initRecon} from './recon.js'
 import {Battle} from './battle.js'
-import {books} from './catalog.js'
+import {books,oxygen,BIODOME} from './catalog.js'
 import {maps,frontiers} from './maps.js'
 
 // Reference table preserves shared targets, in-flight ordnance and escort cycles.
 // Definitions are rebound to the catalog so model and terrain caches stay shared.
-const fixed = [...maps,...books,...books.flatMap(b=>[...b.units,...b.buildings,b.core]),...frontiers]
+const fixed = [...maps,...books,...books.flatMap(b=>[...b.units,...b.structures.slice(0,21)]),...frontiers,
+  // Append only. Changing earlier indexes corrupts version 9 saves.
+  ...books.map(b=>b.structures[BIODOME])]
 const keys = new Map(fixed.map((v,i)=>[v,-1-i]))
 export function checkpoint(game,groups=[],selection=[],camera={}) {
  if(game.end!==null)throw Error('Battle finished')
@@ -43,6 +45,10 @@ export function restore(raw) {
    g.all.some(u=>!keys.has(u.d))||!Number.isFinite(g.clock))throw Error('Invalid checkpoint')
  Object.setPrototypeOf(g,Battle.prototype)
  g.size=g.map.size;g.slots??=[0,1];g.teams.forEach((s,i)=>s.ai??=i>0)
+ for(const s of g.teams){
+   s.o??=oxygen.start
+   g.oxygenSupply(s)
+ }
  initRecon(g)
  return data
 }

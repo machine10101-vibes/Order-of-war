@@ -10,7 +10,8 @@ import {facility} from './facility.js'
 import { airframe } from './airframes.js'
 import { doctrines } from './architecture.js'
 import * as T from './assets/three.js'
-import { factions } from './catalog.js'
+import {biodome} from './biodome.js'
+import { factions, BIODOME } from './catalog.js'
 // Parts are baked into vertex-colored meshes per moving joint. All copies share the buffers.
 
 const detailed = new Map(), tactical = new Map()
@@ -69,8 +70,13 @@ const bridge=new T.CylinderGeometry(.5,.32,1,16)
 const sphere=new T.SphereGeometry(.5,10,6)
 const round=new T.CylinderGeometry(.487,.5,1,20)
 const smooth=new T.IcosahedronGeometry(.566,1)
-export function model(d,close=true) {
+export function model(d,close=true,biome='Desert') {
   const templates=close?detailed:tactical
+  if(d.b&&d.i===BIODOME){
+    const key=biome+'-'+d.f
+    if(!templates.has(key))templates.set(key,biodome(d,close,biome))
+    return templates.get(key).clone()
+  }
   let finish=[],serial=0
   if (templates.has(d)) return templates.get(d).clone()
   const root = new T.Group()

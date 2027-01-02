@@ -1,12 +1,16 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.18.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.18.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
 
-## Battlefield art · 0.17.0
+## Biodomes and oxygen · 0.18.0
 
-All 16 expanded maps use climate-specific glazing, adjustable rooftop shades, hydroponic planting beds and pressure doors. Ground materials blend fractured ice, sand ripples, gravel, tidal shallows, moss and cooling lava according to slope and drainage. Instanced evergreen sprays, alpine groves and shoreline reeds thin out at strategic zoom. The simulation height grid, start positions and network protocol are unchanged.
+The 64 permanent domes are gone. Their locations are open ground on all 16 maps. Select a Nexus or engineer and choose **Resources → Biodome**, or tap **O₂ → Build Biodome**. Each faction has a distinct design with climate-specific glass and planting beds.
 
-## Online editions · 0.17.0
+Each faction starts with 120 of 240 oxygen. Every completed dome adds 8 O₂/s and 160 storage. Unit training draws oxygen as work advances, with urgent orders funded first. Cancel to recover the paid portion up to capacity. At zero oxygen, buildings can still be built and unit queues resume automatically when supply returns. Destroying or recycling a dome removes its production and capacity immediately.
+
+ Ground materials blend fractured ice, sand ripples, gravel, tidal shallows, moss and cooling lava according to slope and drainage. Instanced evergreen sprays, alpine groves and shoreline reeds thin out at strategic zoom. The simulation height grid, start positions and network protocol are unchanged.
+
+## Online editions · 0.18.0
 
 Select **Online multiplayer** for matchmaking and custom games. Both packages connect over WSS to the Order of War service. **New skirmish** still works offline.
 
@@ -52,7 +56,7 @@ Choose **New skirmish**, select a faction, set the opposing AI and difficulty, t
 | Aether | Range and repair | Sunlance |
 | Mire | Lower unit costs and faster production | Broodqueen |
 
-All four factions use a common five-line technology tree. Each fields 35 named units plus 20 structures, with faction-specific stats, visual variants, and a distinct apex weapon profile. The starting Nexus is separate from those 20. The army cap is 100 mobile units per side.
+All four factions use a common five-line technology tree. Each fields 35 named units plus 21 structures, with faction-specific stats, visual variants, and a distinct apex weapon profile. The starting Nexus is separate from those 20. The army cap is 100 mobile units per side.
 
 - Select the Nexus or an engineer, choose a tab and place a structure inside the build radius. Blue deposits boost drill output.
 - Click the Assembly bay to train units. Add factories to unlock the other production lines. Click a queued order to refund it.
@@ -64,7 +68,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 
 - `catalog.js` defines faction traits, equipment and price curves. `battle.js` runs combat, local steering, scouting, salvage, resource flow and AI on a 50 ms step.
 - `models.js`, `surfaces.js` and `view.js` build and render the battlefield. `app.js` handles touch, keyboard, HUD, menu and audio.
-- The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty.
+- The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty. The four biodome designs use a separate habitats sheet.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
 Version 0.14.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
@@ -165,7 +169,7 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - Tactics now includes mobile firing priorities, optional auto-retreat at 30% health (rearms above 65%), and field service for engineers and repair units. Service searches within 55 m. A move or Stop ends the assignment.
 - Redesigned equipment on walkers, aircraft, ground vehicles and structures, with shared components and distinct final geometry. Bastion airframes gain 12% HP and Aether units gain 6 m of sight. Four mobile names changed to avoid duplication with structures. Parallax became Astrolabe, Ripper became Shredder, Scythe became Reaver, and Carapace became Shellback.
 - Corrected stale construction blockers and builders, repeated cancellation refunds, overlong column spacing, sweep visibility under scans and resource rates in the HUD. The economy forecast remains a projection of requested demand.
-- Run `node --test signals.test.js` for the release checks, including distinct names and model positions across 224 assets.
+- Run `node --test signals.test.js` for the release checks, including distinct names and model positions across 228 assets.
 
 ## Forward logistics · 0.9.0
 

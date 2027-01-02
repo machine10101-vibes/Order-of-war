@@ -60,7 +60,7 @@ export function scatter(m,layers,put,rand){
   const ice=m.biome==='Tundra',ash=m.biome==='Volcanic',salt=m.biome==='Salt'
   const woods=m.biome==='Forest',desert=m.biome==='Desert'
   const sites=[...m.vents,...m.stations,...m.signals,...m.pads,...m.gates,...m.posts,
-    ...m.veins,...m.route.caches,...m.relays,...m.cover,...(m.domes||[])]
+    ...m.veins,...m.route.caches,...m.relays,...m.cover,...(m.clearings||[])]
   const clear=(x,z,r)=> m.route.offset(x,z)>3.82+r &&
     !sites.some(p=>(x-p.x)**2+(z-p.z)**2<(4.4+r)**2) &&
     m.starts.every(p=>(x-p.x)**2+(z-p.z)**2>((m.size===360?25:16)+r)**2)
@@ -190,7 +190,7 @@ export function understory(){
 }
 export function habitats(m,l,put,rand){
   const biome=['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome)
-  const sites=[...m.veins,...m.pads,...m.signals,...m.posts,...m.stations,...m.gates,...m.route.caches,...m.vents,...m.relays,...m.cover,...(m.domes||[])]
+  const sites=[...m.veins,...m.pads,...m.signals,...m.posts,...m.stations,...m.gates,...m.route.caches,...m.vents,...m.relays,...m.cover,...(m.clearings||[])]
   const free=(x,z,w)=>m.route.offset(x,z)>4.5+w&&
     !m.starts.some(p=>(p.x-x)**2+(p.z-z)**2<(26+w)**2)&&
     !sites.some(p=>(p.x-x)**2+(p.z-z)**2<(7+w)**2)
