@@ -1,0 +1,54 @@
+package games.grt.orderofwar;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.*;
+import java.io.IOException;
+import java.io.ByteArrayInputStream;
+
+public final class Main extends Activity {
+    private WebView browser;
+    private static final String GAME = "https://appassets.androidplatform.net/game.html";
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        browser = new WebView(this);
+        setContentView(browser);
+        browser.setBackgroundColor(0xff101214);
+        WebSettings settings = browser.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setBlockNetworkLoads(true);
+        browser.setWebChromeClient(new WebChromeClient());
+        browser.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
+                return !GAME.equals(request.getUrl().toString());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request){
+                if(GAME.equals(request.getUrl().toString())){
+                    try {
+                        return new WebResourceResponse("text/html", "utf-8", getAssets().open("game.html"));
+                    } catch (IOException ignored) {}
+                }
+                return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+            }
+        });
+        browser.loadUrl(GAME);
+    }
+    @Override public void onWindowFocusChanged(boolean focus){
+        super.onWindowFocusChanged(focus);
+        if(focus)getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+    @Override protected void onPause(){ browser.onPause();super.onPause(); }
+    @Override protected void onResume(){ super.onResume();browser.onResume(); }
+    @Override protected void onDestroy(){ browser.destroy();super.onDestroy(); }
+    @Override public void onBackPressed(){
+        browser.evaluateJavascript("(function(){const panel=document.querySelector('dialog[open]');if(panel){panel.close();return true}const p=document.getElementById('pause');if(p&&p.offsetWidth){p.click();return true}return false})()", result->{
+            if(!"true".equals(result))moveTaskToBack(true);
+        });
+    }
+}

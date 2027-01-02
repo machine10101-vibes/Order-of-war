@@ -114,3 +114,23 @@ export function scatter(m,layers,put,rand){
     }
   }
 }
+
+// Project rock detail in world space so neighbouring fragments share bedding.
+export function stoneFinish(mesh,tile){
+  mesh.material.onBeforeCompile=s=>{
+    s.uniforms.mineralMap={value:tile}
+    s.vertexShader='varying vec3 strataPosition;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n strataPosition=(instanceMatrix*vec4(position,1.)).xyz;')
+    s.fragmentShader='varying vec3 strataPosition; uniform sampler2D mineralMap;\n'+s.fragmentShader.replace(
+      '#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 p=strataPosition.xz+strataPosition.y*vec2(.32,.82);
+      vec4 chips=texture2D(mineralMap,p*.126);
+      float band=strataPosition.y*2.4+chips.g*.37+sin(p.x+p.y)*.16;
+      float joint=1.-smoothstep(.008,.155,abs(fract(band)-.38));
+      float flake=1.-smoothstep(.02,.17,chips.b);
+      diffuseColor.rgb*=max(.21,.77+.58*chips.g+.18*sin(6.28*band)-.38*joint-.33*flake);
+    `)
+  }
+}

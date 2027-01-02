@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - The HUD sprite sheet has 11 columns and 21 rows. Each faction uses 56 consecutive slots in catalog order, including 35 units, 20 buildings and the starting Nexus. The last seven slots are empty.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.13.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.14.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -193,3 +193,17 @@ The 84 facilities use the faction and site parameters in `architecture.js` and t
 - The 308 × 308 terrain mesh combines the ground texture with a procedural, mipmapped surface tile. Wind, slope, altitude and fractures determine the appearance of sand, blue ice, volcanic seams, forest soil, salt and sandstone.
 - Rocks, ice fins, conifers and grass are seeded scenery. Shallow brine, glowing seams and ice are visual surface treatments. They do not block movement or inflict damage.
 - The map picker, patrol planner and gate displays share 432 × 432 tactical previews.
+
+## Terrain study and offline editions · 0.14.0
+
+All 16 elevation fields now use a 412 × 412 surface mesh, a 2048 × 2048 sediment tile, weathering along each of 37 mirrored ridge profiles, seven additional contour cuts and two graded starting pads per map. Materials show bedding, fractures, weathered pavement and biome-specific sediment. The visual grid interpolates the gameplay height field. Road and site placement still use the simulation coordinates.
+
+The web menu offers two self-contained downloads. The Android version uses the installed Android System WebView and needs Android 9 or later with a current WebView and WebGL 2. The portable Windows x64 launcher extracts the bundled game into the current user's local application data folder and opens it with the default HTML browser. Neither edition needs a game server. Checkpoints are local to each device and browser profile.
+
+### Packaging
+
+Run `npm install`, then `mkdir -p native/work` and `node portable.mjs native/work/game.html`. The offline game omits the two web download links.
+
+- Android builds use JDK 21, Android SDK Platform 35 and Build Tools 35. Set ANDROID_HOME, KEYSTORE and STORE_PASS in the build environment. Run `bash native/android/build.sh`. Keep the original signing key private and reuse it for updates.
+- Windows cross-builds use Linux x64, GCC, LLVM 19, LLD with COFF support and Python 3. Render assets/mark.svg as a 256 × 256 PNG at native/work/icon.png. Run `python3 native/windows/build.py`. The EXE is not Authenticode signed.
+- Copy the APK and EXE from native/dist into downloads. Version the download links in index.html with each release. Run `node pages.mjs /tmp/oow-pages` and overlay the resulting HTML, hashed module and CSS on the repository root in the Pages deployment. Keep the assets and downloads directories. The bundled module prevents older cached dependencies from mixing with new releases.

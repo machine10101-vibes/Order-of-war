@@ -1,4 +1,4 @@
-import {strata,relief} from './geology.js'
+import {strata,relief,weatheredPeak,incision} from './geology.js'
 import {posts,paintPosts} from "./recon.js"
 import {gateways,paintGates} from "./gates.js"
 import {crown,paintCrown} from './crown.js'
@@ -13,16 +13,6 @@ const pair = ([x, z]) => [
   { x, z },
   { x: 180 - x, z: 180 - z },
 ]
-const peak = (a, b, rx, rz, h, angle = 0) => {
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  return (x, z) =>
-    h *
-    Math.exp(
-      -sq(((x - a) * c + (z - b) * s) / rx) -
-        sq(((z - b) * c - (x - a) * s) / rz),
-    )
-}
 const belt = (x, z, r, w, h) => h * Math.exp(-sq((Math.hypot(x, z) - r) / w))
 const { sin, cos, abs } = Math
 // Terrain design, mirrored expansion sites, flanking relays and preferred AI crossing.
@@ -336,7 +326,7 @@ export const maps = plans.map(
     const vents = pair([vx, vz]).map((p) => ({ ...p, name: nameplate, output }))
     const [sx, sz, type, landmark] = stationPlans[id]
     const stations = pair([sx, sz]).map((p) => ({ ...p, type, landmark }))
-    const profile = hills.map((h) => peak(...h))
+    const profile = hills.map((h,i) => weatheredPeak(id,i,h))
     const veins = [[24, 134], [51, 157], ...ore]
       .flatMap(pair)
       .concat(pair([81, 87]))
@@ -347,6 +337,7 @@ export const maps = plans.map(
     for (let z = -14; z <= 194; z++)
       for (let x = -14; x <= 194; x++) {
         let y = contour?.(x - 90, z - 90) || 0
+        const cut = contour ? incision(id,x-90,z-90,y) : 0
         for (const fn of profile) y += fn(x, z) + fn(180 - x, 180 - z)
         const apron = Math.min(
           1,
@@ -361,11 +352,15 @@ export const maps = plans.map(
           ),
         )
         const shoulder = Math.min(1, Math.max(0, (route.offset(x,z)-3.5)/5))
-        grid[(z + 14) * 209 + x + 14] =
+        const padDistance = Math.min(Math.hypot(x-32,z-148),Math.hypot(x-148,z-32))
+        const grade = Math.min(1, Math.max(0,(padDistance-12)/10))
+        const detail = .17*sin((x-90)*1.47)*sin((z-90)*1.31)+.11*cos((x+z-180)*1.69)
+        grid[(z + 14) * 209 + x + 14] = grade*grade*(3-2*grade)*(
+          (cut+detail)*apron*shoulder*shoulder*(3-2*shoulder) +
           relief(id,x-90,z-90,y)*apron*shoulder*shoulder*(3-2*shoulder) +
           y * apron * (0.68 + 0.32 * Math.min(1, route.offset(x, z) / 7)) +
           0.43 * cos(x * 0.14 + id) * sin(z * 0.19) +
-          0.32 * sin((x + z) * 0.11)
+          0.32 * sin((x + z) * 0.11))
       }
     // Smooth the approaches and cut level pads into the local terrain.
     for (const p of stations) {

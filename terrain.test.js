@@ -33,7 +33,7 @@ test('All 16 rendered floors follow simulation height and keep roads and objecti
   const first=snapshot()
   for(const m of maps){
     land.set(m)
-    assert.equal(pos.count,309*309)
+    assert.equal(pos.count,413*413)
     for(let i=0;i<pos.count;i+=37){
       assert.ok(Math.abs(pos.getY(i)-m.height(pos.getX(i),pos.getZ(i)))<1e-5)
     }
@@ -52,4 +52,16 @@ test('All 16 rendered floors follow simulation height and keep roads and objecti
   }
   land.set(maps[0])
   assert.deepEqual(snapshot(),first)
+})
+
+test('Nexus pads are level and all terrain surfaces are finite after weathering',()=>{
+  for(const m of maps){
+    for(const [x,z] of [[32,148],[148,32]]){
+      for(let dx=-8;dx<=8;dx++)for(let dz=-8;dz<=8;dz++){
+        assert.ok(Math.abs(m.height(x+dx,z+dz))<.01,m.name)
+      }
+    }
+    for(let x=-13;x<=193;x++)for(let z=-13;z<=193;z++)
+      assert.ok(Number.isFinite(m.height(x,z)),m.name)
+  }
 })

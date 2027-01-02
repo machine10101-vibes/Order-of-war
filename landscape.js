@@ -1,11 +1,11 @@
 import * as T from './assets/three.js'
 import { pigment } from './maps.js'
 import {groundMaterial} from './sediment.js'
-import {crag,canopy,scatter} from './outcrops.js'
+import {crag,canopy,scatter,stoneFinish} from './outcrops.js'
 // Reuse the terrain buffers across rematches. No GPU allocation for a map change.
 export class Landscape {
   constructor(scene, tex) {
-    const floor = new T.PlaneGeometry(206, 206, 308, 308)
+    const floor = new T.PlaneGeometry(206, 206, 412, 412)
       .rotateX(-Math.PI / 2)
       .translate(90, 0, 90)
     floor.setAttribute(
@@ -45,7 +45,10 @@ export class Landscape {
     this.rocks = instances(crag(), 1700)
     this.scree = instances(new T.IcosahedronGeometry(1), 4200)
     this.scree.castShadow = false
+    stoneFinish(this.rocks,mat.bumpMap)
+    stoneFinish(this.scree,mat.bumpMap)
     this.ridges = instances(crag(true), 2200)
+    stoneFinish(this.ridges,mat.bumpMap)
     this.trees = instances(canopy(true), 1600)
     this.tufts = instances(canopy(false), 3200)
     this.ore = instances(
