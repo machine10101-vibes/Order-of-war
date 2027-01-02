@@ -1,3 +1,4 @@
+import {paintGates} from "./gates.js"
 import {holder,paintCrown} from './crown.js'
 import {paintPads} from './depots.js'
 import {paintSignals} from './signals.js'
@@ -333,6 +334,21 @@ export class View {
       }
       c.restore()
     }
+    for(const p of game.map.gates){
+      const [x,y]=this.project(p)
+      const wait=Math.ceil((game.teams[0].jumpReady||0)-game.clock)
+      c.save()
+      ring(c,x,y,8*s,wait>0?'#a8adbc':'#92caff',1.6,true)
+      if(this.span<85||this.coverage){
+        const label=p.name.toUpperCase()+'  /  '+(p.i?'B':'A')+(wait>0?'  ·  '+wait+'s':'')
+        c.font='bold 13px Raj'
+        c.textAlign='center'
+        const width=c.measureText(label).width+18
+        c.fillStyle='#0c182bee';c.fillRect(x-width/2,y-8*s-20,width,19)
+        c.fillStyle='#c1e8ff';c.fillText(label,x,y-8*s-6)
+      }
+      c.restore()
+    }
     for(const p of game.pads){
       const [x,y]=this.project(p)
       const col=p.contested?'#ffac68':p.team===0?gold:p.team===1?red:'#68ffea'
@@ -642,7 +658,7 @@ export class View {
         if (d.range && selection.length === 1)
           ring(c, x, y, s * game.reach(u), '#ffe5a345')
         let start = [x, y]
-        for (const o of u.rally
+        for (const o of u.deployLoop?.length ? u.deployLoop : u.rally
           ? [u.rally, ...(u.waypoints || [])]
           : u.orders) {
           const end = this.project(o.target?.visible ? o.target : o)
@@ -900,6 +916,7 @@ export class View {
     paintSignals(map,game.signals)
     paintPads(map,game.pads)
     paintCrown(map,game.map.crown)
+    paintGates(map,game.map.gates)
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

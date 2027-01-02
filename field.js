@@ -1,3 +1,4 @@
+import {drawGates} from "./gates.js"
 import {tower} from './crown.js'
 import * as T from './assets/three.js'
 import { dist } from './battle.js'
@@ -21,7 +22,7 @@ export class Field {
       return mesh
     }
     this.blocks = layer(new T.BoxGeometry(), 2048)
-    this.light = layer(new T.BoxGeometry(), 512, true)
+    this.light = layer(new T.BoxGeometry(), 1024, true)
     this.debris = layer(new T.DodecahedronGeometry(), 1800)
     this.marks = layer(new T.CylinderGeometry(0.84, 1, 0.04, 17), 240)
     this.o = new T.Object3D()
@@ -109,6 +110,7 @@ export class Field {
     }
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
+    drawGates(this,game)
     // Segmented rearming platform with direction lights and paired loading arms.
     for(const p of game.pads){
       const {x,z}=p,y=game.map.height(x,z)

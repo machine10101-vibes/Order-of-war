@@ -1,3 +1,4 @@
+import {jump,refit} from './workshop.js'
 import {holder,powered} from './crown.js'
 import {reloadPads} from './depots.js'
 import {fireProtocol,updateSignals} from './signals.js'
@@ -125,12 +126,26 @@ export class Battle {
     u.dispatch={priority,fallback:!!fallback}
     return true
   }
-  // Dispatch each order to the ready factory with the shortest outstanding workload.
+  // Estimate finish time at full funding, splitting intervals at each boost expiry.
+  finishTime(u,extra=0){
+    const s=this.teams[u.t]
+    let work=u.queue.reduce((v,j)=>v+j.d.time*(1-j.p),extra)
+    const base=(s.f===3?1.2:1)*(s.boost.some(b=>ready(b)&&dist(u,b)<22)?1.35:1)
+    let elapsed=0
+    for(const end of [u.surgeUntil,s.f===3?s.until:0,Infinity].sort((a,b)=>a-b)){
+      const now=this.clock+elapsed
+      if(end<=now)continue
+      const speed=base*(now<u.surgeUntil?1.5:1)*(s.f===3&&now<s.until?1.4:1)
+      if(work<=(end-now)*speed)return elapsed+work/speed
+      work-=(end-now)*speed
+      elapsed=end-this.clock
+    }
+  }
   distribute(t,d,count){
     const s=this.teams[t]
     if(!s.book.units.includes(d)||!Number.isInteger(count)||count<1||count>100)return 0
     const bays=this.all.filter(u=>u.t===t&&ready(u)&&factory(u)&&u.d.i===d.line&&!u.hold)
-    const work=u=>u.queue.reduce((sum,j)=>sum+j.d.time*(1-j.p),0)
+    const work=u=>this.finishTime(u,d.time)
     let accepted=0
     while(accepted<count){
       const bay=bays.filter(u=>u.queue.length<12).sort((a,b)=>work(a)-work(b)||a.id-b.id)[0]
@@ -435,7 +450,8 @@ export class Battle {
           u,
           260,
           (v) => ready(v) && (is(v, 16) || (u.d.air && is(v, 3))),
-        ) || s.core
+        ) || nearest(s.army,u,260,v=>v!==u&&ready(v)&&!v.orders.length&&
+          !v.salvage&&!v.service&&['repair','build'].includes(v.d.gun)) || s.core
       if (!runs.has(dest)) runs.set(dest, [])
       runs.get(dest).push(u)
     }
@@ -559,7 +575,9 @@ export class Battle {
     )
   }
   siteError(t, d, p) {
-    if (p) p = this.snap(d, p)
+    if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Outside the battlefield'
+    p = this.snap(d,p)
+    if(this.map.gates.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the gate clear'
     if (!p || Math.min(p.x, p.z, size - p.x, size - p.z) < d.r + 1)
       return 'Outside the battlefield'
     if (d.i !== 5 && this.map.veins.some((v) => dist(v, p) < d.r + 1.5))
@@ -752,7 +770,8 @@ export class Battle {
           if(v.d.dmg)v.priority=u.dispatch.priority
           v.fallback=u.dispatch.fallback
         }
-        if (u.rally)
+        if (u.deployLoop?.length) v.orders=u.deployLoop.map(o=>({...o}))
+        else if (u.rally)
           v.orders.push(
             ...[u.rally, ...(u.waypoints || [])].map((o) => ({ ...o })),
           )
@@ -787,6 +806,7 @@ export class Battle {
       cz = clamp(p.z, 2 + dz, 178 - dz)
     for (const u of list) {
       if (factory(u)) {
+        u.deployLoop=[]
         const step = { ...point(p.x, p.z), target, attack }
         if (append && u.rally) (u.waypoints ??= []).push(step)
         else {
@@ -888,6 +908,21 @@ export class Battle {
     }
     const breach = nearest(this.teams[0].army, s.core, 42, (v) => v.seen)
     const army = s.army.filter((u) => !u.d.b && u.d.dmg)
+    // Refit one high-value unit from surplus. Preserve the recruit opening.
+    if(this.level>0&&s.m>900&&s.e>1250&&this.clock>32){
+      const candidate=army.filter(u=>!u.refit&&dist(u,s.core)<=24).sort((a,b)=>b.d.m-a.d.m)[0]
+      if(candidate)refit(this,candidate)
+    }
+    // A flanking group takes the short route if possible. Unavailable gates never stall the wave.
+    const gate=this.map.gates[1]
+    if(s.raiders?.length){
+      const group=army.filter(u=>s.raiders.includes(u.id)&&ready(u))
+      if(breach||this.clock>=s.raidDeadline||group.every(u=>dist(u,gate)<=8)){
+        if(!breach)jump(this,1,1,group)
+        this.order(group,breach||core,breach||core)
+        s.raiders=[]
+      }
+    }
     if(s.charge>=100 && (breach || this.clock>=this.nextWave || (s.f===3 && this.clock>35)))this.activate(1)
     if(this.clock>26&&!breach&&army.length>=6&&this.clock<this.nextWave){
       const post=this.signals[1]
@@ -951,6 +986,15 @@ export class Battle {
         const loot = this.caches.find((c) => !c.taken && dist(c, s.core) < 87)
         if (loot) this.order([scout], loot)
         this.order([scout], flank, null, !!loot, true)
+      }
+      if(this.mode==='nexus'&&this.level>0&&force.length>=6&&s.e>=700&&!(s.jumpReady>this.clock)){
+        const raiders=force.filter(u=>!u.d.air&&u.d.speed>=5&&dist(u,gate)+dist(this.map.gates[0],core)<dist(u,core)-8).slice(0,3)
+        if(raiders.length){
+          for(const u of raiders)force.splice(force.indexOf(u),1)
+          this.order(raiders,gate)
+          s.raiders=raiders.map(u=>u.id)
+          s.raidDeadline=this.clock+26
+        }
       }
       this.order(force, flank)
       this.order(force, core, core, true)
@@ -1034,6 +1078,7 @@ export class Battle {
     )
     v.hp -=
       amount *
+      (v.refit&&v.d.f===0?.88:1) *
       (v.d.f===0&&this.teams[v.t].until>this.clock?.75:1) *
       (powered(this,v,"guard")?.85:1)*(v.fortified ? 0.75 : 1) * (v.braced?.8:1)*(inCover(this.map,v)?.85:1)*
       (v.linked && v.d.f === 0 && v.hp <= v.d.hp * 0.5 ? 0.8 : 1) *
@@ -1049,6 +1094,12 @@ export class Battle {
     if (v.hp <= 0) {
       this.effect('blast', v, 1.1)
       this.teams[attacker].kills++
+      if(is(v,9)&&!v.site){
+        this.refresh()
+        const s=this.teams[v.t]
+        s.m=Math.min(s.m,s.cap)
+        s.e=Math.min(s.e,2*s.cap)
+      }
       if (is(v, 20)) {
         this.end = 1 - v.t
         this.reason = 'Nexus destroyed'
@@ -1103,6 +1154,7 @@ export class Battle {
     const d = u.d,
       s = this.teams[u.t]
     u.cool -= dt
+    if(u.refit&&s.f===3&&this.clock-(u.hurt??-Infinity)>=6)u.hp=Math.min(d.hp,u.hp+3*dt)
     if(powered(this,u,"mend"))u.hp=Math.min(d.hp,u.hp+8*dt)
     if (s.f===3&&s.until>this.clock)u.hp=Math.min(d.hp,u.hp+.01*d.hp*dt)
     if (u.fallback && !d.b) {
@@ -1120,7 +1172,7 @@ export class Battle {
     if (u.linked && d.f === 3 && this.clock - (u.hurt ?? 0) >= 6)
       u.hp = Math.min(d.hp, u.hp + 6 * dt)
     if (is(u, 3)) {
-      let budget=12*dt
+      let budget=(s.f===2?15:12)*dt
       u.repairing=null
       const injured=s.army.filter(v=>v.d.air&&ready(v)&&v.hp<v.d.hp&&dist(u,v)<=11)
       injured.sort((a,b)=>a.hp/a.d.hp-b.hp/b.d.hp)
@@ -1162,10 +1214,11 @@ export class Battle {
           }
     }
     if(u.service){
-      // Stay within 12 m of the most damaged allied asset in the service area.
+      // Dispatch uses the same air-first triage as the repair beam.
+      const urgency=v=>v.hp/v.d.hp-(d.air&&v.d.air?1:0)
       let patient=null
       for(const v of s.army)if(v!==u&&ready(v)&&v.hp<v.d.hp&&dist(u,v)<=55&&
-        (!patient||v.hp/v.d.hp<patient.hp/patient.d.hp))patient=v
+        (!patient||urgency(v)<urgency(patient)))patient=v
       u.orders=patient&&dist(u,patient)>10?[{x:patient.x,z:patient.z,service:true}]:[]
     }
     if(u.salvage){
@@ -1225,6 +1278,7 @@ export class Battle {
     const x = u.x,
       z = u.z
     const speed =
+      (u.refit&&s.f===1?1.16:1) *
       (s.f===1&&s.until>this.clock?1.22:1) *
       (powered(this,u,"drive")?1.2:1) *
       (u.burnUntil > this.clock ? 1.6 : 1) *

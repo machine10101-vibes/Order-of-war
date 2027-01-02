@@ -182,7 +182,7 @@ export const books = factions.map(({ id: f, names }) => {
       design: doctrines[f].label,
       role,
       info:
-        i === 15
+        i === 3 ? "Repairs nearby aircraft · "+(f===2?15:12)+" HP/s within 11 m" : i === 15
           ? 'Reveals enemies within ' + (f === 2 ? 62 : 54) + ' m'
           : i === 16
             ? 'Repairs nearby allies · ' + (f === 2 ? 30 : 24) + ' HP/s'

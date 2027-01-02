@@ -1,3 +1,4 @@
+import {gateways,paintGates} from "./gates.js"
 import {crown,paintCrown} from './crown.js'
 import {depots,paintPads} from './depots.js'
 import {signals,paintSignals} from './signals.js'
@@ -407,9 +408,9 @@ export const maps = plans.map(
         v * (grid[i + 209] * (1 - u) + grid[i + 210] * u)
       )
     }
-    const towers=signals(id),pads=depots(id)
+    const towers=signals(id),pads=depots(id),gates=gateways(id)
     // Level each platform and grade the approaches on the same grid used for line of sight.
-    for(const p of [...towers,...pads]){
+    for(const p of [...towers,...pads,...gates]){
       const y=height(p.x,p.z)
       for(let z=-10;z<=10;z++)for(let x=-10;x<=10;x++){
         const a=Math.min(1,Math.max(0,(Math.hypot(x,z)-3)/7))
@@ -430,7 +431,7 @@ export const maps = plans.map(
       name,
       biome,
       hint,
-      crown:hub,sky: airspace(id),cover,signals:towers,pads,
+      gates,crown:hub,sky: airspace(id),cover,signals:towers,pads,
       veins,
       relays,
       height,
@@ -512,6 +513,7 @@ export function preview(canvas, m) {
     ctx.restore()
   }
   paintCrown(ctx,m.crown)
+  paintGates(ctx,m.gates)
   for (const [x, z, col] of [
     [32, 148, '#ffcd44'],
     [148, 32, '#ff4d4d'],

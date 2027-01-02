@@ -1,3 +1,4 @@
+import {rigs} from "./rigs.js"
 import {greaves,livery} from './insignia.js'
 import {outfit} from './outfit.js'
 import {hardware} from './hardware.js'
@@ -896,6 +897,7 @@ export function model(d) {
             -a * 0.86,
           )
   }
+  rigs(d,{box,bar,tube,spike,part,plate,c,glow,black,dark,steel,silver})
   livery(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   hardware(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})
   outfit(d,{box,bar,tube,spike,part,plate,glow,c,black,dark,steel,silver})

@@ -738,7 +738,7 @@ progress {
 }
 .thumb {
   display: block;
-  background-image: url(assets/atlas.webp?v=0100);
+  background-image: url(assets/atlas.webp?v=0110);
   background-size: 1100% 2000%;
   width: 49px;
   height: 49px;
@@ -2628,4 +2628,55 @@ td .thumb {
  .setup #briefing {margin:8px 0}
  .wingRow:has(#focusMode) {flex-wrap:wrap}
  .wingRow #focusMode {flex-basis:100%;max-width:100%}
+}
+.jumpLink,.workStatus {
+ display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+ border:1px solid #476989;background:linear-gradient(115deg,#1c364c,#111d2b);
+ padding:12px;margin:10px 0;color:#b4dafa;font:600 16px Raj;text-align:left;
+}
+.jumpLink strong {color:#f5f9ff;white-space:nowrap;font-size:14px}
+.jumpLink:hover,.jumpLink:focus-visible {background:#28465f;border-color:#87ccff}
+.manifest,.transit,.workDetail {
+ padding:14px;margin:12px 0;border:1px solid #40576a;
+ border-left:3px solid var(--ink,#80cbff);background:#111b25;
+}
+.manifest small,.transit small,.workDetail small {display:block;letter-spacing:.06em;font-size:13px;line-height:1.32;color:#bed0df}
+.manifest label {display:grid;grid-template-columns:50px minmax(0,1fr);align-items:center;margin-bottom:10px}
+.manifest select,.workDetail select {width:100%;font:600 16px Raj;min-width:0;background:#0c141b;color:#effaff}
+.transit {display:grid;grid-template-columns:40% 1fr;gap:16px;align-items:center}
+.transit canvas {width:100%;border:1px solid #7396ac}
+.transit h3 {margin:8px 0;color:#a0daff}
+.transit p,.manifest p,.workPortrait p {font-size:16px;margin:5px 0 9px;line-height:1.28}
+.transit b {color:var(--gold)}
+.gateActions {display:grid;grid-template-columns:1fr 1fr 2fr;gap:6px;margin:10px 0}
+.gateActions button,.manifest button {padding:10px 5px;font-weight:600}
+.gateActions button:last-child:enabled,.buyKit:enabled {color:#101722;background:#ffc155}
+.buyKit {width:100%}
+.workDetail {background:linear-gradient(118deg,#182734,#101822);border-left-color:var(--ink)}
+.workDetail select {margin-top:9px}
+.workPortrait {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center;gap:12px;margin:8px 0}
+.workPortrait .thumb {width:100%;height:auto;aspect-ratio:1}
+.workPortrait b {font:24px Barlow;color:var(--ink);text-transform:uppercase}
+.workPortrait progress {display:block;margin:8px 0;width:100%;accent-color:var(--ink)}
+.workStatus {font-size:15px;margin:0;padding:7px 10px}
+.dispatchList {max-height:40vh;overflow:auto;margin-bottom:10px}
+#scrapUnit {color:#ffac91}
+.maps .fieldTag,.maps .gateTag {display:block;font:600 14px Raj;margin-top:4px;padding:0}
+.maps .gateTag {color:#bbd5ee}
+@media(max-width:620px){
+ .theatreFilters #lookup {order:5;flex-basis:100%}
+ .workDetail,.transit,.manifest {padding:9px}
+ .transit {gap:10px;grid-template-columns:36% minmax(0,1fr)}
+ .transit h3,.workPortrait b {font-size:18px}
+ .transit p,.transit b,.transit small,.manifest small,.workPortrait p {font-size:13px}
+ .jumpLink,.gateActions button {font-size:14px}
+ .jumpLink {padding:9px}
+ .jumpLink strong,.maps .fieldTag,.maps .gateTag {font-size:12px}
+ .manifest select {font-size:14px;padding:8px 3px}
+}
+#panel:has(#autoRoute) p {margin:6px 0 10px}
+#panel:has(#goGates) .objectiveList {max-height:min(310px,32vh)}
+#panel:has(#removeLoop) p {margin:5px 0 8px;line-height:1.24}
+@media(max-width:620px){
+ #panel:has(#removeLoop) .routeMap canvas {max-width: min(310px,38vh)}
 }
