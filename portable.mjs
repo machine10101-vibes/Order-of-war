@@ -1,13 +1,15 @@
 import { readFileSync as read, writeFileSync as write } from 'node:fs'
 import { build } from 'esbuild'
-const css = read('style.css', 'utf8')
+const android = process.argv.includes('--android')
+const css = read('style.css', 'utf8') + (android ? read('native/android/compat.css','utf8') : '')
 const output = await build({
   entryPoints: ['app.js'],
   write: false,
   bundle: true,
   minify: true,
   format: 'iife',
-  target: 'es2020',
+  target: android ? 'chrome65' : 'es2020',
+  banner: android ? {js:read('native/android/compat.js','utf8')} : {},
 })
 const script = output.outputFiles[0].text.replaceAll('</script', '<\\/script')
 const licenses = ['three', 'rajdhani', 'barlow-condensed']

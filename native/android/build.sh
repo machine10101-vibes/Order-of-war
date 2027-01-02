@@ -12,7 +12,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 28 --lib "$jar" --output work work/classes/games/grt/orderofwar/*.class
 (cd work; zip -q base.apk classes.dex)
 "$bt/zipalign" -f 4 work/base.apk work/aligned.apk
-apk=dist/Order-of-War-0.14.0.apk
+apk=dist/Order-of-War-0.14.1.apk
 "$bt/apksigner" sign --ks "$KEYSTORE" --ks-pass env:STORE_PASS --out "$apk" work/aligned.apk
 "$bt/apksigner" verify --verbose "$apk"
 "$bt/aapt" dump badging "$apk" | head -10
