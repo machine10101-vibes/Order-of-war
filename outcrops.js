@@ -70,18 +70,18 @@ export function scatter(m,layers,put,rand){
   const ice=m.biome==='Tundra',ash=m.biome==='Volcanic',salt=m.biome==='Salt'
   const woods=m.biome==='Forest',desert=m.biome==='Desert'
   const sites=[...m.vents,...m.stations,...m.signals,...m.pads,...m.gates,...m.posts,
-    ...m.veins,...m.route.caches,...m.relays,...m.cover]
+    ...m.veins,...m.route.caches,...m.relays,...m.cover,...(m.domes||[])]
   const clear=(x,z,r)=> m.route.offset(x,z)>3.82+r &&
     !sites.some(p=>(x-p.x)**2+(z-p.z)**2<(4.4+r)**2) &&
-    (x-32)**2+(z-148)**2>(16+r)**2 && (x-148)**2+(z-32)**2>(16+r)**2
+    m.starts.every(p=>(x-p.x)**2+(z-p.z)**2>((m.size===360?25:16)+r)**2)
   const col=new T.Color()
   const add=(mesh,x,z,w,h,d,color,angle,lean=0)=>{
     if(mesh.count>=mesh.instanceMatrix.count || !clear(x,z,w))return
     put(mesh,x,m.height(x,z)-.05*h,z,w,h,d,col.set(color).multiplyScalar(.53+rand()*.64),angle,lean)
   }
-  for(let i=0;i<820*density;i++){
-    const X=rand()*198-9,Z=rand()*198-9
-    const edge=Math.min(X,Z,180-X,180-Z)<5
+  for(let i=0;i<820*density*(m.size/180)**2;i++){
+    const X=rand()*(m.size+18)-9,Z=rand()*(m.size+18)-9
+    const edge=Math.min(X,Z,m.size-X,m.size-Z)<5
     const y=m.height(X,Z)
     const high=y>1.45||edge
     const size=edge?2.2+rand()*2.6:high?.66+rand()*1.28:.18+rand()*.48
@@ -132,5 +132,76 @@ export function stoneFinish(mesh,tile){
       float flake=1.-smoothstep(.02,.17,chips.b);
       diffuseColor.rgb*=max(.21,.77+.58*chips.g+.18*sin(6.28*band)-.38*joint-.33*flake);
     `)
+  }
+}
+
+// Climate-specific silhouettes. Vary the cross-section with height so ledges,
+// prismatic ice, basalt joints and eroded sandstone have distinct profiles.
+export function formation(kind){
+  return shape(tri=>{
+    const rings=[
+      [[-.22,.9],[.17,1],[.34,.57],[.49,.73],[.54,.56],[.74,.37],[.8,.13]],
+      [[-.22,.87],[.44,.9],[.92,.38],[1.09,.04]],
+      [[-.18,1],[.18,.97],[.77,.92],[.94,.83],[1,.66]],
+      [[-.13,1],[.22,.84],[.56,.85],[.94,.58],[1,.12]],
+      [[-.21,1],[.21,.89],[.28,1.04],[.38,.91],[.47,.73],[.53,.75]],
+      [[-.15,1],[.14,.74],[.49,.68],[.62,.44],[.74,.49],[.82,.91],[.98,.77],[1,.47]]
+    ][kind]
+    const n=kind===2?6:kind===1?5:9
+    for(let j=1;j<rings.length;j++){
+      const vertex=(k,i)=>{
+        const [y,r]=rings[k],a=i/n*6.283185
+        const w=r*(1+.115*Math.cos(3*a+kind)+.067*Math.sin(7*a+k))
+        return [Math.sin(a)*w+y*(kind===1?.31:.076),y+Math.sin(a*2+.34)*.056,Math.cos(a)*w]
+      }
+      for(let i=0;i<n;i++){
+        const a=vertex(j-1,i),b=vertex(j-1,i+1),c=vertex(j,i),d=vertex(j,i+1)
+        const col=kind===1?(i%2?0x85c5ee:0xe3faff):rings[j][1]>rings[j-1][1]?0x776154:j%2?0xf5eee1:0xc2b8ae
+        tri(a,b,c,col);tri(b,d,c,col)
+        if(j===rings.length-1)tri(c,d,[0,rings[j][0]+.035,0],0xffffff)
+      }
+    }
+  })
+}
+export function understory(){
+  return shape(tri=>{
+    for(let i=0;i<17;i++){
+      const a=i*2.4,c=Math.cos(a),s=Math.sin(a),h=.32+(i%5)*.13
+      const leaf=(r,y,offset)=>[r*c-offset*s,y,r*s+offset*c]
+      const base=[0,-.12,0],tip=leaf(.61-h*.3,h*.84,0)
+      const l=leaf(.27,h*.69,-.084),r=leaf(.27,h*.65,.084),spine=leaf(.29,h*.77,0)
+      tri(base,l,spine,0x758062);tri(base,spine,r,0x9ba176)
+      tri(l,tip,spine,0xc9d5a2);tri(spine,tip,r,0xfbfcd2)
+    }
+  })
+}
+export function habitats(m,l,put,rand){
+  const biome=['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome)
+  const sites=[...m.veins,...m.pads,...m.signals,...m.posts,...m.stations,...m.gates,...m.route.caches,...m.vents,...m.relays,...m.cover,...(m.domes||[])]
+  const free=(x,z,w)=>m.route.offset(x,z)>4.5+w&&
+    !m.starts.some(p=>(p.x-x)**2+(p.z-z)**2<(26+w)**2)&&
+    !sites.some(p=>(p.x-x)**2+(p.z-z)**2<(7+w)**2)
+  const hue=new T.Color()
+  const tint=[0xc98754,0xbfe4ff,0x42363c,0x788668,0xe6e9ec,0xba623d][biome]
+  const wind=strata[m.id][5]
+  for(let i=0;i<1100;i++){
+    const x=rand()*368-4,z=rand()*368-4,h=m.height(x,z)
+    const damp=m.moisture(x,z)
+    const exposure=Math.abs(m.height(x+1,z)-m.height(x-1,z))+Math.abs(m.height(x,z+1)-m.height(x,z-1))
+    if((biome===3||biome===0||biome===5)&&exposure<1.3&&rand()<damp+.22){
+      for(let j=0;j<9;j++){
+        const X=x+rand()*8-4,Z=z+rand()*8-4,r=.29+rand()**2*(biome===3?1.32:.73)
+        if(free(X,Z,r))put(l.brush,X,m.height(X,Z),Z,r,r,r,hue.set(biome===3?0x90b451:damp>.5?0x8d9950:0xba8745).multiplyScalar(.55+rand()*.65),rand()*6)
+      }
+    }
+    if(h<1.6&&exposure<1.34&&rand()>.07)continue
+    const scale=(.53+rand()**2*1.45)*Math.min(1.55,.85+exposure*.22)
+    for(let j=0;j<5;j++){
+      const angle=j*2.4+wind,dx=Math.cos(angle)*Math.sqrt(j),dz=Math.sin(angle)*Math.sqrt(j)
+      const X=x+dx*scale,Z=z+dz*scale,w=scale*(1.16-j*.165)*(biome===2?.55:1)
+      if(!free(X,Z,w))continue
+      const y=m.height(X,Z),height=w*[.88,1.92,2.53,1.07,.68,1.91][biome]*(.95+rand()*.32)
+      put(l.columns,X,y-.19*height,Z,w,height,w*.8,hue.set(tint).multiplyScalar(.7+.5*rand()),angle,biome===1?.28*dx:0)
+    }
   }
 }

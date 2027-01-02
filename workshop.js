@@ -40,12 +40,12 @@ export function transfer(g,src,index,dst){
 }
 export function deployLoop(g,u,points){
  if(g.end!==null||!bay(g,u)||!Array.isArray(points)||
-    points.length===1||points.length>6||points.some(p=>!p||![p.x,p.z].every(n=>Number.isFinite(n)&&n>=2&&n<=178)))return false
+    points.length===1||points.length>6||points.some(p=>!p||![p.x,p.z].every(n=>Number.isFinite(n)&&n>=2&&n<=g.size-2)))return false
  u.deployLoop=points.map(({x,z})=>({x,z,attack:true,loop:true}))
  return true
 }
 export function jumpPlan(g,t,i,list){
- const s=g.teams[t],p=g.map.gates[i],exit=g.map.gates[1-i]
+ const s=g.teams[t],p=g.map.gates[i],exit=g.map.gates[i^1]
  const units=[...new Set(list)].filter(u=>mobile(g,u)&&u.t===t&&!u.d.air&&distance(p,u)<=8).slice(0,5)
  const cost=units.length*80,wait=Math.ceil((s.jumpReady||0)-g.clock)
  const blocked=g.all.some(u=>u.t!==t&&u.hp>0&&!u.d.b&&!u.d.air&&distance(p,u)<=8)
@@ -65,7 +65,7 @@ export function jumpPlan(g,t,i,list){
  return {units,slots,cost,error,exit}
 }
 export function jump(g,t,i,list){
- if(g.end!==null||![0,1].includes(i)||![0,1].includes(t))return false
+ if(g.end!==null||!Number.isInteger(i)||!g.map.gates[i]||!Number.isInteger(t)||!g.teams[t])return false
  const {units,slots,cost,error,exit}=jumpPlan(g,t,i,list)
  if(error)return false
  const s=g.teams[t]

@@ -2759,3 +2759,72 @@ dialog.reconPanel{width:min(840px,95vw);padding:clamp(14px,2vw,26px);background:
 #menu h1 {display:flex;align-items:center;justify-content:space-between}
 #menu .commander {width:21.5%;height:auto;flex:none}
 #menu .wordmark {display:block;width:76.5%}
+
+/* Expanded battlefields and private four-seat lobbies */
+.battleSize,.roomSettings,.roomHeader,.seat,.fillSetting,.onlineHome form div{
+ display:flex;align-items:center;gap:12px;justify-content:space-between
+}
+.battleSize,.roomHeader{padding:12px 15px;background:#10222db8;border:1px solid #38505f}
+.battleSize label,.roomSettings label{display:grid;gap:4px;flex:1;min-width:0}
+.battleSize strong{color:#ffce56;font-size:20px;flex:1}
+.battleSize small{display:block}
+.onlineHome{display:grid;gap:13px}
+.onlineHome input,.roomSettings select,.battleSize select{max-width:100%;min-width:0;width:100%}
+.onlineHome form{margin-top:10px;padding-top:15px;border-top:1px solid #48606d}
+.onlineHome form div{margin:6px 0}
+.onlineHome input{font-size:21px;letter-spacing:.12em;text-transform:uppercase}
+#joinGame{white-space:nowrap}
+#joinIssue{color:#ffb591}
+.roomHeader strong{display:block;font:33px Barlow;color:#ffcf62;letter-spacing:.12em}
+.roomBody{display:grid;grid-template-columns:minmax(0, .88fr) minmax(0,1.12fr);gap:22px;margin:16px 0}
+.roomBody canvas{width:100%;border:1px solid #677e8b}
+.roomBody h3{font-size:24px;margin:5px 0;text-transform:uppercase}
+.seat{border-left:4px solid var(--side);padding:9px 12px;margin:6px 0;background:#8296aa12}
+.seat b,.standings section>b{color:var(--side)}
+.seat span{flex:1}
+.roomSettings{margin:14px 0}
+.roomSettings select{padding:7px}
+label.fillSetting{display:flex;justify-content:start;gap:8px;cursor:pointer}
+.fillSetting input{width:19px;height:19px;accent-color:#ffce56}
+#roomStatus{color:#bbd0db;font-size:15px}
+.standings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.standings section{background:#26333c80;padding:10px;border-top:2px solid var(--side)}
+.standings section>b{font-size:19px;display:block}
+.standings section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:14px;margin-top:8px}
+.standings span{display:flex;justify-content:space-between;color:#c7d4de}
+.standings span b{color:white}
+#menu h1{margin-bottom:clamp(14px,4vh,40px)}
+#options button{height:clamp(36px,7vh,64px)}
+@media(max-width:700px){
+ .battleSize{flex-wrap:wrap;gap:7px;padding:8px}
+ .battleSize strong{flex:1 0 100%;font-size:16px}
+ .battleSize small{display:inline;margin-left:12px}
+ .battleSize select{padding:7px;font-size:15px}
+ .roomBody{grid-template-columns:1fr;gap:10px}
+ .roomBody canvas{float:left;width:min(34vw,144px);margin-right:14px}
+ .roomBody h3{font-size:20px}
+ .roomHeader{padding:7px}
+ .roomHeader strong{font-size:25px}
+ .standings section>div{grid-template-columns:1fr}
+ .seat{font-size:15px;padding:7px;gap:6px}
+ .seat small{font-size:12px}
+}
+@media(max-height:610px){
+ #menu h1{margin-bottom:2vh}
+ #options {gap:4px}
+ #options button{height:9vh;min-height:27px}
+}
+@media(orientation:portrait) and (max-height:820px){
+ #menu h1{margin-bottom:1.5vh}
+ #options {gap:5px}
+ #options button{height:5.6vh;min-height:27px}
+}
+.roomHeader button,.onlineHome button{padding:10px 15px;font:18px Barlow;letter-spacing:.04em;text-transform:uppercase}
+.onlineHome input{padding:12px 10px;background:#10171c;border:1px solid #60717c;color:white}
+.onlineHome button.primary{display:flex;gap:16px;align-items:center;justify-content:center}
+.onlineHome svg{width:21px;height:21px}
+.roomDialog {max-width:900px}
+.roomDialog .row{margin-top:6px}
+@media(min-width:701px){
+ .roomBody{grid-template-columns:minmax(230px,min(44%,44vh)) auto}
+}

@@ -26,8 +26,8 @@ export function updatePosts(g,dt){
     const old=p.owner
     let mask=0
     for(const u of g.all)if(!u.d.air&&!u.d.b&&u.hp>0&&distance(p,u)<=7)mask|=1<<u.t
-    const team=mask===1?0:mask===2?1:null
-    p.contested=mask===3
+    const team=mask&&!(mask&(mask-1))?Math.log2(mask):null
+    p.contested=!!(mask&(mask-1))
     if(p.contested||p.until<=g.clock||team!==null&&team!==p.owner)p.owner=null
     if(p.claim!==team||team===null)p.progress=0
     p.claim=team
@@ -85,7 +85,7 @@ export function discharge(g,t){
 }
 export function designate(g,t,v){
   const s=g.teams[t]
-  if(g.end!==null||!s||!g.all.includes(v)||v.hp<=0||v.t===t||!v.seen||
+  if(g.end!==null||!s||!g.all.includes(v)||v.hp<=0||v.t===t||!g.sees(t,v)||
     !(g.scanned(t,v)||s.army.some(u=>u.hp>0&&distance(u,v)<=vision(u)+v.d.r))||
     s.markAt>g.clock||s.e<200)return false
   s.e-=200
@@ -101,7 +101,7 @@ export function paintPosts(c,list){
     c.arc(p.x,p.z,4.4,0,Math.PI*2)
     c.fillStyle='#0a1d22';c.fill()
     c.lineWidth=1.5
-    c.strokeStyle=p.owner===0?'#ffce63':p.owner===1?'#ff6e57':'#57ffe1';c.stroke()
+    c.strokeStyle=p.owner===0?'#ffce63':p.owner!=null?'#ff6e57':'#57ffe1';c.stroke()
     c.beginPath();c.arc(p.x,p.z,1.7,0,Math.PI*2)
     c.fillStyle=c.strokeStyle;c.fill()
   }

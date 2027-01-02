@@ -1,6 +1,17 @@
 # Order of War · 3030
 
-A browser real-time strategy game about four autonomous machine factions fighting for the Khepri Basin. Play a single-player skirmish against a computer-controlled rival on one of 16 battlefields. [Play on GitHub Pages](https://machine10101-vibes.github.io/Order-of-war/)
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. The multiplayer preview runs on Node. The [published Pages build](https://machine10101-vibes.github.io/Order-of-war/) and downloadable 0.15.0 clients predate this preview.
+
+## Frontiers multiplayer preview
+
+1. With Node 22.4 or later, run `npm install` and `npm start`. Open [localhost:8133](http://localhost:8133) in a WebGL 2 browser. A static file server supports offline battles only.
+2. Select **Online multiplayer → Create room**. Choose a faction, map, win condition and starting corner. Share the invitation link or eight-character room code with up to three guests using the same server. Each commander can change to a vacant corner and unclaimed faction.
+3. Leave **Fill empty seats with AI** off for two to four humans. Turn it on to add AI to all open seats at launch. Humans always have priority before launch. Only the host can launch or change this setting.
+4. Online time keeps running while viewing menus. Refresh the same tab and choose **Reconnect to your room** within 60 seconds of a match disconnect or 15 seconds in the lobby. Leaving a running match surrenders that army. AI never takes over a dropped player.
+
+The Node service serves the browser client, `/healthz` and the `/rooms` WebSocket on one port. It owns the simulation at 20 steps per second, checks player orders and sends visibility-filtered snapshots at 10 Hz. Use one process per service. Rooms are in memory and end on a server restart. Idle lobbies expire after 30 minutes and a match has a three-hour limit. The Render Blueprint selects the free plan and manual deployments to avoid interrupting battles on each push. Open the deployed service URL to play. Static Pages and native clients require a separately configured, verified service hostname and a new build.
+
+Run `npm test` for the full suite or `node --test frontier.test.js rooms.test.js` to exercise the expanded maps and multiplayer sockets.
 
 ## Design references
 
@@ -16,7 +27,7 @@ Serve this folder with `python3 -m http.server 8080` and open [localhost:8080](h
 
 ## Skirmish
 
-Choose **New skirmish**, select a faction, set the opposing AI and difficulty, then deploy. Protect the southwest Nexus and destroy the opposing Nexus in the northeast. Try Recruit for your first game.
+Choose **New skirmish**, select a faction, set the opposing AI and difficulty, then deploy. Choose two to four armies and your starting corner. Protect your Nexus and destroy the others. Try Recruit for your first game.
 
 | Faction | Doctrine | Apex unit |
 | --- | --- | --- |
@@ -106,10 +117,10 @@ Run `node --test outposts.test.js` to check station layouts and bonuses, rank th
 
 ## Supply lines · 0.3.0
 
-**New skirmish** defaults to Nexus destruction. Choose **Control** for an additional victory condition. Owning at least two relays earns one point each second. The first side to 90 wins. Destroying a Nexus ends either mode immediately.
+**New skirmish** defaults to Nexus destruction. Choose **Control** for an additional victory condition. Owning a majority of relays earns one point each second. The first side to 90 wins. The last surviving Nexus wins in any mode.
 
 - Search by route or map name in **Change map**, or narrow the list by biome. Each battlefield has its own road with gentler grades. Ground units travel 28% faster on it. Move within 4 m of an uncontested green pod for 180 metal and 320 energy, up to storage capacity. Each pod can be claimed once.
-- Press **Plan** (P) to freeze the clock and issue orders, then **Run** to resume. For a continuous two-way patrol, select mobile units, press **Patrol** and tap a destination. A new order or **Stop** replaces it.
+- In offline play, press **Plan** (P) to freeze the clock and issue orders, then **Run** to resume. For a continuous two-way patrol, select mobile units, press **Patrol** and tap a destination. A new order or **Stop** replaces it.
 - Press **Map** (M) for the expanded tactical map. Right-click to order movement, or select **Attack move**, **Patrol** or **Strike** before tapping. Tap a combat alert to center the camera.
 - **Strike** requires vision or a scan. It costs 800 energy and recharges in 65 seconds. After three seconds it damages hostile ground targets within 10 m, with reduced damage near the edge.
 - Use **Hold** to pause an individual factory. Use the up arrow beside a queued unit to move it to the front. Both preserve work already paid for.

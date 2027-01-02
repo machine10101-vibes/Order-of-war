@@ -1,3 +1,4 @@
+import {colors} from './frontier.js'
 // Central relay profiles. Site elevations blend back into the original terrain at 13 m.
 const profiles = [
   ['Solar vault',     'drive',  18, 6,  0.65, 0.16],
@@ -72,7 +73,7 @@ export function tower(field,game){
   const blocks=(...args)=>field.part(field.blocks,...args)
   const lights=(...args)=>field.part(field.light,...args)
   const disk=(...args)=>field.part(field.marks,...args)
-  const hue=holder(game)===0?0xffc34a:holder(game)===1?0xff634d:p.color
+  const hue=colors[holder(game)]??p.color
   const height=4.1+.29*arms
   disk(0x1a2530,x,y+.09,z,4.5,6,4.5)
   disk(0x53606c,x,y+.23,z,3.54,3,3.54)

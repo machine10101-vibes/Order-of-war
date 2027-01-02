@@ -55,18 +55,21 @@ export function groundMaterial(tex){
   const mat=new T.MeshStandardMaterial({
     vertexColors:true,map:tex,bumpMap:sediment(),bumpScale:.062,roughness:1
   })
+  const world={value:180}
   const climate=new T.Vector4()
   mat.userData.setClimate=m=>{
+    world.value=m.size
     const wind=strata[m.id][5]
     climate.set(['Desert','Tundra','Volcanic','Forest','Salt','Badlands'].indexOf(m.biome),
       Math.cos(wind),Math.sin(wind),m.id)
   }
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.extent=world
     shader.uniforms.climate={value:climate}
-    shader.vertexShader='attribute float road; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
+    shader.vertexShader='attribute float road; attribute float moisture; varying float drainage; varying vec3 groundInfo;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\n groundInfo=vec3(road,position.y,normal.y);')
-    shader.fragmentShader='uniform vec4 climate; varying vec3 groundInfo;\n'+shader.fragmentShader
+      '#include <begin_vertex>\n drainage=moisture; groundInfo=vec3(road,position.y,normal.y);')
+    shader.fragmentShader='uniform float extent; uniform vec4 climate; varying float drainage; varying vec3 groundInfo;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',surface)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.21,wet);')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=heat;')
@@ -137,6 +140,29 @@ const surface=`
     soil*=.94+.13*ledge+.11*scatter-.23*fracture;
     soil=mix(soil,vec3(.26,.09,.038)*layer,face*.78);
   }
+  // Water collects in eroded channels. Clay banks, frost rims and cooling
+  // crust follow the same drainage field as the environmental scatter.
+  float basin=drainage*habitat;
+  float flow=smoothstep(.36,.87,basin+.22*scatter)*(1.-face);
+  float bank=basin*(1.-flow);
+  float foam=smoothstep(.4,.52,basin)*(1.-smoothstep(.52,.62,basin));
+  float ripple=.5+.5*sin(.77*q.x+q.y*6.2+4.*grain.g+9.*bed.g);
+  if(climate.x<.5||climate.x>4.5){
+    soil*=1.-.37*basin;
+    soil=mix(soil,vec3(.27,.112,.048)*(.81+scatter),bank*.5);
+    soil*=1.-.44*fracture*basin;
+  }else if(climate.x<1.5){
+    soil=mix(soil,vec3(.024,.175,.248)+.21*fracture+.058*ripple,flow*.88);
+    soil+=foam*.117;wet=max(wet,flow);
+  }else if(climate.x<2.5){
+    heat+=vec3(1.33,.175,.007)*flow*(.09+fracture+.44*fragments);
+    soil*=1.-.43*bank;
+  }else{
+    vec3 shallows=climate.x<3.5?vec3(.017,.081,.072):vec3(.027,.255,.284);
+    soil=mix(soil,shallows*(.71+.48*ripple)+.024*grain.g,flow*.95);
+    soil+=foam*(climate.x<3.5?.036:.21)*(.62+scatter);
+    wet=max(wet,flow);
+  }
   float bevel=smoothstep(.006,.125,1.-groundInfo.z+.04*scatter);
   float rubble=clamp(.06+bevel*.57+stain*.26+scatter*.49,0.,1.);
   float mineral=clamp(.46+scatter*.84+.23*chip.g+.24*stain,0.,1.);
@@ -176,6 +202,7 @@ const surface=`
   // chevrons sit below the playable structures and fade into local sediment.
   vec2 worldXZ=vec2(p.x,206.-p.y)-13.;
   vec2 local=worldXZ.x<90.?worldXZ-vec2(32.,148.):vec2(148.,32.)-worldXZ;
+  if(extent>200.)local=abs(worldXZ-180.)-132.;
   float pad=max(max(abs(local.x),abs(local.y)),dot(abs(local),vec2(.66)));
   float edge=1.-smoothstep(10.9,15.4,pad+2.85*scatter);
   if(edge>0.){
