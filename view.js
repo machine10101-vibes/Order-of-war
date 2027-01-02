@@ -65,7 +65,7 @@ export class View {
     renderer.shadowMap.type = T.PCFSoftShadowMap
     $('world').replaceChildren(renderer.domElement)
     this.scene.background = new T.Color(0x161719)
-    const sun = (this.sun = new T.DirectionalLight(0xffebce, 2.84))
+    const sun = (this.sun = new T.DirectionalLight(0xffebce, 3.24))
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     Object.assign(sun.shadow.camera, {
@@ -76,18 +76,19 @@ export class View {
       near: 1,
       far: 310,
     })
+    sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.045
     sun.shadow.bias = -0.00022
     this.scene.add(
       sun,
       sun.target,
-      new T.HemisphereLight(0xfff7e5, 0xa39a9d, 1.59),
+      new T.HemisphereLight(0xfff7e5, 0x87848b, 1.23),
     )
     const tex = (this.tex = new T.TextureLoader().load('./assets/ground.webp'))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = 8
     this.land = new Landscape(this.scene, tex)
-    this.rim = new T.DirectionalLight(0xb4ddff, 1.18)
+    this.rim = new T.DirectionalLight(0xb4ddff, 1.04)
     this.rim.position.set(36, 17, -48)
     this.scene.add(this.rim)
     this.fog = document.createElement('canvas')
@@ -141,7 +142,7 @@ export class View {
     cam.position.set(this.x, 360 * tilt, this.z + 360 * side)
     cam.lookAt(this.x, 0, this.z)
     cam.updateProjectionMatrix()
-    this.sun.position.set(this.x - 64, 96, this.z - 51)
+    this.sun.position.set(this.x - 91, 84, this.z - 51)
     this.sun.target.position.set(this.x, 0, this.z)
   }
   zoom(r) {
@@ -289,6 +290,8 @@ export class View {
       this.ghost.visible = true
     }
     this.field.update(game)
+    this.land.detailAt(s*this.renderer.getPixelRatio())
+    this.land.floor.material.userData.phase.value=game.clock
     this.renderer.render(this.scene, this.camera)
     c.clearRect(0, 0, w, h)
     const fog = this.fog.getContext('2d')

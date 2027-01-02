@@ -1,8 +1,12 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.16.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.16.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.17.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
 
-## Online editions · 0.16.0
+## Battlefield art · 0.17.0
+
+All 16 expanded maps use climate-specific glazing, adjustable rooftop shades, hydroponic planting beds and pressure doors. Ground materials blend fractured ice, sand ripples, gravel, tidal shallows, moss and cooling lava according to slope and drainage. Instanced evergreen sprays, alpine groves and shoreline reeds thin out at strategic zoom. The simulation height grid, start positions and network protocol are unchanged.
+
+## Online editions · 0.17.0
 
 Select **Online multiplayer** for matchmaking and custom games. Both packages connect over WSS to the Order of War service. **New skirmish** still works offline.
 
