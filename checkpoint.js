@@ -1,3 +1,4 @@
+import {initRecon} from './recon.js'
 import {Battle} from './battle.js'
 import {books} from './catalog.js'
 import {maps} from './maps.js'
@@ -41,5 +42,6 @@ export function restore(raw) {
    g.teams.some(s=>s.book!==books[s.f]||!g.all.includes(s.core))||
    g.all.some(u=>!keys.has(u.d))||!Number.isFinite(g.clock))throw Error('Invalid checkpoint')
  Object.setPrototypeOf(g,Battle.prototype)
+ initRecon(g)
  return data
 }

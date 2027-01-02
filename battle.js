@@ -1,3 +1,4 @@
+import {initRecon,remember,seesPoint,updatePosts,designate} from './recon.js'
 import {jump,refit} from './workshop.js'
 import {holder,powered} from './crown.js'
 import {reloadPads} from './depots.js'
@@ -49,6 +50,7 @@ export class Battle {
   ) {
     this.seed=seed
     this.map = maps[mapId] ?? maps[0]
+    initRecon(this)
     this.relays = this.map.relays.map((p) => ({
       ...p,
       owner: null,
@@ -236,14 +238,17 @@ export class Battle {
         this.scanned(1 - u.t, u) ||
         this.teams[1 - u.t].army.some((v) => dist(v, u) <= vision(v) + u.d.r)
     for (const u of this.all) u.visible = !u.t || u.seen
+    remember(this)
   }
   scanned(t, p) {
-    const a = this.teams[t].pulse
-    return !!a && a.until > this.clock && dist(a, p) <= 32
+    const {pulse:a,beacon:b}=this.teams[t]
+    return !!(a?.until>this.clock && dist(a,p)<=32 ||
+      b?.until>this.clock && dist(b,p)<=b.range ||
+      this.posts.some(q=>q.owner===t&&dist(q,p)<=q.range))
   }
   scan(t, p) {
     const s = this.teams[t]
-    if (s.e < 300 || s.scanAt > this.clock) return false
+    if (this.end!==null||!p||![p.x,p.z].every(Number.isFinite)||s.e < 300 || s.scanAt > this.clock) return false
     s.e -= 300
     s.scanAt = this.clock + 40
     s.pulse = { ...point(p.x, p.z), until: this.clock + 12 }
@@ -357,22 +362,21 @@ export class Battle {
     return true
   }
   escort(list, leader) {
-    if (!leader || leader.d.b || !ready(leader)) return false
-    const wing = list.filter(
-      (v) => v !== leader && v.d.air && ready(v) && v.t === leader.t,
+    if (!leader || leader.d.b || !ready(leader)||!this.all.includes(leader)) return false
+    const wing = [...new Set(list)].filter(
+      (v) => this.all.includes(v) && v !== leader && v.d.air && ready(v) && v.t === leader.t,
     )
     if (!wing.length || leader.orders.some((o) => o.escort)) return false
     wing.forEach((u, i) => {
       u.service=u.salvage=false
       const angle = i * 2.4
       const radius = 4 + Math.sqrt(i) * 1.6
+      const dx=Math.sin(angle)*radius,dz=Math.cos(angle)*radius
       u.orders = [
         {
-          x: leader.x,
-          z: leader.z,
+          ...point(leader.x+dx,leader.z+dz),
           escort: leader,
-          dx: Math.sin(angle) * radius,
-          dz: Math.cos(angle) * radius,
+          dx,dz,
         },
       ]
     })
@@ -465,6 +469,7 @@ export class Battle {
     }
   }
   objectives(dt) {
+    updatePosts(this,dt)
     updateSignals(this,dt)
     reloadPads(this,dt)
     this.updateStations(dt)
@@ -577,6 +582,7 @@ export class Battle {
   siteError(t, d, p) {
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return 'Outside the battlefield'
     p = this.snap(d,p)
+    if(this.posts.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the watchpost clear'
     if(this.map.gates.some(g=>dist(p,g)<d.r+g.radius))return 'Keep the gate clear'
     if (!p || Math.min(p.x, p.z, size - p.x, size - p.z) < d.r + 1)
       return 'Outside the battlefield'
@@ -749,11 +755,12 @@ export class Battle {
         continue
       }
       if (s.count >= 100) continue
+      const first=u.deployLoop?.[0]||u.rally
       for (let i = 0; i < 36; i++) {
         let a =
             i * 2.4 +
-            (u.rally
-              ? Math.atan2(u.rally.x - u.x, u.rally.z - u.z)
+            (first
+              ? Math.atan2(first.x - u.x, first.z - u.z)
               : t
                 ? 0
                 : Math.PI),
@@ -836,6 +843,12 @@ export class Battle {
   think() {
     const s = this.teams[1],
       core = this.teams[0].core
+    if(this.level>0&&s.e>=1100&&!(s.markAt>this.clock)){
+      const target=this.all.filter(v=>v.t===0&&v.hp>0&&v.seen&&
+        s.army.some(u=>u.hp>0&&u.d.dmg&&dist(u,v)<=this.reach(u)+v.d.r))
+        .sort((a,b)=>b.d.hp-a.d.hp)[0]
+      if(target)designate(this,1,target)
+    }
     const plan = [
       [10, 139, 46],
       [2, 158, 31],
@@ -929,6 +942,13 @@ export class Battle {
       if(post.owner!==1 && !army.some(u=>u.orders.some(o=>o.link)||(!u.d.air&&dist(u,post)<8))){
         const scout=army.find(u=>!u.d.air&&u.d.speed>=5&&!u.orders.length)
         if(scout){this.order([scout],post);scout.orders[0].link=true}
+      }
+    }
+    if(this.mode==='nexus'&&!breach&&this.level>0&&army.length>=8&&this.clock+20<this.nextWave){
+      const post=this.posts[1]
+      if(post.owner!==1&&!army.some(u=>u.orders.some(o=>o.watch)||(!u.d.air&&dist(u,post)<=7))){
+        const scout=army.find(u=>!u.d.air&&u.d.speed>=5&&!u.orders.length&&dist(u,s.core)<30)
+        if(scout){this.order([scout],post);scout.orders[0].watch=true}
       }
     }
     // Stage a pair of fast ground escorts on the pad before a Nexus assault.
@@ -1078,6 +1098,7 @@ export class Battle {
     )
     v.hp -=
       amount *
+      (v.marked>this.clock?1.2:1) *
       (v.refit&&v.d.f===0?.88:1) *
       (v.d.f===0&&this.teams[v.t].until>this.clock?.75:1) *
       (powered(this,v,"guard")?.85:1)*(v.fortified ? 0.75 : 1) * (v.braced?.8:1)*(inCover(this.map,v)?.85:1)*
@@ -1131,13 +1152,13 @@ export class Battle {
       q.x = q.ox + (q.tx - q.ox) * t
       q.z = q.oz + (q.tz - q.oz) * t
       if (q.g === 'missile') {
-        const a = this.teams[1 - q.u.t].army.find(
-          (a) =>
-            ready(a) &&
-            a.d.gun === 'intercept' &&
-            a.cool <= 0 &&
-            segmentDistance(a, prev, q) <= this.reach(a),
-        )
+        // Use the nearest battery, keeping distant coverage free for other salvos.
+        let a=null,best=Infinity
+        for(const v of this.teams[1-q.u.t].army){
+          if(!ready(v)||v.d.gun!=='intercept'||v.cool>0||v.jammed>this.clock)continue
+          const d=segmentDistance(v,prev,q)
+          if(d<=this.reach(v)&&d<best){a=v;best=d}
+        }
         if (a) {
           this.teams[a.t].intercepted++
           a.cool = 0.8
@@ -1222,7 +1243,7 @@ export class Battle {
       u.orders=patient&&dist(u,patient)>10?[{x:patient.x,z:patient.z,service:true}]:[]
     }
     if(u.salvage){
-      const wreck=nearest(this.scrap,u,75,w=>w.m>0&&s.cap-s.m>=1&&(this.scanned(u.t,w)||s.army.some(v=>ready(v)&&dist(v,w)<=vision(v))))
+      const wreck=nearest(this.scrap,u,75,w=>w.m>0&&s.cap-s.m>=1&&seesPoint(this,u.t,w))
       u.orders=wreck&&dist(u,wreck)>=8?[{x:wreck.x,z:wreck.z,sweep:true}]:[]
     }
     let o = u.orders[0],
@@ -1241,7 +1262,7 @@ export class Battle {
       }
       Object.assign(o, point(leader.x + o.dx, leader.z + o.dz))
     }
-    if (d.dmg && !u.silent && !o?.retreat) {
+    if (d.dmg && !(u.jammed>this.clock) && !u.silent && !o?.retreat) {
       const range=this.reach(u)
       const valid = (v) =>
         v.t !== u.t && v.hp > 0 && v.seen && canHit(u, v, this.map.height)
@@ -1291,7 +1312,8 @@ export class Battle {
   }
   tick(dt) {
     if (this.end !== null) return
-    const expiring=this.teams.some(s=>s.until>this.clock&&s.until<=this.clock+dt)
+    const expiring=this.teams.some(s=>(s.until>this.clock&&s.until<=this.clock+dt)||
+      (s.pulse?.until>this.clock&&s.pulse.until<=this.clock+dt))
     this.clock += dt
     if(expiring)this.refresh()
     this.capture(dt)

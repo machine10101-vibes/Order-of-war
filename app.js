@@ -1,3 +1,5 @@
+import {deploy,designate,discharge,tracks,sensors,paintPosts} from './recon.js'
+import {chart} from './maps.js'
 import {jumpPlan,jump,quote,refits,refit,scrapUnit,deployLoop,transfer} from './workshop.js'
 import {holder,powered} from './crown.js'
 import {checkpoint,restore} from './checkpoint.js'
@@ -179,7 +181,9 @@ function manual() {
 <h3 class="gold">28 &nbsp; Emergency repairs</h3><p>In Manage, restore up to 22% of a completed structure’s health. Each structure recharges for 60 seconds. Repairs cost 75 metal and 180 energy.</p>
 <h3 class="gold">29 &nbsp; Transit gates</h3><p>Select a ground squad and open Sites → Transit gates. Use Send to move up to five units into the 8 m ring. Reopen the panel when they arrive. A jump costs 80 energy per unit with 35 seconds between uses. Clear the entrance of enemies first.</p>
 <h3 class="gold">30 &nbsp; Nexus workshop</h3><p>Open Forces → Nexus workshop. Bring units within 24 m of your Nexus to install a permanent faction refit or recycle a hull. Repair and service units can also use the workshop.</p>
-<h3 class="gold">31 &nbsp; Factory orders</h3><p>Open the unit count → Transfer production to move a partially completed order between factories of the same type. Under Manage → Deployment patrol, draw a repeating route for future units. Use rally restores prior rally points. A new rally order or Stop cancels the loop.</p>`,
+<h3 class="gold">31 &nbsp; Factory orders</h3><p>Open the unit count → Transfer production to move a partially completed order between factories of the same type. Under Manage → Deployment patrol, draw a repeating route for future units. Use rally restores prior rally points. A new rally order or Stop cancels the loop.</p>
+ <h3 class="gold">32 &nbsp; Reconnaissance</h3><p>Press N or open Sites → Reconnaissance. Tap the radar to aim a scan. Mark a live target for 200 energy to boost damage by 20% for 12 seconds. Last sightings stay for up to 30 seconds or until you clear the area.</p>
+ <p>Select a ground unit to plant a probe for 160 energy. Detonate it to stop enemy units firing within 12 m for 5 seconds. A new probe is available 30 seconds after deployment if the old one is gone. Ground units can also power a watchpost after 4 seconds. An enemy in the circle cuts its signal immediately.</p>`,
     true,
     back,
   )
@@ -222,7 +226,7 @@ let mapId = 0,
 function mapPicker() {
   show(
     'Select battlefield',
-    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><select id="bonusFilter" aria-label="Crown field"><option value="">All fields</option><option value="drive">Speed</option><option value="mend">Repair</option><option value="focus">Range</option><option value="guard">Armor</option></select><input type="search" aria-label="Search maps" id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span><span style="color:#66f8e8">▥ Rearm</span><span style="color:#ffcf76">♛ Crown</span><span style="color:#96c7ff">A ↔ B Gates</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div><div class="fieldTag" style="color:${m.crown.color}">${m.crown.bonus} · ${m.crown.radius} m</div><span class="gateTag">${m.gates[0].name} · ${Math.round(dist(...m.gates))} m</span></div></button>`).join('')}</div>`,
+    `<div class="theatreFilters"><select id="biome" aria-label="Filter terrain">${['All', ...new Set(maps.map((m) => m.biome))].map((b) => `<option value="${b}">${b === 'All' ? 'All biomes' : b}</option>`).join('')}</select><select id="bonusFilter" aria-label="Crown field"><option value="">All fields</option><option value="drive">Speed</option><option value="mend">Repair</option><option value="focus">Range</option><option value="guard">Armor</option></select><select id="watchFilter" aria-label="Watchpost range"><option value="">All sensors</option><option value="1">Long · 40 m+</option><option value="2">Short · under 40 m</option></select><input type="search" aria-label="Search maps"  id="lookup" placeholder="Find map or landmark"><small id="total"></small></div><div class="legend"><span>◆ Relay</span><span>● Metal</span><span>■ Your Nexus</span><span>■ Enemy</span><span>✚ Supply</span><span>⬡ Field station</span><span>▲ Heat vent</span><span style="color:#85eaff">┄ Air lane</span><span style="color:#94f2b6">○ Cover</span><span style="color:#ffa1f0">◬ Uplink</span><span style="color:#66f8e8">▥ Rearm</span><span style="color:#ffcf76">♛ Crown</span><span style="color:#96c7ff">A ↔ B Gates</span><span style="color:#57ffe1">◎ Watchpost</span></div><div class="maps">${maps.map((m) => `<button class="${m.id === mapId ? 'on' : ''}" data-map="${m.id}"><canvas></canvas><div><small>${String(m.id + 1).padStart(2, '0')} / ${m.biome}</small><h3>${m.name}</h3><small>${m.route.name}</small><div class="oreCount">${m.veins.length} ore · ${m.stations[0].type}</div><div class="fieldTag" style="color:${m.crown.color}">${m.crown.bonus} · ${m.crown.radius} m</div><span class="gateTag">${m.gates[0].name} · ${Math.round(dist(...m.gates))} m</span><span class="postTag">◎ ${m.posts[0].name} · ${m.posts[0].range} m</span></div></button>`).join('')}</div>`,
     false,
     setup,
   )
@@ -232,6 +236,8 @@ function mapPicker() {
     for (const b of panel.querySelectorAll('[data-map]')) {
       const m = maps[+b.dataset.map]
       b.hidden =
+        ($('watchFilter').value==='1'&&m.posts[0].range<40)||
+        ($('watchFilter').value==='2'&&m.posts[0].range>=40)||
         ($('bonusFilter').value&&m.crown.type!==$('bonusFilter').value)||
         ($('biome').value !== 'All' && m.biome !== $('biome').value) ||
         !(
@@ -247,7 +253,7 @@ function mapPicker() {
           ' ' +
           m.vents[0].name +
           ' ' +
-          m.sky.name+' '+m.cover[0].name+' '+m.signals[0].name+' '+m.pads[0].name+' '+m.crown.name+' '+m.crown.bonus+' '+m.gates[0].name
+          m.sky.name+' '+m.cover[0].name+' '+m.signals[0].name+' '+m.pads[0].name+' '+m.crown.name+' '+m.crown.bonus+' '+m.gates[0].name+' '+m.posts[0].name
         )
           .toLowerCase()
           .includes($('lookup').value.toLowerCase().trim())
@@ -255,7 +261,7 @@ function mapPicker() {
     }
     $('total').textContent = n ? n + ' / 16 maps' : 'No maps found'
   }
-  $('bonusFilter').onchange=$('biome').onchange = $('lookup').oninput = filterMaps
+  $('watchFilter').onchange=$('bonusFilter').onchange=$('biome').onchange = $('lookup').oninput = filterMaps
   filterMaps()
   for (const b of panel.querySelectorAll('[data-map]')) {
     const m = maps[+b.dataset.map]
@@ -671,6 +677,89 @@ function dispatchBoard(id,message=''){
  }
 }
 
+function reconBoard(point=view,feedback=''){
+  const s=game.teams[0],list=tracks(game),posts=game.posts,clock=game.clock
+  const ground=selection.filter(u=>u.hp>0&&!u.t&&!u.d.b&&!u.d.air)
+  const lead=ground[0],probe=s.beacon
+  const wait=at=>Math.max(0,Math.ceil((at||0)-clock))
+  const cost=(at,e,label)=>wait(at)?wait(at)+'s cooldown':label+' · '+e+' E'
+  const flag=p=>p.contested?'Contested':p.owner===null?(p.progress?Math.round(p.progress*25)+'%':'Neutral'):
+    (p.owner?'Hostile':'Online')+(p.claim===null?' · '+wait(p.until)+'s':'')
+  const aim={x:clamp(Math.round(point.x),2,178),z:clamp(Math.round(point.z),2,178)}
+  const focus=p=>{panel.close();$('play').classList.remove('enlarged');view.moveto(p.x,p.z);hud()}
+  dashboard('Reconnaissance',`
+  <div class="radarLine"><b>${game.map.name}</b><span>${ground.length} ground units selected</span><strong>${Math.floor(s.e)} E</strong></div>
+  <div class="radarGrid">
+    <section><canvas id="radar" width="720" height="720" aria-label="Tap to aim a 32 metre scan"></canvas>
+    <div class="radarLine"><small>Tap to aim · 32 m radius</small><b id="aimCoords"></b></div>
+    <div class="radarActions"><button id="remote" ${wait(s.scanAt)||s.e<300?'disabled':''}>${cost(s.scanAt,300,'Scan')}</button><button id="seeAim">View ↗</button></div>
+    <div class="radarFeedback" role="status">${feedback||'Red outlines the enemy base. Amber squares are past sightings.'}</div></section>
+    <section><div class="radarLine"><b>Watchposts</b><small>${posts.filter(p=>p.owner===0).length} / 2 online</small></div>
+    <p>Hold the ring with ground units for 4 s. Vision lasts 15 s after leaving. Enemies cut the feed.</p>
+    ${posts.map((p,i)=>`<div class="postRow"><button data-watch="${i}"><b>${p.name} ${i+1} ↗</b><small>${p.range} m · ${flag(p)}</small></button><button data-send="${i}" ${lead?'':'disabled'}>Send ${Math.min(5,ground.length)||''}</button></div>`).join('')}
+    <div class="radarLine"><b>Sensor probe</b><small>${probe?wait(probe.until)+'s active':lead?lead.d.name+' #'+lead.id:'Select a ground unit'}</small></div>
+    <p>Plant at the lead unit for 45 s of vision within ${s.f===2?34:26} m. Burn the probe to silence enemy units within 12 m for 5 s.</p>
+    <div class="radarActions">${probe?`<button id="burnProbe">Trigger EMP</button><button id="findProbe">View probe ↗</button>`:`<button id="dropProbe" ${!lead||s.e<160||wait(s.probeAt)?'disabled':''}>${cost(s.probeAt,160,'Deploy')}</button><button id="pickScout">Forces ↗</button>`}</div>
+    </section>
+  </div>
+  <div class="radarLine"><b>Contacts · ${list.length}</b><span>Mark for +20% damage for 12 s</span></div>
+  <div class="trackList">${list.map((p,i)=>`<div class="postRow"><button data-track="${i}"><b>${p.d.name} #${p.id} ↗</b><small>${p.unit?'Live · '+Math.ceil(p.unit.hp)+' HP':'Last seen '+Math.ceil(clock-p.time)+'s ago'} · ${Math.round(p.x)}, ${Math.round(p.z)}</small></button>
+  <button data-mark="${i}" ${!p.unit||wait(s.markAt)||s.e<200?'disabled':''}>${!p.unit?'Signal lost':p.unit.marked>clock?'Marked · '+wait(p.unit.marked)+'s':cost(s.markAt,200,'Mark')}</button></div>`).join('')||'<p>No contacts. Aim at the enemy base and scan to reveal targets.</p>'}</div>`)
+  panel.classList.add('reconPanel')
+  const canvas=$('radar'),c=canvas.getContext('2d')
+  function draw(){
+    c.setTransform(4,0,0,4,0,0)
+    c.drawImage(chart(game.map),0,0,180,180)
+    c.fillStyle='#04122495';c.fillRect(0,0,180,180)
+    c.lineWidth=.38;c.strokeStyle='#e4ffff40'
+    for(let i=0;i<180;i+=30)for(let j=0;j<180;j+=30)c.strokeRect(i,j,30,30)
+    for(const p of sensors(game,0)){
+      c.fillStyle='#59e9ff42';c.beginPath();c.arc(p.x,p.z,p.range,0,Math.PI*2);c.fill()
+    }
+    for(const u of s.army){c.fillStyle=ground.includes(u)?'#ffffff':'#ffcb55';c.fillRect(u.x-1.1,u.z-1.1,2.2,2.2)}
+    for(const p of list){
+      c.fillStyle='#ff5c4b';c.strokeStyle='#ffca83';c.lineWidth=.8
+      if(p.unit)c.fillRect(p.x-1.5,p.z-1.5,3,3)
+      else c.strokeRect(p.x-1.5,p.z-1.5,3,3)
+    }
+    for(const [x,z,color] of [[32,148,'#ffcd44'],[148,32,'#ff6952']]){
+      c.strokeStyle=color;c.lineWidth=1.15;c.strokeRect(x-4,z-4,8,8)
+    }
+    paintPosts(c,posts)
+    if(probe)paintPosts(c,[probe])
+    c.strokeStyle='#bafaff';c.lineWidth=1;c.beginPath();c.arc(aim.x,aim.z,32,0,Math.PI*2);c.stroke()
+    c.fillStyle='white';c.fillRect(aim.x-4,aim.z-.35,8,.7);c.fillRect(aim.x-.35,aim.z-4,.7,8)
+    $('aimCoords').textContent=aim.x+' / '+aim.z
+  }
+  draw()
+  canvas.onclick=e=>{
+    const r=canvas.getBoundingClientRect()
+    aim.x=clamp(Math.round((e.clientX-r.left)*180/r.width),2,178)
+    aim.z=clamp(Math.round((e.clientY-r.top)*180/r.height),2,178)
+    draw()
+  }
+  $('remote').onclick=()=>{if(game.scan(0,aim))reconBoard(aim,'Scan active for 12 s. Check Contacts below.')}
+  $('seeAim').onclick=()=>focus(aim)
+  if(probe){
+    $('burnProbe').onclick=()=>{if(discharge(game,0)){focus(probe);notice('EMP discharged · 12 m radius')}}
+    $('findProbe').onclick=()=>focus(probe)
+  }else{
+    $('dropProbe').onclick=()=>{if(deploy(game,0,lead))reconBoard(lead,'Probe deployed at '+lead.d.name+' #'+lead.id)}
+    $('pickScout').onclick=()=>forceBoard('Ground')
+  }
+  for(const b of panel.querySelectorAll('[data-watch]'))b.onclick=()=>focus(posts[b.dataset.watch])
+  for(const b of panel.querySelectorAll('[data-send]'))b.onclick=()=>{
+    const p=posts[b.dataset.send],squad=ground.sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,5)
+    game.order(squad,p);choose(squad);focus(p);notice('Squad en route to '+p.name)
+  }
+  for(const b of panel.querySelectorAll('[data-track]'))b.onclick=()=>focus(list[b.dataset.track])
+  for(const b of panel.querySelectorAll('[data-mark]'))b.onclick=()=>{
+    const p=list[b.dataset.mark]
+    if(designate(game,0,p.unit))reconBoard(p,p.d.name+' marked. Damage increased for 12 s.')
+  }
+}
+
+
 function objectiveBoard(){
  const m=game.map,hub=m.crown,center=game.relays[0]
  const ground=selection.filter(v=>!v.d.b&&!v.d.air&&v.hp>0)
@@ -689,9 +778,11 @@ function objectiveBoard(){
  <div class="crownMeter"><i style="width:${100*Math.abs(center.influence)}%;background:${center.influence<0?'#f76f66':'#ffd473'}"></i></div>
  <small>${Math.floor(100*Math.abs(center.influence))}% control · ${game.teams[0].owned}/3 relays</small></div></div>
  <div class="commands"><button id="focusCenter">Center camera</button><button id="sendCenter" ${ground.length?'':'disabled'}>Send ground squad · ${ground.length}</button></div>
- <button class="jumpLink" id="goGates"><span>Transit gates · ${m.gates[0].name}</span><strong>A ↔ B &nbsp; ${Math.round(dist(...m.gates))} m</strong></button>
+ <button class="jumpLink reconLink" id="goRecon"><span>◎ Reconnaissance · ${tracks(game).length} contacts</span><strong>${game.posts.filter(p=>p.owner===0).length}/2 online ↗</strong></button>
+ <button class="jumpLink" id="goGates" ><span>Transit gates · ${m.gates[0].name}</span><strong>A ↔ B &nbsp; ${Math.round(dist(...m.gates))} m</strong></button>
  <div class="flightTabs" id="siteFilter">${['All','Relays','Supply','Support'].map(x=>`<button data-sites="${x}">${x}</button>`).join('')}</div>
  <div class="objectiveList">${rows.map((r,i)=>`<button data-site="${i}"><i style="background:${r.color}"></i><span><b>${r.name}</b><small>${r.sub}</small></span><strong>${r.p.x}, ${r.p.z} ↗</strong></button>`).join('')}</div>`)
+ $('goRecon').onclick=()=>reconBoard()
  $('goGates').onclick=gateBoard
  preview($('objectiveChart'),m)
  const focus=()=>{panel.close();$('play').classList.remove('enlarged');view.moveto(center.x,center.z)}
@@ -720,7 +811,7 @@ function fundingBoard(){
  $('backNetwork').onclick=network
 }
 
-function forceBoard(filter = 'All') {
+function forceBoard(filter = 'All',line='',term='') {
   const team = game.teams[0],
     mobile = team.army.filter((v) => !v.d.b && v.hp > 0)
   const options = {
@@ -757,13 +848,13 @@ function forceBoard(filter = 'All') {
           `<button data-roster="${n}" class="${n === filter ? 'active' : ''}">${n} <b>${mobile.filter(test).length}</b></button>`,
       )
       .join('')}</div>
- <div class="intelSearch"><input id="forceFind" type="search" placeholder="Find name, role or unit number" aria-label="Search deployed units"><small id="found"></small></div>
+ <div class="intelSearch"><select class="scopeSelect" id="forceLine" aria-label="Filter by factory"><option value="">All lines</option>${lines.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select><input id="forceFind"  type="search" placeholder="Find name, role or unit number" aria-label="Search deployed units"><small id="found"></small></div>
  <div class="flightList">${list.map((u) => `<button data-focus="${u.id}">${thumb(u.d)}<span><b>${u.d.name} · ${u.id}${u.refit?' ◆':''}</b><small>${u.d.role} / ${status(u)}</small></span><span>${Math.ceil(u.hp)} / ${u.d.hp}<i style="--life:${(100 * u.hp) / u.d.hp}%"></i></span></button>`).join('') || '<p>No matching units. Build a Flight deck to train aircraft.</p>'}</div>
  <div class="commands"><button id="take" ${list.length ? '' : 'disabled'}>Select ${list.length} ${list.length === 1 ? 'unit' : 'units'}</button><button id="airOps">Flight control</button></div>`,
   )
   $('workshop').onclick=()=>hangar(selection.find(v=>!v.d.b)?.id)
   for (const b of panel.querySelectorAll('[data-roster]'))
-    b.onclick = () => forceBoard(b.dataset.roster)
+    b.onclick = () => forceBoard(b.dataset.roster,$('forceLine').value,$('forceFind').value)
   const focus = (units) => {
     panel.close()
     choose(units)
@@ -772,9 +863,11 @@ function forceBoard(filter = 'All') {
   for (const b of panel.querySelectorAll('[data-focus]'))
     b.onclick = () => focus([list.find((u) => u.id === +b.dataset.focus)])
   let matching=list
-  $('forceFind').oninput=()=>{
+  $('forceLine').value=line
+  $('forceFind').value=term
+  $('forceLine').onchange=$('forceFind').oninput=()=>{
     const query=$('forceFind').value.toLowerCase().trim()
-    matching=list.filter(u=>(u.d.name+' '+u.d.role+' '+u.id).toLowerCase().includes(query))
+    matching=list.filter(u=>(!$('forceLine').value||u.d.line===+$('forceLine').value)&&(u.d.name+' '+u.d.role+' '+u.id).toLowerCase().includes(query))
     for(const b of panel.querySelectorAll('[data-focus]'))b.hidden=!matching.some(u=>u.id===+b.dataset.focus)
     $('take').disabled=!matching.length
     $('take').textContent='Select '+matching.length+' unit'+(matching.length===1?'':'s')
@@ -887,7 +980,7 @@ function manage(u) {
   if ($('retire')) $('retire').onclick = () => retire(u)
 }
 
-let query='',catalogScope=false
+let query='',catalogScope=false,ceiling=''
 function intel() {
   const book = books[choice],
     buildings = group === 5
@@ -900,7 +993,7 @@ function intel() {
     `<div class="factionsBar">${factions.map((f) => `<button data-f="${f.id}" style="--f:${f.color}" class="${choice === f.id ? 'on' : ''}">${f.name}</button>`).join('')}</div>
  <div class="row"><div class="tabs">${[...lines, 'Buildings'].map((v, i) => `<button class="${group === i ? 'on' : ''}" data-g="${i}">${v}</button>`).join('')}</div>
  <select id="sort" aria-label="Sort assets"><option value="catalog">Factory order</option><option value="damage">Highest DPS</option><option value="hp">Highest HP</option><option value="m">Lowest metal</option><option value="range">Longest range</option></select></div>
- <div class="intelSearch"><button id="fullRoster" aria-pressed="${catalogScope}">All 55</button><input id="assetSearch" type="search" placeholder="${catalogScope?'Search this faction':'Find a unit or building in this category'}" aria-label="Search assets"><small id="assetCount"></small></div><div class="intelList"></div><small>Bars compare assets within the current roster. DPS is direct damage per second.</small>`,
+ <div class="intelSearch"><button id="fullRoster" aria-pressed="${catalogScope}">All 55</button><input id="assetSearch" type="search" placeholder="${catalogScope?'Search this faction':'Find a unit or building in this category'}" aria-label="Search assets"><small id="assetCount"></small></div><div class="rosterBudget"><b>${factions[choice].style}</b><span>${factions[choice].bonus}</span><label>Max metal <input id="metalLimit" type="number" min="0" max="99999" placeholder="Any"></label></div><div class="intelList"></div><small>Bars compare assets within the current roster. DPS is direct damage per second.</small>`,
   )
   panel.classList.add('intelligence')
   for (const el of panel.querySelectorAll('[data-f]'))
@@ -919,11 +1012,13 @@ function intel() {
   if(catalogScope)panel.querySelector('[data-g].on')?.classList.remove('on')
   $('fullRoster').onclick=()=>{catalogScope=!catalogScope;intel()}
   $('sort').value = ranking
-  $('assetSearch').oninput=$('sort').onchange = () => {
+  $('metalLimit').value=ceiling
+  $('metalLimit').oninput=$('assetSearch').oninput=$('sort').onchange = () => {
+    ceiling=$('metalLimit').value
     query=$('assetSearch').value
     ranking = $('sort').value
     const stat = (v, k) => (k === 'damage' ? dps(v) : v[k] || 0)
-    const sorted = list.filter(v=>(v.name+' '+v.role+' '+(v.info||v.gun)+' '+v.trait+' '+(v.b?'Buildings':lines[v.line])).toLowerCase().includes($('assetSearch').value.toLowerCase().trim()))
+    const sorted = list.filter(v=>(!ceiling||v.m<=+ceiling)&&(v.name+' '+v.role+' '+(v.info||v.gun)+' '+v.trait+' '+(v.b?'Buildings':lines[v.line])).toLowerCase().includes($('assetSearch').value.toLowerCase().trim()))
     $('assetCount').textContent=sorted.length+'/'+list.length
     if (ranking !== 'catalog')
       sorted.sort(
@@ -931,6 +1026,10 @@ function intel() {
           (ranking === 'm' ? 1 : -1) * (stat(a, ranking) - stat(b, ranking)),
       )
     const container = panel.querySelector('.intelList')
+    if(!sorted.length){
+      container.innerHTML='<p>No matching designs. Try raising the metal limit or clearing your search.</p>'
+      return
+    }
     container.innerHTML = sorted
       .map(
         (v) =>
@@ -1977,6 +2076,7 @@ window.onkeydown = (e) => {
   if (!e.repeat && e.code === 'KeyM') $('expand').click()
   if (!e.repeat && e.code === 'KeyB') $('facilities').click()
   if(!e.repeat&&e.code==='KeyU')protocolBoard()
+  if(!e.repeat&&e.code==='KeyN')reconBoard()
   if(!e.repeat&&e.code==='KeyO')objectiveBoard()
   if (!e.repeat && e.code === 'KeyC') $('coverage').click()
   if (e.code === 'KeyF') $('attack')?.click()

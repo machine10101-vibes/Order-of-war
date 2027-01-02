@@ -40,7 +40,7 @@ All four factions use a common five-line technology tree. Each fields 35 named u
 - `atlas.js` renders the HUD thumbnails. From the local page, run `const a = document.createElement('a'); a.href = (await import('./atlas.js')).atlas(); a.download = 'atlas.webp'; a.click()` in developer tools and replace `assets/atlas.webp` after changing meshes.
 - Three.js r170, Barlow Condensed and Rajdhani are vendored with their licenses under `assets/`. The hero, terrain and faction portraits are original generated artwork.
 
-Version 0.11.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
+Version 0.12.0 has 16 battlefields, three difficulty settings and local skirmishes. It supports one local checkpoint per browser profile. Multiplayer and campaign modes remain unavailable. Units share modular chassis. Ground movement uses local obstacle avoidance, so waypoints can help in crowded bases. Performance mode turns off dynamic shadows.
 
 ## Ground operations · 0.7.0
 
@@ -166,3 +166,14 @@ The tests in `operations.test.js` check resource placement, skirmish outcomes on
 - Open **Unit capacity → Transfer production** to reassign a job to another operational factory of the same type. It keeps the progress paid for. The new factory sets its deployment orders.
 - Choose a factory and use **Manage → Deployment patrol** to draw a repeating path for future units. Use rally restores the previous rally path. A fresh rally order or Stop clears the automatic patrol.
 - The models add role-specific forearm weapons, wingtip equipment, roof fittings and exterior service bays. All 224 models are checked for distinct name, valid coordinates, different geometry and a faction trait.
+
+## Reconnaissance · 0.12.0
+
+- Open **Sites → Reconnaissance** or press **N**. The panel pauses the battle. Tap the map to aim a 32 m orbital scan or select View to move the camera. The original HUD scan still centers on the camera.
+- Hold a turquoise watchpost with a ground unit for four continuous seconds to illuminate 34–44 m. The feed stays up for 15 seconds after departure. Enemy ground units cut it immediately. Each map has a mirrored pair. Search the map picker by post name or filter by sensor range.
+- Select ground units and press **Deploy** to leave a probe at the lead unit for 160 energy. It sees 26 m (34 m for Aether) for 45 seconds. One active probe per team. A 30-second cooldown starts on deployment.
+- **Trigger EMP** consumes the probe. Enemy mobile weapons and mobile missile interceptors within 12 m stop firing for five seconds. Movement, repair beams, buildings and projectiles already in flight remain active.
+- Mark a live contact for 200 energy. Incoming damage increases by 20% for 12 seconds, with a 35-second army cooldown. A mark does not provide sight. The radar saves last-known coordinates for up to 30 seconds. Scouting an empty location clears its marker. Veteran and Brutal enemies can mark your units. They can also scout posts during Nexus matches.
+- **Faction intel** supports a metal ceiling and **Forces** lets you combine a production line with search and readiness filters. Units and structures have faction-specific sensor hardware. The atlas covers the 220 buildable designs. The four starting cores also use the updated meshes.
+- The first patrol point now determines a new unit's exit direction. Aircraft form escort slots immediately. The closest ready interceptor engages first. Wreckage rendering, salvage orders and sensor coverage share a visibility check.
+- Run `node --test recon.test.js` for the new regression checks and `npm test` for the full suite.

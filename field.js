@@ -1,3 +1,5 @@
+import {seesPoint} from './recon.js'
+import {drawRecon} from './arrays.js'
 import {drawGates} from "./gates.js"
 import {tower} from './crown.js'
 import * as T from './assets/three.js'
@@ -111,6 +113,7 @@ export class Field {
     ;[blocks.count, light.count] = this.fixed
     marks.count = debris.count = 0
     drawGates(this,game)
+    drawRecon(this,game)
     // Segmented rearming platform with direction lights and paired loading arms.
     for(const p of game.pads){
       const {x,z}=p,y=game.map.height(x,z)
@@ -430,8 +433,7 @@ export class Field {
     }
     for (const w of game.scrap) {
       if (
-        !game.scanned(0, w) &&
-        !game.teams[0].army.some((u) => dist(u, w) < u.d.vision)
+        !seesPoint(game,0,w)
       )
         continue
       const { x, z, r } = w,

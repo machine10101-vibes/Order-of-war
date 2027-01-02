@@ -1,3 +1,4 @@
+import {seesPoint,sensors,tracks,paintPosts} from './recon.js'
 import {paintGates} from "./gates.js"
 import {holder,paintCrown} from './crown.js'
 import {paintPads} from './depots.js'
@@ -284,9 +285,8 @@ export class View {
     fog.fillStyle = '#090e15'
     fog.fillRect(0, 0, 180, 180)
     fog.globalCompositeOperation = 'destination-out'
-    for (const u of active
-      ? [...game.teams[0].army, { ...pulse, d: { vision: 32 } }]
-      : game.teams[0].army) {
+    const sources=sensors(game,0)
+    for (const u of [...game.teams[0].army,...sources.map(p=>({...p,d:{vision:p.range}}))]) {
       const r = vision(u),
         g = fog.createRadialGradient(u.x, u.z, r * 0.74, u.x, u.z, r)
       g.addColorStop(0, 'black')
@@ -315,6 +315,31 @@ export class View {
         a[1] - s * 23,
       )
     }
+    const memory=tracks(game).filter(t=>!t.unit)
+    c.save()
+    c.textAlign='center'
+    c.font='bold 13px Raj'
+    for(const p of memory){
+      const [x,y]=this.project(p)
+      c.strokeStyle='#ffbb82'
+      c.setLineDash([4,3]);c.strokeRect(x-8,y-8,16,16);c.setLineDash([])
+      c.fillStyle='#ffdfb0'
+      c.fillText('? '+Math.ceil(game.clock-p.time)+'s',x,y-12)
+    }
+    const beacon=game.teams[0].beacon
+    for(const p of [...game.posts,...(beacon?[beacon]:[])]){
+      const [x,y]=this.project(p)
+      const color=p.contested?'#f48763':p.owner===0?gold:p.owner===1?red:'#61ffe7'
+      if(this.coverage&&(p.owner===0||p===beacon))ring(c,x,y,p.range*s,color,1.3,true)
+      ring(c,x,y,(p===beacon?12:7)*s,color,1.4)
+      if(this.span>83&&!this.coverage)continue
+      const status=p===beacon?'PROBE  '+Math.ceil(p.until-game.clock)+'s':p.name.toUpperCase()+' / '+
+        (p.contested?'BLOCKED':p.owner!==null?(p.claim===null?Math.ceil(p.until-game.clock)+'s':'ONLINE'):p.progress?Math.floor(p.progress*25)+'%':p.range+' m')
+      const w=c.measureText(status).width+14
+      c.fillStyle='#09141ee0';c.fillRect(x-w/2,y+7*s,w,19)
+      c.fillStyle=color;c.fillText(status,x,y+7*s+14)
+    }
+    c.restore()
     const showSky = this.coverage || selection.some((u) => u.d.air || is(u, 3))
     if (showSky) {
       c.save()
@@ -531,8 +556,7 @@ export class View {
     }
     for (const p of game.scrap) {
       if (
-        !game.scanned(0, p) &&
-        !game.teams[0].army.some((u) => dist(u, p) < vision(u))
+        !seesPoint(game,0,p)
       )
         continue
       const [x, y] = this.project(p)
@@ -653,6 +677,17 @@ export class View {
         sel = selection.includes(u),
         col = u.t ? red : gold
       const r = d.r * s
+      if(u.marked>game.clock||u.jammed>game.clock){
+        c.save()
+        c.strokeStyle=u.marked>game.clock?'#ff704d':'#6cffff'
+        c.lineWidth=2
+        c.strokeRect(x-r-4,y-r-4,2*r+8,2*r+8)
+        c.textAlign='center';c.font='bold 13px Raj'
+        c.fillStyle='#041018';c.fillRect(x-42,y-r-38,84,18)
+        c.fillStyle=c.strokeStyle
+        c.fillText((u.marked>game.clock?'LOCK '+Math.ceil(u.marked-game.clock)+'s ':'')+(u.jammed>game.clock?'EMP':''),x,y-r-24)
+        c.restore()
+      }
       if (sel) {
         ring(c, x, y, r * 1.48, col, 2)
         if (d.range && selection.length === 1)
@@ -917,6 +952,12 @@ export class View {
     paintPads(map,game.pads)
     paintCrown(map,game.map.crown)
     paintGates(map,game.map.gates)
+    paintPosts(map,game.posts)
+    map.save()
+    if(game.teams[0].beacon)paintPosts(map,[game.teams[0].beacon])
+    map.strokeStyle='#ffbf78';map.lineWidth=1
+    for(const p of memory)map.strokeRect(p.x-2,p.z-2,4,4)
+    map.restore()
     for (const q of game.strikes) {
       map.beginPath()
       map.arc(q.x, q.z, 10, 0, tau)

@@ -738,7 +738,7 @@ progress {
 }
 .thumb {
   display: block;
-  background-image: url(assets/atlas.webp?v=0110);
+  background-image: url(assets/atlas.webp?v=0120);
   background-size: 1100% 2000%;
   width: 49px;
   height: 49px;
@@ -2679,4 +2679,44 @@ td .thumb {
 #panel:has(#removeLoop) p {margin:5px 0 8px;line-height:1.24}
 @media(max-width:620px){
  #panel:has(#removeLoop) .routeMap canvas {max-width: min(310px,38vh)}
+}
+.postTag{display:block;color:#81ecda;font-size:13px;line-height:1.18;margin:3px 0}
+#panel [data-map][hidden]{display:none}
+.legend,.theatreFilters{flex-wrap:wrap}
+.rosterBudget,.radarLine{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.rosterBudget{padding:9px 14px;background:#10212b;border-left:3px solid #56dbcb;margin-bottom:10px}
+.rosterBudget b,.radarLine b,.postRow b{color:#8cebdd}
+.rosterBudget label{white-space:nowrap}
+#metalLimit,.scopeSelect{padding:7px;background:#101a22;color:#edf6ff;border:1px solid #445560;font:inherit}
+#metalLimit{width:84px}
+.reconLink{background:linear-gradient(100deg,#12403e,#0f232f);border-color:#307370;color:#8cf5dc}
+dialog.reconPanel{width:min(840px,95vw);padding:clamp(14px,2vw,26px);background:linear-gradient(130deg,#14222c,#0c141d);border-top-color:#65e8d5}
+.reconPanel header{margin-bottom:10px}
+.reconPanel p,.radarFeedback{font:500 15px/1.25 Raj;color:#bccfd6;margin:7px 0 10px}
+.radarGrid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:8px 0}
+.radarGrid section{min-width:0}
+#radar{width:100%;display:block;aspect-ratio:1;cursor:crosshair;outline:1px solid #447380;touch-action:manipulation}
+.radarLine{padding:7px 0;gap:5px 12px;font-size:15px}
+.radarLine span,.radarLine small{color:#c1d1de;font-size:14px}
+.radarLine strong{color:#ffd280}
+.radarActions,.postRow{display:flex;gap:6px}
+.postRow{margin:5px 0;border:1px solid #344c60;background:#142733}
+.reconPanel button{padding:9px 12px;font:600 16px Raj}
+.postRow button:first-child{flex:1;text-align:left;border:none;background:transparent}
+.postRow button:first-child:hover{background:#214852}
+.postRow small{display:block;font-size:14px;color:#cddee6}
+.radarActions button{flex:1}
+.radarActions button:first-child,.postRow button+button{color:#ffe29a;background:#393123;border-color:#715f39}
+.radarActions button:hover:not(:disabled),.postRow button+button:hover:not(:disabled){background:#574727}
+.trackList{max-height:230px;overflow:auto}
+@media(max-width:660px){
+ .radarGrid{grid-template-columns:100%;gap:0}
+ .radarGrid canvas{max-width:340px;margin:auto}
+ .rosterBudget{gap:5px;font-size:14px}
+ .rosterBudget span{order:3;flex-basis:100%}
+ .scopeSelect{max-width:31%;font-size:14px}
+ .reconPanel button{padding:9px 7px;font-size:15px}
+ .postTag{font-size:12px}
+ .theatreFilters select{flex:1 1 30%}
+ .theatreFilters #lookup{flex:1 1 65%}
 }
