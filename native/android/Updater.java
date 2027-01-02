@@ -53,11 +53,22 @@ final class Updater {
             }
         }finally{c.disconnect();}
     }
+    // API 28 can omit SigningInfo when parsing an archive. Request both
+    // representations and compare only nonempty signer sets.
+    @SuppressWarnings("deprecation")
+    private static final int SIGNERS=PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.GET_SIGNATURES;
+    @SuppressWarnings("deprecation")
+    private static android.content.pm.Signature[] signers(PackageInfo pkg) throws IOException {
+        android.content.pm.Signature[] found=pkg.signingInfo==null?null:pkg.signingInfo.getApkContentsSigners();
+        if(found==null||found.length==0)found=pkg.signatures;
+        if(found==null||found.length==0||found[0]==null)throw new IOException("Missing package signer");
+        return found;
+    }
     private void verify(Release r,File file,PackageInfo self) throws Exception {
         if(!r.valid(file))throw new IOException("Incomplete update");
-        PackageInfo next=app.getPackageManager().getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
+        PackageInfo next=app.getPackageManager().getPackageArchiveInfo(file.getPath(),SIGNERS);
         if(next==null||!self.packageName.equals(next.packageName)||next.getLongVersionCode()!=r.code||
-            !Arrays.equals(self.signingInfo.getApkContentsSigners(),next.signingInfo.getApkContentsSigners()))
+            !Arrays.equals(signers(self),signers(next)))
             throw new IOException("Unexpected package or signer");
     }
     private void replace(File from,File to) throws Exception {
@@ -71,7 +82,7 @@ final class Updater {
         worker.execute(()->{
             try{
                 key=Release.read(app.getAssets().open("release.pub"),4096);
-                self=app.getPackageManager().getPackageInfo(app.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
+                self=app.getPackageManager().getPackageInfo(app.getPackageName(),SIGNERS);
                 long current=self.getLongVersionCode();
                 if(manifest.isFile()){
                     try{

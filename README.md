@@ -1,13 +1,13 @@
 # Order of War · 3030
 
-A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.0.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.0.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
+A browser RTS with four machine factions, 16 battlefields and up to four commanders. [Play multiplayer on Render](https://order-of-war-3030.onrender.com/). [Android APK](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.1.apk) and [Windows x64 EXE](https://machine10101-vibes.github.io/Order-of-war/downloads/Order-of-War-0.20.1.exe) include the same multiplayer lobby. The [Pages client](https://machine10101-vibes.github.io/Order-of-war/) connects to the same server.
 
-## Terrain, construction and updates · 0.20.0
+## Terrain, construction and updates · 0.20.1
 
 - All 16 maps use weathered ground at spawn, worn tracks, finer aggregate, textured cliff faces and regional vegetation. In Nexus mode, natural landmarks stand in for neutral infrastructure. **Intel** (C) reveals the tactical objects, resource markers and ranges. Control and Crown retain their physical objectives.
 - Select the Nexus or an engineer and choose a building. A local 2 m grid follows the terrain while you place it. On touch, drag to preview and release to build, or use two fingers to zoom. Each new center must be within 32 m of any completed friendly building. Green previews have a line to the nearest eligible building. A red preview explains why the site is unavailable. Drills and fusion stacks can snap off the grid onto matching deposits within 7 m.
 - Each full battlefield has 32 breakable outcrops. Bring an engineer within 5 m of the edge for five seconds to break one and recover up to 60 metal. Ground blasts also damage them. The same obstacles and placement rules apply in multiplayer. Existing saves keep their previous terrain layout.
-- Android and the Windows launcher check for new versions. Choose **Update**, watch the percentage, then choose **Install** after verification. **Later** defers installation. The new interface is part of the 0.20.0 native apps. Install this version once to replace an older updater. Android may require permission to install from this source and system confirmation. If the OS prevents automatic relaunch, reopen the app.
+- Android and the Windows launcher check for new versions. Choose **Update**, watch the percentage, then choose **Install** after verification. **Later** defers installation. The new interface is part of the 0.20.1 native apps. Install this version once to replace an older updater. Android may require permission to install from this source and system confirmation. If the OS prevents automatic relaunch, reopen the app.
 
 ## Battlefield and gameplay update · 0.19.0
 
